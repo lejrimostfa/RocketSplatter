@@ -12,7 +12,7 @@ import { createEngine } from './engine.js';
 
 export const AUDIO_EVENTS = [
 	'shotFired', 'paintballPassed', 'paintballImpact', 'footstep',
-	'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'postureChanged',
+	'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'coverTouched', 'postureChanged',
 	'markerEvent', 'playerEliminated', 'roundStarting', 'roundStarted', 'roundEnded',
 ];
 
@@ -48,7 +48,7 @@ export function createAudio( { bus, localPlayerId, occlusion, colliderSurface, c
 		if ( ! p ) return;
 		if ( type === 'paintballImpact' && p.colliderId && p.colliderId !== 'ground' && p.surface ) surfaces.set( p.colliderId, p.surface );
 		const pos = type === 'footstep' ? p.point : type === 'slideMoved' ? p.to : type === 'slideStarted' ? p.point
-			: type === 'vaultStarted' ? p.from : type === 'shotFired' ? p.origin : null;
+			: type === 'vaultStarted' ? p.from : type === 'coverTouched' ? p.point : type === 'shotFired' ? p.origin : null;
 		const id = type === 'shotFired' ? p.shooterId : p.playerId;
 		if ( pos && id != null ) positions.set( id, pos );
 

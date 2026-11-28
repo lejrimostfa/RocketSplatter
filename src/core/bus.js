@@ -26,6 +26,7 @@
 //   vaultStarted      { playerId, colliderId, from, to, height }
 //   vaultEnded        { playerId, colliderId }
 //   playerContact     { playerId, colliderId, point, normal, pressure } pressing on cover
+//   coverTouched      { playerId, colliderId, point, surface, strength }  the body meets cover
 //   postureChanged    { playerId, posture: 'stand' | 'crouch' | 'prone' }
 //   markerEvent       { playerId, kind: 'dryFire' | 'reload' | 'rattle' }
 

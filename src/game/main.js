@@ -38,6 +38,7 @@ import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
 import { turnBody } from './aimModel.js';
+import { updateBrace, createBrace } from './brace.js';
 
 const PAINT = { home: 0xffd400, away: 0xff2a86 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
@@ -219,13 +220,19 @@ async function start() {
 		ballistics.step( dt, time );
 		rules.update( dt );
 
-		// A body leaning on an inflatable pushes it in.
+		// Leaning on cover: it holds after the push (brace.js), steadies the
+		// bore, thuds once, and keeps an inflatable pushed in.
 		for ( const p of players ) {
 
-			const c = p.mover.state.contact, target = c?.colliderId ? props.paintables[ c.colliderId ] : null;
-			if ( ! target?.deformer || ! ( c.pressure > 0.05 ) ) continue;
+			const st = p.mover.state, c = st.contact;
+			const B = updateBrace( dt, p.braceState ??= createBrace(), st );
+			st.brace = B.value;
+			if ( B.touched ) bus.emit( 'coverTouched', { playerId: p.id, colliderId: c.colliderId, point: { ...c.point }, surface: colliders.find( ( k ) => k.id === c.colliderId )?.surface, strength: B.strength } );
+			const target = c?.colliderId ? props.paintables[ c.colliderId ] : null;
+			const pressure = Math.max( c?.pressure ?? 0, 0.4 * B.value );
+			if ( ! target?.deformer || ! ( pressure > 0.05 ) ) continue;
 			tmp.set( c.point.x, p.mover.state.pos.y + p.mover.state.eyeHeight * 0.7, c.point.z );
-			target.deformer.press( target.mesh.worldToLocal( tmp.clone() ), target.toLocalDir( new THREE.Vector3( - c.normal.x, 0, - c.normal.z ) ), c.pressure );
+			target.deformer.press( target.mesh.worldToLocal( tmp.clone() ), target.toLocalDir( new THREE.Vector3( - c.normal.x, 0, - c.normal.z ) ), pressure );
 
 		}
 

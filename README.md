@@ -128,6 +128,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 
   A turn of 170 degrees per second leaves the marker 10.6 degrees behind at the ready and 3.7 on the sight.
 - Mask: frame, lens distortion, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
+- Leaning on cover (`src/game/brace.js`, unit tested): pushing into an obstacle braces the body, and the brace holds after the key is released while the body rests there. It halves the bore error, keeps an inflatable dented (7.4 cm while pushing, 3.1 cm at rest) and gives one thud in the voice of the surface. Walking off ends it.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
 - Elimination banner and a minimal HUD.
 

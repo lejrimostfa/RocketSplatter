@@ -288,3 +288,32 @@ describe( 'voice pool', () => {
 	} );
 
 } );
+
+// The body meeting cover (coverTouched): one slap by surface, louder when harder.
+import { voiceFor as _voiceFor } from '../../src/audio/mix.js';
+import { describe as _describe, it as _it, expect as _expect } from 'vitest';
+
+_describe( 'coverTouched', () => {
+
+	const ctx = { localPlayerId: 'you', listener: { pos: { x: 0, y: 1.6, z: 0 }, forward: { x: 0, y: 0, z: - 1 }, up: { x: 0, y: 1, z: 0 } }, environment: 'outdoor' };
+	const ev = ( o ) => ( { playerId: 'you', colliderId: 'bunkerA', point: { x: 0, y: 0, z: - 1 }, surface: 'vinyl', strength: 0.5, ...o } );
+
+	_it( 'is a slap in the surface voice, not spatial for the local player', () => {
+
+		const v = _voiceFor( 'coverTouched', ev(), ctx );
+		_expect( v ).toBeTruthy();
+		_expect( v.layers.some( ( l ) => l.recipe === 'slap' && l.params.key === 'bunker' ) ).toBe( true );
+		_expect( v.spatial ).toBe( false );
+
+	} );
+
+	_it( 'is louder when the body arrives faster, and placed for another player', () => {
+
+		_expect( _voiceFor( 'coverTouched', ev( { strength: 1 } ), ctx ).gain ).toBeGreaterThan( _voiceFor( 'coverTouched', ev( { strength: 0.1 } ), ctx ).gain );
+		const other = _voiceFor( 'coverTouched', ev( { playerId: 'bot1', point: { x: 3, y: 0, z: - 6 }, surface: 'plywood' } ), ctx );
+		_expect( other.spatial ).toBe( true );
+		_expect( other.layers.some( ( l ) => l.params.key === 'plywood' ) ).toBe( true );
+
+	} );
+
+} );

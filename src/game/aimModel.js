@@ -51,7 +51,9 @@ export function createAimModel( { params = {}, rng = Math.random } = {} ) {
 		const mode = s.mode === 'ground' ? s.posture : s.mode;
 		let f = P.stance[ mode ] ?? 1;
 		f *= 1 + P.leanCost * Math.abs( s.lean ?? 0 );
-		if ( ( s.contact?.pressure ?? 0 ) > 0.1 && s.mode === 'ground' ) f *= P.braced;
+		// `brace` (brace.js) holds after the push; without it, the raw pressure serves.
+		const brace = s.brace ?? ( ( s.contact?.pressure ?? 0 ) > 0.1 ? 1 : 0 );
+		if ( s.mode === 'ground' ) f *= 1 + ( P.braced - 1 ) * Math.min( 1, brace );
 		return f * ( 1 + ( P.sighted - 1 ) * sight );
 
 	}

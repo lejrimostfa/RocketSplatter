@@ -7,7 +7,7 @@
 // spatialized and with what priority it holds a pooled voice.
 
 import { MAX_VOICES, OPEN_CUTOFF, PRIORITY, clamp, finish, isMine, layer, len, own, panOf, placed, sub } from './mixCore.js';
-import { footstepVoice, impactVoice, slideVoice, vaultVoice } from './mixMove.js';
+import { footstepVoice, impactVoice, slideVoice, vaultVoice, coverVoice } from './mixMove.js';
 
 export * from './mixCore.js';
 
@@ -50,6 +50,7 @@ export function voiceFor( type, p, ctx ) {
 		case 'slideMoved':
 		case 'slideEnded': return slideVoice( type, p, ctx );
 		case 'vaultStarted': return vaultVoice( type, p, ctx );
+		case 'coverTouched': return coverVoice( type, p, ctx );
 
 		case 'postureChanged': {
 

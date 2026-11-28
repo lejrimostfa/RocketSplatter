@@ -1,6 +1,7 @@
 // Mix decisions for paintball impacts and body movement: footsteps, slides,
 // vaults. Pure, no Web Audio. mix.js routes the bus events paintballImpact,
-// footstep, slideStarted, slideMoved, slideEnded and vaultStarted here.
+// footstep, slideStarted, slideMoved, slideEnded, vaultStarted and
+// coverTouched here.
 
 import { OPEN_CUTOFF, PRIORITY, clamp, finish, isMine, layer, len, own, placed, soundKeyOf } from './mixCore.js';
 
@@ -114,5 +115,16 @@ export function vaultVoice( type, p, ctx ) {
 	if ( ! p.from ) return null;
 	const pos = { x: p.from.x, y: p.from.y + ( p.height || 1 ) * 0.9, z: p.from.z };
 	return finish( type, PRIORITY.vault, layers, placed( ctx, pos, 0.32, 1, 1.2, { reverb: 0.3 } ) );
+
+}
+
+// The body meeting cover: a dull slap of cloth and gear on the surface.
+export function coverVoice( type, p, ctx ) {
+
+	const key = soundKeyOf( p.surface || 'plywood' ), k = 0.35 + 0.65 * Math.min( 1, Math.max( 0, p.strength ?? 0.5 ) );
+	const layers = [ layer( 'slap', 0.7, { key } ), layer( 'gear', 0.6, { posture: 'crouch' } ) ];
+	if ( isMine( ctx, p.playerId ) ) return finish( type, PRIORITY.ownMove, layers, own( ctx, 0.3 * k, 5200, 0.1 ) );
+	if ( ! p.point ) return null;
+	return finish( type, PRIORITY.vault, layers, placed( ctx, { x: p.point.x, y: p.point.y + 1, z: p.point.z }, 0.26 * k, 1, 1.2, { reverb: 0.3 } ) );
 
 }
