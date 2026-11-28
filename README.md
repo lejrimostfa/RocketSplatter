@@ -95,7 +95,7 @@ The layer's cost is inside the noise of the measurement (about 0.5 ms, more on t
 | Player uniform, each of 3 | up to 1024 x 1024 | 4 mm | 4 to 16 MB |
 | Visor | 512 x 512 | | 4 MB |
 
-Fixed for the match: 120 MB in the current slice (14 layers), set once at load. Partitioning is by object: each cover and each player has its own atlas, the ground has one map. Cleanup is the round reset. Distance detail is the mip chain. When the stamp queue is full, drip steps are dropped first; impacts, prints and furrows are kept.
+Fixed for the match: 128 MB in the current slice (16 layers), set once at load. Partitioning is by object: each cover and each player has its own atlas, the ground has one map. Cleanup is the round reset. Distance detail is the mip chain. When the stamp queue is full, drip steps are dropped first; impacts, prints and furrows are kept.
 
 ## The outdoor slice, measured
 
@@ -111,7 +111,8 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Rules: valid hits, bounces, mask and marker options, elimination, round start, end and reset. One authority, deterministic for a given event stream (unit tested, every reason).
 - Movement with momentum: walk, jog, sprint, crouch, prone, lean, hip slide and knee slide with cooldown, speed vault. Friction per surface (unit tested).
 - Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
-- Bodycam driven by the body, with stabilization and intensity settings. Marker lag, sprint carry, recoil, pull-back near cover. The lens stays out of cover.
+- Standing behind a 1.5 m panel the marker on the sight is above its top (1.58 m), so the shot goes over it.
+- Bodycam driven by the body, with stabilization and intensity settings. Marker lag, sprint carry, recoil. The lens stays out of cover.
 - Sighting: the marker comes up under the eye, canted so the hopper clears the view, the field of view narrows and the hand slows.
 - Weight of the marker and of the body (`src/game/aimModel.js`, unit tested). The ball leaves along the bore, and the bore is off the line of sight by the marker's lag behind a turn, the breath, the steps, a tremor, arm fatigue on the sight and knocks. Posture sets the size of all of it. The hips trail the view and limit it: a prone body pivots slowly. Measured in the game, as the RMS error of the bore and what it means at 20 m (the marker's own dispersion is 0.2 degrees, 7 cm):
 
@@ -131,12 +132,28 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Lens of a body camera (`src/game/lens.js`, unit tested), one setting from wide (0) to fisheye (1). Default 0.25: about 106 degrees across at 16:9, a clear barrel. At 1: about 133 degrees, corners outside the image circle, smeared edges. Colour fringes and softness grow toward the edge. Depth of field: the focus settles on what the view points at, near things blur over what is behind them, the far field stays sharp. The aim dot and the sun flare pass through the same distortion.
 - Sensor (`src/game/sensor.js`): digital sharpening, colour at a lower resolution than brightness, highlights that clip channel by channel, blacks lifted, colours washed by a fifth, a haze when much of the frame is past what the sensor holds. Captures before and after in `docs/look/`.
 - Leaning on cover (`src/game/brace.js`, unit tested): pushing into an obstacle braces the body, and the brace holds after the key is released while the body rests there. It halves the bore error, keeps an inflatable dented (7.4 cm while pushing, 3.1 cm at rest) and gives one thud in the voice of the surface. Walking off ends it.
-- Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
+- Firing from cover (`src/game/markerClearance.js`, unit tested). The marker is drawn back, then lowered, by how far it would stand in cover, tested along the marker itself from stock to muzzle. So a marker leaned past the edge of a panel is free while the body is behind it. If cover is still between the body and the muzzle at the shot, the ball breaks on it, on the shooter's side. The ball is a sphere of 17.3 mm in the simulation and does not pass a gap narrower than itself. The field has a firing slit of 12 cm between two tall panels (`SLIT` in `field.js`). Measured by script, six or eight balls each time:
+
+| Position | Result |
+|---|---|
+| crouched 50 to 90 cm behind a panel, facing it | muzzle held 8 to 9 cm short of the panel, every ball breaks on the near side or on the ground at the feet |
+| crouched 35 cm inside a panel edge, no lean | marker lowered, every ball breaks on the ground at the feet |
+| same, leaning out | sight granted, every ball passes |
+| slit, crouched 1.4 m back, eye in line | every ball breaks on the right panel: the bore is 11 cm right of the eye |
+| slit, crouched, leaning to it, 1.4 m or 0.5 m back | every ball passes. At 0.5 m the barrel is through the slit |
+| slit, standing on the sight, eye in line | every ball passes: standing, the bore is under the eye |
+
+- Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error. They bring the marker up on the sight when they see a target, and hold fire while their own cover is in front of the muzzle. Over six rounds 1 of 34 of their balls broke on their own cover. Before these rules they fired through their bunkers.
 - Elimination banner and a minimal HUD.
 
 **Approximations**
 - The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
+- A crouched body 30 to 40 cm from a thin panel still reaches through it: knees, head, and 1 cm of barrel at 40 cm, 9 cm at 32 cm. The mover keeps the body axis 30 cm from cover and the crouch leans further forward than that. No ball starts on the far side.
+- The marker is kept out of cover as a line 3 cm thick. The hands and the hopper are not tested: at a 12 cm slit the left hand goes through with the barrel.
+- The lean moves the camera 28 cm. The posed head moves 17 to 28 cm with the posture, and the bots assume 35 cm.
+- A ball that clips the edge of a panel breaks, but its paint mark can be missing: the stamp looks for the surface along the flight line.
+- Grown shapes stand for the ball's size, so the corners of a box are square by 9 mm.
 - The ground layer is 1.8 cm per texel: a footprint reads as a sole-sized print without tread.
 - Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
 - Sky: a photographed sky (Poly Haven `meadow_2`, CC0) is the picture behind the scene and the light of the scene. `tools/bakeSky.py` turns the HDRI into two JPGs that hold radiance (3 MB and 60 KB) and scales it to the level of the analytic sky. The sun takes its height in the picture, 27 degrees, and the picture turns so the two suns agree. `?sky=off` keeps the analytic sky.
@@ -169,4 +186,4 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Motion blur, compression artifacts, rain on the visor, insects, pollen, dust from dry ground, wildlife, hanging nets that flex.
 - Knee and elbow folds, cloth secondary motion.
 
-**Files over 200 lines, to split next**: `src/game/main.js`, `mannequinGeometry.js`, `mannequinPose.js`, `mannequin.js`, `moveCollide.js`, `sim/rules.js`, `audio/engine.js`.
+**Files over 200 lines, to split next**: `src/game/main.js`, `mannequinGeometry.js`, `mannequinPose.js`, `mannequin.js`, `moveCollide.js`, `sim/world.js`, `sim/rules.js`, `audio/engine.js`.

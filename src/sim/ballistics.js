@@ -40,7 +40,8 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 	}
 
 	const listeners = new Map();
-	const castOpts = { ignorePlayerId: undefined };
+	// The ball is a sphere: it does not fit through a gap narrower than itself.
+	const castOpts = { ignorePlayerId: undefined, radius: p.diameter / 2 };
 	let nextId = 1, acc = 0, clock = 0;
 
 	function expire( b, reason ) {
@@ -127,8 +128,9 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 		const v = r.bounceVelocity;
 		if ( b.bounces > p.maxBounces || Math.hypot( v.x, v.y, v.z ) < MIN_BOUNCE_SPEED ) return expire( b, 'ground' );
 		const n = hit.normal;
-		b.prev.x = hit.point.x; b.prev.y = hit.point.y; b.prev.z = hit.point.z;
-		b.pos.x = hit.point.x + n.x * LIFT_OFF; b.pos.y = hit.point.y + n.y * LIFT_OFF; b.pos.z = hit.point.z + n.z * LIFT_OFF;
+		// hit.point is where the ball touched: its centre restarts a radius off.
+		const off = castOpts.radius + LIFT_OFF;
+		b.prev.x = b.pos.x = hit.point.x + n.x * off; b.prev.y = b.pos.y = hit.point.y + n.y * off; b.prev.z = b.pos.z = hit.point.z + n.z * off;
 		b.vel.x = v.x; b.vel.y = v.y; b.vel.z = v.z;
 
 	}

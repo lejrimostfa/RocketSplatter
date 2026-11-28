@@ -45,6 +45,7 @@ import { createInput } from './input.js';
 import { createDemo } from './demo.js';
 import { turnBody } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
+import { createTuck, barrelHit } from './markerClearance.js';
 
 const PAINT = { home: 0xffd400, away: 0xff2a86 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
@@ -122,8 +123,12 @@ async function start() {
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
+	// Grip to muzzle, the arm of the marker when it is lowered away from
+	// cover, and grip to stock, on the other side of that pivot.
+	const markerLength = ( p ) => { const m = p.mannequin.markerModel?.muzzle; return m ? - m.position.z : 0.5; };
+	const stockLength = ( p ) => p.mannequin.markerModel?.butt?.position.z ?? 0.35;
 	// The lens decides the field of view (post.js, lens.js).
-	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, settings: { fov: post.setLens( post.settings.lens ).fov } } );
+	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ) } );
 	const input = createInput( { element: renderer.domElement } );
 	const ear = new THREE.Vector3();
@@ -137,7 +142,7 @@ async function start() {
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
-	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3();
+	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3(), axis = new THREE.Vector3();
 	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
 
 	function newRound() {
@@ -153,13 +158,15 @@ async function start() {
 
 	}
 
+	// Cover between a player's body and the muzzle, or null (markerClearance.js).
+	const barrelCut = ( p ) => p.butt ? barrelHit( world, p.id, axis.set( p.mover.state.pos.x, p.butt.y, p.mover.state.pos.z ), p.butt, p.muzzle ) : null;
+
 	function tryFire( p, dirOverride = null ) {
 
 		const s = p.mover.state;
 		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' ) return false;
 		if ( s.mode === 'ground' && s.speed > 5.2 && s.posture === 'stand' ) return false; // marker is down while sprinting
-		p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
-		let dir = dirOverride;
+		let dir = dirOverride, origin = p.muzzle;
 		if ( ! dir ) {
 
 			// The ball leaves along the bore, not along the eye: the bore carries
@@ -169,7 +176,17 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin: p.muzzle, dir, color: PAINT[ p.team ], t: time } );
+		// Cover between the body and the muzzle: the ball breaks on it, on
+		// the shooter's side. It starts just off the surface, heading in.
+		const cut = barrelCut( p );
+		if ( cut ) {
+
+			origin = cut.point.addScaledVector( cut.normal, 0.03 );
+			dir = cut.dir.addScaledVector( cut.normal, - 0.6 );
+
+		}
+
+		ballistics.fire( { shooterId: p.id, origin, dir, color: PAINT[ p.team ], t: time } );
 		p.cooldown = FIRE_INTERVAL;
 		return true;
 
@@ -229,16 +246,39 @@ async function start() {
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
+			p.wantSight = live && out.debug.visible;
 
 		}
 
 		// Bodies, hit shapes, eyes.
-		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch, aiming );
+		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch, aiming, you.butt && you.alive ? you : null );
 		for ( const p of players ) {
 
 			p.cooldown = Math.max( 0, p.cooldown - dt );
-			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: p.local ? markerState : undefined } );
+			// A bot keeps its marker out of cover by the same rules as the player.
+			let offsets = markerState;
+			if ( ! p.local ) {
+
+				p.tuck ??= createTuck( { world, id: p.id, length: markerLength( p ), stock: stockLength( p ) } );
+				offsets = p.offsets ??= { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0 };
+				if ( p.butt && p.alive ) {
+
+					const T = p.tuck.update( dt, { pos: p.mover.state.pos, aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, eye: p.eye, butt: p.butt, muzzle: p.muzzle, pull: offsets.pull, lower: offsets.lower } );
+					offsets.pull = T.pull; offsets.lower = T.lower;
+					// With a target in view the marker comes up on the sight, as the
+					// player's does: that is what carries the bore over low cover.
+					offsets.sight += ( ( p.wantSight && T.canSight ? 1 : 0 ) - offsets.sight ) * Math.min( 1, dt * 9 );
+
+				}
+
+			}
+
+			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets } );
 			p.mannequin.eyeWorld( p.eye );
+			p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
+			// The end of the stock, for the clearance rules. The stand-in body has none.
+			const stock = p.mannequin.markerModel?.butt;
+			if ( stock ) stock.getWorldPosition( p.butt ??= new THREE.Vector3() );
 			world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
 			ballistics.setListener( p.id, p.eye );
 
@@ -246,7 +286,8 @@ async function start() {
 
 		// Fire.
 		if ( edges.fire ) tryFire( you );
-		for ( const { player: p } of bots ) if ( p.wantFire ) tryFire( p, p.wantFire.dir );
+		// A bot holds its fire while its own cover stands in front of the muzzle.
+		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) ) tryFire( p, p.wantFire.dir );
 
 		ballistics.step( dt, time );
 		rules.update( dt );

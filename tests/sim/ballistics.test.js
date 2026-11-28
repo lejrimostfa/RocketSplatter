@@ -202,3 +202,36 @@ describe( 'createBallistics', () => {
 	} );
 
 } );
+
+describe( 'the ball has a size', () => {
+
+	const panels = ( gap ) => [
+		{ id: 'L', type: 'box', center: v( - 0.5 - gap / 2, 1, - 3 ), half: v( 0.5, 1, 0.02 ), yaw: 0, surface: 'plywood' },
+		{ id: 'R', type: 'box', center: v( 0.5 + gap / 2, 1, - 3 ), half: v( 0.5, 1, 0.02 ), yaw: 0, surface: 'plywood' },
+	];
+	const shoot = ( gap ) => {
+
+		const bus = createBus(), log = recorder( bus );
+		const b = createBallistics( { bus, world: createWorld( { groundAt: flat, colliders: panels( gap ) } ), params: { dispersionSigma: 0, speedSigma: 0 }, rng: mulberry32( 3 ) } );
+		b.fire( { shooterId: 'a', origin: v( 0, 1, 0 ), dir: v( 0, 0, - 1 ), color: 1, t: 0 } );
+		for ( let i = 0; i < 30; i ++ ) b.step( 1 / 120, i / 120 );
+		return log.find( ( e ) => e.type === 'paintballImpact' );
+
+	};
+
+	it( 'breaks on the panels of a slit narrower than its diameter', () => {
+
+		const hit = shoot( 0.012 );
+		expect( [ 'L', 'R' ] ).toContain( hit.colliderId );
+		expect( hit.point.z ).toBeCloseTo( - 2.98, 3 );
+
+	} );
+
+	it( 'flies through a slit wider than its diameter', () => {
+
+		const hit = shoot( 0.03 );
+		expect( hit === undefined || hit.colliderId === 'ground' ).toBe( true );
+
+	} );
+
+} );
