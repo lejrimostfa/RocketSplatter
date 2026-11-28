@@ -18,6 +18,7 @@ import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { FIELD, groundHeight } from './field.js';
 import { mulberry } from '../paint/stamp.js';
+import { wearOutdoors, aboveGround } from './wear.js';
 
 const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6 };
 const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin of an inflatable paintball bunker', color, roughness: 0.3, orange_peel: 0.5, scratches: 0.4, scuffs: 0.45, dust: 0.3, swirl: 0.2, seed } );
@@ -40,6 +41,8 @@ export function createProps( { scene, painter, colliders } ) {
 			const layer = painter.createLayer( { name: c.id, geometry: can.geometry, ...size } );
 			const coords = () => uv().mul( vec2( can.metres[ 0 ], can.metres[ 1 ] ) );
 			const ix = createMaterial( vinyl( c.color, seed ++ ), { coords: coords() } );
+			// A season outdoors, under the paint: mud at the foot, dust on the dome, welds.
+			wearOutdoors( ix.material, aboveGround( 0 ), { top: can.height, gores: 10, seed } );
 			applyPaint( ix, layer, { coords: coords(), profile: 'vinyl', mud: true } );
 			const deformer = createDeformer( { height: can.height } );
 			deformer.install( ix.material );
@@ -59,6 +62,7 @@ export function createProps( { scene, painter, colliders } ) {
 			const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
 			const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
 			const ix = createMaterial( { ...PLYWOOD, seed: seed ++ }, { coords: coords() } );
+			wearOutdoors( ix.material, aboveGround( h / 2 ), { seed } );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plywood', mud: true } );
 			const mesh = new THREE.Mesh( box.geometry, ix.material );
 			mesh.position.set( c.center.x, c.center.y, c.center.z );

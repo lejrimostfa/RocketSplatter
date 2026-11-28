@@ -141,8 +141,12 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
 - Sky: a photographed sky (Poly Haven `meadow_2`, CC0) is the picture behind the scene and the light of the scene. `tools/bakeSky.py` turns the HDRI into two JPGs that hold radiance (3 MB and 60 KB) and scales it to the level of the analytic sky. The sun takes its height in the picture, 27 degrees, and the picture turns so the two suns agree. `?sky=off` keeps the analytic sky.
 - Woodland: 56 real firs (Poly Haven `fir_tree_01`, CC0, three scanned trees), exported by `tools/exportTrees.py` into one 15 MB file. The 14 nearest the nets use the 30 to 70 thousand triangle models and cast shadows, the others a decimated copy. 1.36 million triangles in all, about 0.95 ms per frame at 1600x900. `?trees=off` keeps the stand-in trees. Layout unit tested (`src/game/trees.js`).
-- Sources are fetched by `tools/fetchPolyhaven.py` into `assets/source/` (470 MB, not committed).
-- Nets and grass are simple geometry, not Infinitex.
+- Ground beyond the nets (`src/game/outerGround.js`, unit tested): one sheet out to 130 m, with a hole for the field. Two photographed grounds (Poly Haven `leafy_grass` and `forrest_ground_03`, CC0, `tools/bakeGround.py`): grass with dead leaves in the open, fir needles in the belt of trees and at the foot of each fir. Each photo is read twice, turned, so it does not repeat. The far trees, which cast no real shadow, paint a soft shade on it.
+- On the field the same grass photo is the soil between the blades, and it gives the blades their patches. The ground and the blades are darker around the foot of cover (`src/game/wear.js`).
+- Understory (`src/game/understory.js`, unit tested): 170 ferns, 46 dead branches and 5 logs beyond the nets (Poly Haven `fern_02`, `dry_branches_medium_01`, `dead_tree_trunk`, CC0, `tools/exportUnderstory.py`), 2 MB, 0.37 million triangles. Ground and understory together cost about 0.1 ms per frame. `?ground=off` removes both.
+- Wear on cover (`src/game/wear.js`), under the paint layer: mud thrown up at the foot, dust on the dome of a bunker, rain streaks, darker and shinier welds between gores, colours faded by a fifth.
+- Sources are fetched by `tools/fetchPolyhaven.py` into `assets/source/` (510 MB, not committed). What the game loads is in `public/` (29 MB).
+- Nets and grass blades are simple geometry, not Infinitex.
 - Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
 - Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
 - The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
@@ -153,6 +157,8 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Poses seen only in a few screenshots: prone, crawl, knee slide, the hands on the grips.
 - The sun now stands behind the home side (azimuth 25, height 27 degrees). The away side looks toward it. Not play tested for fairness.
 - The firs do not move in the wind, and no one walked close to one: bark and needles were only seen from the field.
+- The painted shade of the far trees is fixed at load for the sun of the sky's picture. Ferns and branches do not move in the wind. The blades stop at the nets: beyond them the grass is a photo on a flat sheet.
+- The wear on cover was seen on one bunker and four panels from two metres, on stills.
 - The look of the lens and the sensor was judged on six stills against two reference frames, never in motion and never by a player. The cost above is from a hidden browser pane with other work on the GPU.
 - WebGL2 fallback (`?webgl`), other GPUs, other browsers.
 - Wet to dry over minutes, and long matches.

@@ -4,6 +4,8 @@
 // Matter: Infinitex mud in the lane, laid over a cheap soil with
 // Infinitex's own mask and base options (the grass zone is mostly hidden
 // by blades, a full procedural matter there would be paid for nothing).
+// With `photo` (render/groundPhoto.js) that soil is a photographed grass
+// with dead leaves, so the gaps between blades show a real ground.
 //
 // Persistent state: one PaintLayer seen from above, 1.8 cm per texel.
 //   coverage, pigment  paint that broke on the ground
@@ -25,7 +27,7 @@ export const PRESS_DEPTH = 0.07; // metres at press = 1
 
 const MUD = { family: 'ground', mode: 'mud', intent: 'wet churned mud of a paintball lane', grain_mm: 60, color: '#4a3622', color2: '#62492f', color3: '#1e150d', crack_mm: 2, curl: 0.15, wet: 0.9, roughness: 0.6, wetness: 0.5, seed: 4 };
 
-export function createGround( { scene, painter } ) {
+export function createGround( { scene, painter, photo = null, contact = null } ) {
 
 	const { halfX: X, halfZ: Z } = FIELD;
 	const xs = [];
@@ -75,7 +77,10 @@ export function createGround( { scene, painter } ) {
 
 	const p = positionWorld.xz;
 	const lane = smoothstep( 2.0, 1.25, abs( p.x.sub( sin( p.y.mul( 0.22 ) ).mul( 1.1 ).sub( 1.0 ) ) ).add( valueNoise( p.mul( 1.7 ) ).sub( 0.5 ).mul( 0.7 ) ) );
-	const soil = mix( vec3( 0.105, 0.078, 0.048 ), vec3( 0.13, 0.15, 0.06 ), valueNoise( p.mul( 1.3 ) ) ).mul( valueNoise( p.mul( 19 ) ).mul( 0.5 ).add( 0.75 ) );
+	const bare = mix( vec3( 0.105, 0.078, 0.048 ), vec3( 0.13, 0.15, 0.06 ), valueNoise( p.mul( 1.3 ) ) ).mul( valueNoise( p.mul( 19 ) ).mul( 0.5 ).add( 0.75 ) );
+	// Under the blades: the photo, darker than in the open, in slow patches.
+	const leaf = photo?.sample( p );
+	const soil = leaf ? leaf.tinted( 0.105, 0.125, 0.05 ).mul( leaf.occlusion.mul( 0.5 ).add( 0.5 ) ).mul( valueNoise( p.mul( 0.21 ) ).mul( 0.35 ).add( 0.8 ) ) : bare;
 	const ix = createMaterial( MUD, { coords: p, mask: lane, base: { color: soil, normal: normalView, roughness: float( 0.95 ), metalness: float( 0 ) } } );
 	const m = ix.material;
 
@@ -91,6 +96,9 @@ export function createGround( { scene, painter } ) {
 	m.roughnessNode = mix( m.roughnessNode, m.roughnessNode.mul( 0.55 ), press.mul( lane ) );
 	m.normalNode = perturbNormal( m.normalNode, surfaceGradient( press.mul( - PRESS_DEPTH ), p ), tangentView, bitangentView );
 	m.positionNode = positionLocal.sub( vec3( 0, texture( layer.state.texture, uv() ).level( 0 ).b.mul( PRESS_DEPTH ), 0 ) );
+
+	// Darker right around the foot of cover (wear.js contactTexture).
+	if ( contact ) m.colorNode = m.colorNode.mul( texture( contact, uv() ).r );
 
 	applyPaint( ix, layer, { coords: p, profile: 'mud', mud: true, mudColor: '#3d2e1e' } );
 

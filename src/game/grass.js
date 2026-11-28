@@ -3,15 +3,18 @@
 // vertex stage from its root, so it can read the ground mark layer there:
 // pressed ground (a sole, a slide) lays the blade down, and paint that
 // broke on the ground tints it. Wind is a slow gust field plus a flutter.
-// Not Infinitex: a blade is geometry, its matter is two colours.
+// Not Infinitex: a blade is geometry, its matter is two colours. With
+// `photo` the two colours follow the photographed ground under the blade,
+// so the grass has the patches of a real one.
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, texture, uniform, vec3, float, mix, sin, cos, clamp, smoothstep, varying, positionLocal, transformNormalToView } from 'three/tsl';
 import { FIELD, groundHeight, laneAmount, fieldUV } from './field.js';
 import { mulberry } from '../paint/stamp.js';
+import { GROUND_SIZE as PHOTO_SIZE } from '../render/groundPhoto.js';
 
-export function createGrass( { scene, layer, colliders, count = 110000 } ) {
+export function createGrass( { scene, layer, colliders, count = 110000, photo = null, contact = null } ) {
 
 	const rnd = mulberry( 77 );
 	const { halfX: X, halfZ: Z } = FIELD;
@@ -53,6 +56,7 @@ export function createGrass( { scene, layer, colliders, count = 110000 } ) {
 	const u = { time: uniform( 0 ), wind: uniform( new THREE.Vector2( 0.7, 0.3 ) ), gust: uniform( 1 ) };
 	const material = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.8 } );
 	const vTint = varying( vec3( 0 ), 'vTint' ), vT = varying( float( 0 ), 'vT' ), vPaint = varying( float( 0 ), 'vPaint' ), vFlat = varying( float( 0 ), 'vFlat' );
+	const vPatch = varying( vec3( 1 ), 'vPatch' ), vShade = varying( float( 1 ), 'vShade' );
 
 	material.positionNode = Fn( () => {
 
@@ -73,6 +77,9 @@ export function createGrass( { scene, layer, colliders, count = 110000 } ) {
 		vFlat.assign( flat );
 		vPaint.assign( smoothstep( 0.4, 0.6, st.a ) );
 		vTint.assign( texture( layer.color.texture, g ).level( 0 ).rgb );
+		// The ground's colour around its mean, read coarse: one tone per tuft.
+		if ( contact ) vShade.assign( texture( contact, g ).level( 0 ).r );
+		if ( photo ) vPatch.assign( texture( photo.color, root.xz.div( PHOTO_SIZE ) ).level( 5 ).rgb.div( vec3( ...photo.mean ) ) );
 		return root.add( sideDir.mul( b.x ) ).add( vec3( 0, 1, 0 ).mul( up ) )
 			.add( dir.mul( lie.mul( b.z ).mul( t ).mul( 0.9 ) ) )
 			.add( vec3( u.wind.x, 0, u.wind.y ).mul( bend ) );
@@ -81,6 +88,8 @@ export function createGrass( { scene, layer, colliders, count = 110000 } ) {
 	const young = vec3( 0.085, 0.17, 0.03 ), old = vec3( 0.17, 0.19, 0.055 ), rootCol = vec3( 0.025, 0.04, 0.012 );
 	const hueMix = sin( attribute( 'blade', 'vec4' ).w.mul( 7.0 ) ).mul( 0.5 ).add( 0.5 );
 	let col = mix( rootCol, mix( young, old, hueMix ), vT.mul( 0.85 ).add( 0.15 ) );
+	if ( photo ) col = col.mul( mix( vec3( 1 ), vPatch, 0.55 ) );
+	if ( contact ) col = col.mul( vShade );
 	col = mix( col, col.mul( 0.5 ).add( vec3( 0.05, 0.035, 0.02 ) ), vFlat.mul( 0.7 ) );
 	material.colorNode = mix( col, vTint, vPaint.mul( 0.85 ) );
 	// Lit as a soft carpet: mostly the ground's normal, so thin blades do not sparkle.

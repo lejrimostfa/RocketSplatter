@@ -1,0 +1,24 @@
+{
+ "leafy_grass": {
+  "color": "leafy_grass_color.webp",
+  "detail": "leafy_grass_detail.webp",
+  "mean": [
+   0.3112,
+   0.2294,
+   0.1011
+  ],
+  "source": "https://polyhaven.com/a/leafy_grass",
+  "licence": "CC0 1.0"
+ },
+ "forrest_ground_03": {
+  "color": "forrest_ground_03_color.webp",
+  "detail": "forrest_ground_03_detail.webp",
+  "mean": [
+   0.3383,
+   0.2174,
+   0.1316
+  ],
+  "source": "https://polyhaven.com/a/forrest_ground_03",
+  "licence": "CC0 1.0"
+ }
+}

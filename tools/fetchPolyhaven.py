@@ -5,6 +5,7 @@ baked from them goes into the game. Each asset gets its own folder.
 
     python3 tools/fetchPolyhaven.py model fir_tree_01 blend 2k
     python3 tools/fetchPolyhaven.py hdri meadow_2 2k
+    python3 tools/fetchPolyhaven.py texture leafy_grass 2k
 
 Files already present with the right size are kept. Every file is checked
 against the md5 the API gives.
@@ -72,8 +73,14 @@ def main():
         t = files.get('tonemapped')
         if t and t['size'] < 40e6:
             fetch(t, os.path.basename(t['url']))
+    elif kind == 'texture':
+        res = sys.argv[3]
+        for m in ('Diffuse', 'nor_gl', 'Rough', 'AO'):
+            e = files.get(m, {}).get(res, {}).get('jpg')
+            if e:
+                fetch(e, os.path.basename(e['url']))
     else:
-        raise SystemExit('kind: model or hdri')
+        raise SystemExit('kind: model, hdri or texture')
     with open('SOURCE.json', 'w') as f:
         json.dump({'id': asset, 'name': info.get('name'), 'authors': info.get('authors'), 'licence': 'CC0 1.0', 'page': f'https://polyhaven.com/a/{asset}'}, f, indent=1)
     print('done', asset)

@@ -30,6 +30,10 @@ import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
 import { createFirs } from './trees.js';
+import { createOuterGround } from './outerGround.js';
+import { createUnderstory } from './understory.js';
+import { contactTexture } from './wear.js';
+import { loadGroundPhotos } from '../render/groundPhoto.js';
 import { createMarks } from './marks.js';
 import { createPlayer } from './players.js';
 import { createBalls } from './balls.js';
@@ -78,8 +82,12 @@ async function start() {
 	// Persistence and picture.
 	await step( 'Building the field' );
 	const painter = new Painter( renderer );
-	const ground = createGround( { scene, painter } );
-	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders } );
+	// Photographed grounds when their files are there (tools/bakeGround.py).
+	// ?ground=off keeps the procedural soil and no ground beyond the nets.
+	const photos = query.get( 'ground' ) === 'off' ? null : await loadGroundPhotos().catch( ( e ) => { console.warn( 'Ground photos not loaded, the procedural soil stays.', e ); return null; } );
+	const contact = contactTexture( colliders );
+	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact } );
+	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
 	const props = createProps( { scene, painter, colliders } );
 	// Real firs replace the stand-in woodland when their file is there
 	// (tools/exportTrees.py). ?trees=off keeps the stand-ins.
@@ -91,6 +99,11 @@ async function start() {
 		if ( firs ) { props.woodland.removeFromParent(); scene.add( firs.group ); }
 
 	}
+
+	const outer = photos ? createOuterGround( { scene, photos, spots: firs?.spots, sun: daylight.uniforms.sunDir.value } ) : null;
+	// Ferns, branches and logs lie on that ground, so they come with it.
+	const understory = outer ? await createUnderstory( { spots: firs?.spots, sun: daylight.uniforms.sunDir.value } ).catch( ( e ) => { console.warn( 'Understory not loaded.', e ); return null; } ) : null;
+	if ( understory ) scene.add( understory.group );
 
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 
@@ -361,7 +374,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, props, firs, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
+		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
