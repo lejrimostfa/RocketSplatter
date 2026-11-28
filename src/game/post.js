@@ -1,8 +1,12 @@
 // What the camera and the mask do to the picture, in one pass after the
 // scene. Each term can be switched off in `settings`, so its effect and its
 // cost can be checked on its own.
-//   lens      a restrained wide angle: slight barrel distortion, colour
-//             fringes only toward the corners, natural vignette
+//   lens      a wide action camera (lens.js): barrel distortion, colour
+//             fringes and softness toward the edge, depth of field focused
+//             where the view points, dark corners past the image circle,
+//             natural vignette. `lens` 0..1 goes from wide to fisheye.
+//   veil      light too bright for the sensor hazes the glass, more on
+//             the side it comes from. Metered with the exposure, no pass.
 //   exposure  metered from the frame (64 taps, read back every few frames)
 //             and adapted over time, faster toward bright than toward dark
 //   flare     a glow and a streak around the sun, only while the sun is on
@@ -11,40 +15,57 @@
 //             fog that grows with exertion in still air and clears with
 //             moving air; paint that hides what is behind it and bleeds
 //             its colour into the glare; the mask's frame at the edges
-//   sensor    a little luminance noise, more in the dark
-// Not done: motion blur, compression artifacts, a LUT (the grade is the
-// AgX curve alone), rain on the visor.
-// Event bus: none. main.js sets the uniforms every frame.
+//   sensor    (sensor.js) sharpening and colour at a lower resolution
+//             after the lens; a little luminance noise, more in the dark;
+//             then highlights that clip, lifted blacks, washed colour
+// Not done: motion blur, compression blocks, a LUT, rain on the visor.
+// Event bus: none. main.js sets sunUV, sunVis and fog every frame, in scene
+// coordinates, and calls focusAt() with the distance the view points at.
 
 import * as THREE from 'three/webgpu';
-import { pass, screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan } from 'three/tsl';
+import { pass, screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
+import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
+import { sensorDetail, sensorCurveNode } from './sensor.js';
 
-export const POST_DEFAULTS = { distortion: 0.11, fringe: 0.6, vignette: 0.32, grain: 0.5, visor: true, flare: true, autoExposure: true, exposureKey: 0.13 };
+// lens: wide (0) to fisheye (1). distortion follows it unless set by hand.
+// dof, veil, sharpen, chroma and sensor are strengths: 0 is off, 1 is the
+// calibrated look.
+export const POST_DEFAULTS = {
+	lens: LENS_DEFAULT, distortion: lensPreset( LENS_DEFAULT ).distortion, fringe: 1, vignette: 0.32, grain: 0.5,
+	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1,
+	visor: true, flare: true, autoExposure: true, exposureKey: 0.13,
+};
+// Disc radius per dioptre out of focus, and its limit, in frame heights.
+const DOF = { perDioptre: 0.0032, max: 0.0065 };
 
 export function createPost( { renderer, scene, camera, visorLayer, settings = {} } ) {
 
 	const S = { ...POST_DEFAULTS, ...settings };
+	if ( settings.lens !== undefined && settings.distortion === undefined ) S.distortion = lensPreset( S.lens ).distortion;
 	const u = {
 		exposure: uniform( 1 ), distortion: uniform( S.distortion ), fringe: uniform( S.fringe ), vignette: uniform( S.vignette ), grain: uniform( S.grain ),
 		visor: uniform( 1 ), fog: uniform( 0 ), sunUV: uniform( new THREE.Vector2( 0.5, - 1 ) ), sunVis: uniform( 0 ), flare: uniform( 1 ),
 		aspect: uniform( 1.6 ), time: uniform( 0 ), wet: uniform( 1 ), dirt: uniform( 0.55 ),
+		// Lens and sensor. sunScreen is sunUV seen through the distortion.
+		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
+		px: uniform( 1 / 900 ), pxUV: uniform( new THREE.Vector2( 1 / 1600, 1 / 900 ) ), near: uniform( camera.near ), far: uniform( camera.far ),
+		sunScreen: uniform( new THREE.Vector2( 0.5, - 1 ) ), veil: uniform( 0 ), veilAt: uniform( new THREE.Vector2( 0.5, 0.2 ) ), sharpen: uniform( 0 ), chroma: uniform( 0 ), sensor: uniform( 1 ),
 	};
 
 	const pipeline = new THREE.RenderPipeline( renderer );
 	const scenePass = pass( scene, camera );
 	const sceneTex = scenePass.getTextureNode( 'output' );
 
-	// Barrel distortion about the centre, scaled so the corners stay inside.
+	// The lens: distortion, fringes, edge softness and depth of field.
 	const c = screenUV.sub( 0.5 );
-	const r2 = dot( c.mul( vec2( u.aspect, 1 ) ), c.mul( vec2( u.aspect, 1 ) ) );
-	const warp = ( k ) => c.mul( float( 1 ).add( k.mul( r2 ) ) ).div( float( 1 ).add( k.mul( 0.9 ) ) ).add( 0.5 );
-	const uvd = warp( u.distortion );
-	const split = u.fringe.mul( 0.006 );
-	let col = vec3( sceneTex.sample( warp( u.distortion.add( split ) ) ).r, sceneTex.sample( uvd ).g, sceneTex.sample( warp( u.distortion.sub( split ) ) ).b );
+	const depthTex = scenePass.getTextureNode( 'depth' );
+	const lens = lensColour( { sceneTex, depthTex, toViewZ: ( d ) => perspectiveDepthToViewZ( d, u.near, u.far ), uv: screenUV, u } );
+	const { uvd, r2 } = lens;
+	let col = sensorDetail( { col: lens.col, centre: lens.centre, around: lens.around, sharpness: lens.sharpness, u } );
 
 	// Light that reaches the visor from the sun's side.
-	const toSun = screenUV.sub( u.sunUV ).mul( vec2( u.aspect, 1 ) );
+	const toSun = screenUV.sub( u.sunScreen ).mul( vec2( u.aspect, 1 ) );
 	const glare = exp( dot( toSun, toSun ).mul( - 5 ) ).mul( u.sunVis );
 	const flare = exp( dot( toSun, toSun ).mul( - 60 ) ).mul( 0.9 ).add( exp( abs( toSun.y ).mul( - 90 ) ).mul( exp( abs( toSun.x ).mul( - 2.2 ) ) ).mul( 0.16 ) );
 	col = col.add( vec3( 1.0, 0.86, 0.66 ).mul( flare ).mul( u.sunVis ).mul( u.flare ).mul( 1.2 ) );
@@ -90,10 +111,15 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	col = mix( col, vec3( 0.012, 0.012, 0.014 ), frame );
 
 	// Lens falloff, exposure, then sensor noise scaled by the signal.
-	col = col.mul( float( 1 ).sub( u.vignette.mul( r2 ).mul( 1.6 ) ) ).mul( u.exposure );
+	col = col.mul( float( 1 ).sub( u.vignette.mul( r2 ).mul( 1.6 ) ).max( 0 ) ).mul( u.exposure );
+	// Veil: a haze over the whole glass, denser toward where the light is.
+	const toLight = screenUV.sub( u.veilAt ).mul( vec2( u.aspect, 1 ) );
+	col = col.add( vec3( 0.9, 0.95, 1.0 ).mul( u.veil ).mul( exp( dot( toLight, toLight ).mul( - 2.2 ) ).mul( 0.75 ).add( 0.25 ) ).mul( lens.inside ) );
 	const n = fract( sin( dot( screenUV.add( fract( u.time ) ), vec2( 12.9898, 78.233 ) ) ).mul( 43758.5453 ) ).sub( 0.5 );
 	col = col.add( n.mul( u.grain ).mul( 0.035 ).mul( lumOf( col ).sqrt().add( 0.03 ) ) );
-	pipeline.outputNode = vec4( max( col, vec3( 0 ) ), 1 );
+	// The tone curve is applied here, so the sensor's limits can follow it.
+	pipeline.outputNode = sensorCurveNode( { col: max( col, vec3( 0 ) ), u, toneMapping: renderer.toneMapping, colorSpace: renderer.outputColorSpace } );
+	pipeline.outputColorTransform = false;
 
 	// Meter: the mean log luminance of 64 points, in one pixel. The points
 	// cover the lower two thirds of the frame: a camera on a mask is set for
@@ -102,15 +128,47 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	const meterMat = new THREE.NodeMaterial();
 	let sum = float( 0 );
 	for ( let j = 0; j < 8; j ++ ) for ( let i = 0; i < 8; i ++ ) sum = sum.add( lumOf( sceneTex.sample( vec2( ( i + 0.5 ) / 8 * 0.8 + 0.1, ( j + 0.5 ) / 8 * 0.62 + 0.33 ) ).rgb ).max( 1e-4 ).log() );
-	meterMat.fragmentNode = vec4( sum.div( 64 ), 0, 0, 1 );
+	// Same pixel: how much light is past what the sensor holds, over the
+	// whole frame, and where it is (its position times its amount).
+	let over = vec3( 0 );
+	for ( let j = 0; j < 4; j ++ ) for ( let i = 0; i < 6; i ++ ) {
+
+		const at = vec2( ( i + 0.5 ) / 6, ( j + 0.5 ) / 4 );
+		const w = clamp( lumOf( sceneTex.sample( at ).rgb ).mul( u.exposure ).sub( 0.35 ), 0, 3 );
+		over = over.add( vec3( w, at.mul( w ) ) );
+
+	}
+
+	meterMat.fragmentNode = vec4( sum.div( 64 ), over.div( 24 ) );
 	const meter = new THREE.QuadMesh( meterMat );
-	let frameNo = 0, reading = false, measured = 0.18, exposure = 1;
+	let frameNo = 0, reading = false, measured = 0.18, exposure = 1, focusWant = 12, tooBright = 0;
+	const brightAt = new THREE.Vector2( 0.5, 0.2 );
+	const size = new THREE.Vector2(), spot = { x: 0, y: 0 };
+
+	// Where a point of the scene (uv from camera.project) lands on screen.
+	const toScreen = ( x, y, out = { x: 0, y: 0 } ) => unwarp( S.distortion, u.rim.value, camera.aspect, x, y, out );
 
 	function render( dt ) {
 
 		u.aspect.value = camera.aspect;
 		u.time.value += dt;
-		for ( const k of [ 'distortion', 'fringe', 'vignette', 'grain' ] ) u[ k ].value = S[ k ];
+		for ( const k of [ 'distortion', 'vignette', 'grain' ] ) u[ k ].value = S[ k ];
+		const L = lensPreset( S.lens );
+		u.rim.value = L.rim; u.smear.value = L.smear; u.edgeBlur.value = L.edgeBlur; u.fringe.value = S.fringe * L.fringe;
+		u.dof.value = DOF.perDioptre * S.dof; u.dofMax.value = DOF.max * Math.min( 1.5, S.dof );
+		// The haze follows the metered light, a little behind it.
+		const ease = Math.min( 1, dt * 3 );
+		u.veil.value += ( 0.03 * S.veil * Math.min( 1, tooBright * 4 ) - u.veil.value ) * ease;
+		toScreen( brightAt.x, brightAt.y, spot );
+		u.veilAt.value.x += ( spot.x - u.veilAt.value.x ) * ease; u.veilAt.value.y += ( spot.y - u.veilAt.value.y ) * ease;
+		u.sharpen.value = 0.55 * S.sharpen; u.chroma.value = 0.6 * Math.min( 1.6, S.chroma ); u.sensor.value = S.sensor;
+		u.near.value = camera.near; u.far.value = camera.far;
+		renderer.getDrawingBufferSize( size );
+		u.px.value = 1 / Math.max( 2, size.y ); u.pxUV.value.set( 1 / Math.max( 2, size.x ), 1 / Math.max( 2, size.y ) );
+		// The focus is pulled in dioptres: fast across the far range, slower up close.
+		u.focus.value = 1 / ( 1 / u.focus.value + ( 1 / focusWant - 1 / u.focus.value ) * Math.min( 1, dt * 6 ) );
+		toScreen( u.sunUV.value.x, u.sunUV.value.y, spot );
+		u.sunScreen.value.set( spot.x, spot.y );
 		u.visor.value = S.visor ? 1 : 0;
 		u.flare.value = S.flare ? 1 : 0;
 		pipeline.render();
@@ -121,7 +179,14 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 			meter.render( renderer );
 			renderer.setRenderTarget( prev );
 			reading = true;
-			renderer.readRenderTargetPixelsAsync( meterTarget, 0, 0, 1, 1 ).then( ( px ) => { if ( Number.isFinite( px[ 0 ] ) ) measured = Math.exp( px[ 0 ] ); } ).finally( () => { reading = false; } );
+			renderer.readRenderTargetPixelsAsync( meterTarget, 0, 0, 1, 1 ).then( ( px ) => {
+
+				if ( ! Number.isFinite( px[ 0 ] ) ) return;
+				measured = Math.exp( px[ 0 ] );
+				tooBright = px[ 1 ];
+				if ( tooBright > 1e-4 ) brightAt.set( px[ 2 ] / tooBright, px[ 3 ] / tooBright );
+
+			} ).finally( () => { reading = false; } );
 
 		}
 
@@ -132,6 +197,13 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 
 	}
 
-	return { pipeline, uniforms: u, settings: S, render, get exposure() { return exposure; }, get measured() { return measured; } };
+	return {
+		pipeline, uniforms: u, settings: S, render, toScreen,
+		// The lens in one number. Returns the preset, for the field of view.
+		setLens( lens ) { S.lens = lens; const L = lensPreset( lens ); S.distortion = L.distortion; return L; },
+		// Distance in metres the view points at. The lens settles on it.
+		focusAt( d ) { focusWant = Math.min( FOCUS_RANGE[ 1 ], Math.max( FOCUS_RANGE[ 0 ], d ) ); },
+		get exposure() { return exposure; }, get measured() { return measured; }, get focus() { return u.focus.value; },
+	};
 
 }

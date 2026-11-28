@@ -127,7 +127,9 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 | jogging, marker at the ready | 1.06 deg | 37 cm |
 
   A turn of 170 degrees per second leaves the marker 10.6 degrees behind at the ready and 3.7 on the sight.
-- Mask: frame, lens distortion, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
+- Mask: frame, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
+- Lens of a body camera (`src/game/lens.js`, unit tested), one setting from wide (0) to fisheye (1). Default 0.25: about 106 degrees across at 16:9, a clear barrel. At 1: about 133 degrees, corners outside the image circle, smeared edges. Colour fringes and softness grow toward the edge. Depth of field: the focus settles on what the view points at, near things blur over what is behind them, the far field stays sharp. The aim dot and the sun flare pass through the same distortion.
+- Sensor (`src/game/sensor.js`): digital sharpening, colour at a lower resolution than brightness, highlights that clip channel by channel, blacks lifted, colours washed by a fifth, a haze when much of the frame is past what the sensor holds. Captures before and after in `docs/look/`.
 - Leaning on cover (`src/game/brace.js`, unit tested): pushing into an obstacle braces the body, and the brace holds after the key is released while the body rests there. It halves the bore error, keeps an inflatable dented (7.4 cm while pushing, 3.1 cm at rest) and gives one thud in the voice of the surface. Walking off ends it.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
 - Elimination banner and a minimal HUD.
@@ -139,12 +141,14 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
 - Trees, nets and grass are simple geometry, not Infinitex.
 - Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
-- Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve alone, no LUT.
+- Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
+- The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
 
 **Not verified**
 - Sound: unit tested and rendered offline by its author, never heard by a person in the game. Two reels were left in the session scratchpad.
 - Play by a human with mouse and keyboard: every check above was scripted. Feel, bot difficulty and motion comfort are untuned.
 - Poses seen only in a few screenshots: prone, crawl, knee slide, the hands on the grips.
+- The look of the lens and the sensor was judged on six stills against two reference frames, never in motion and never by a player. The cost above is from a hidden browser pane with other work on the GPU.
 - WebGL2 fallback (`?webgl`), other GPUs, other browsers.
 - Wet to dry over minutes, and long matches.
 

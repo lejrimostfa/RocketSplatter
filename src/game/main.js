@@ -93,7 +93,8 @@ async function start() {
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
-	const bodycam = createBodycam( { camera, bus, playerId: you.id, world } );
+	// The lens decides the field of view (post.js, lens.js).
+	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ) } );
 	const input = createInput( { element: renderer.domElement } );
 	const ear = new THREE.Vector3();
@@ -180,7 +181,8 @@ async function start() {
 		// The dot shows where the bore points 20 m out, so it wanders with the hands.
 		bodycam.boreDirection( you.aim.yaw, you.aim.pitch, fwd );
 		sunNdc.copy( camera.position ).addScaledVector( fwd, 20 ).project( camera );
-		hud.setDotAt( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 );
+		const dotAt = post.toScreen( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 ); // through the lens distortion
+		hud.setDotAt( dotAt.x, dotAt.y );
 		// The eye focuses past the hopper when sighting: it thins out.
 		const hopper = you.mannequin.markerModel?.hopper;
 		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
@@ -256,6 +258,9 @@ async function start() {
 		u.sunUV.value.set( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 );
 		u.sunVis.value += ( ( ahead && ! blocked ? 1 : 0 ) - u.sunVis.value ) * Math.min( 1, dt * 8 );
 		u.fog.value = visor.state.fog;
+		// The lens focuses on what the view points at.
+		const seen = world.segmentCast( camera.position, tmp.copy( camera.position ).addScaledVector( fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ), 60 ), { ignorePlayerId: you.id } );
+		post.focusAt( seen ? seen.t * 60 : 60 );
 
 		ear.copy( camera.position );
 		audio.setListener( camera.position, fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ), tmp.set( 0, 1, 0 ).applyQuaternion( camera.quaternion ) );
@@ -281,10 +286,16 @@ async function start() {
 	const fCam = gui.addFolder( 'Camera' );
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
-	fCam.add( bodycam.settings, 'fov', 55, 95, 1 );
+	fCam.add( post.settings, 'lens', 0, 1, 0.01 ).name( 'lens (wide to fisheye)' ).onChange( ( v ) => { bodycam.settings.fov = post.setLens( v ).fov; } );
+	fCam.add( bodycam.settings, 'fov', 55, 110, 1 ).listen();
 	fCam.add( bodycam.settings, 'aimFov', 30, 70, 1 ).name( 'fov when sighting' );
 	fCam.add( bodycam.settings, 'ready', 0, 0.8, 0.01 ).name( 'marker held up (ready)' );
-	fCam.add( post.settings, 'distortion', 0, 0.3, 0.01 ).name( 'lens distortion' );
+	fCam.add( post.settings, 'distortion', 0, 1, 0.01 ).name( 'lens distortion' ).listen();
+	fCam.add( post.settings, 'dof', 0, 2, 0.01 ).name( 'depth of field' );
+	fCam.add( post.settings, 'veil', 0, 3, 0.01 ).name( 'highlight veil' );
+	fCam.add( post.settings, 'sharpen', 0, 2, 0.01 ).name( 'digital sharpening' );
+	fCam.add( post.settings, 'chroma', 0, 1.6, 0.01 ).name( 'colour softness' );
+	fCam.add( post.settings, 'sensor', 0, 1.5, 0.01 ).name( 'sensor curve (clip, lift, wash)' );
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
