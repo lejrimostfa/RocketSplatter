@@ -1,0 +1,127 @@
+// Capsule against boxes, rotated boxes and cylinders, and soft contact.
+import { describe, it, expect } from 'vitest';
+import { footprint, overlapsBand } from '../../src/sim/moveCollide.js';
+import { setup, run, input, SPRINT, JOG } from './movementWorld.js';
+
+function deepest( mover, world ) {
+
+	let worst = Infinity;
+	const s = mover.state, p = mover.params;
+	for ( const c of world.colliders ) {
+
+		if ( ! overlapsBand( c, s.pos.y, p.height[ s.posture ], p ) ) continue;
+		worst = Math.min( worst, footprint( c, s.pos.x, s.pos.z ).dist - p.radius );
+
+	}
+
+	return worst;
+
+}
+
+function neverInside( colliders, script, seconds = 4 ) {
+
+	const { mover, world } = setup( { colliders } );
+	let worst = Infinity;
+	run( mover, seconds, script, 1 / 30, () => {
+
+		worst = Math.min( worst, deepest( mover, world ) );
+		return false;
+
+	} );
+	return { worst, mover };
+
+}
+
+const wall = { id: 'w', type: 'box', center: { x: 0, y: 1, z: - 8 }, half: { x: 3, y: 1, z: 0.05 }, yaw: 0, surface: 'plywood' };
+const rotated = { id: 'r', type: 'box', center: { x: 0.3, y: 1, z: - 8 }, half: { x: 1.5, y: 1, z: 0.1 }, yaw: 0.7, surface: 'plywood' };
+const pole = { id: 'p', type: 'cyl', center: { x: 0.15, y: 0, z: - 8 }, radius: 0.12, height: 3, surface: 'plywood' };
+
+describe( 'collision', () => {
+
+	it( 'never ends inside a thin box at sprint speed with dt 1/30', () => {
+
+		const { worst, mover } = neverInside( [ wall ], SPRINT );
+		expect( worst ).toBeGreaterThan( - 1e-4 );
+		expect( mover.state.pos.z ).toBeGreaterThan( - 8 );
+
+	} );
+
+	it( 'slides along a rotated box and never enters it', () => {
+
+		const { worst, mover } = neverInside( [ rotated ], SPRINT );
+		expect( worst ).toBeGreaterThan( - 1e-4 );
+		// Slid along the face: moved sideways, kept some speed.
+		expect( Math.abs( mover.state.pos.x ) ).toBeGreaterThan( 1 );
+
+	} );
+
+	it( 'never enters a cylinder, even weaving at sprint speed', () => {
+
+		const weave = ( i ) => input( { moveZ: 1, sprint: true, yaw: Math.sin( i * 0.3 ) * 0.6 } );
+		expect( neverInside( [ pole ], SPRINT ).worst ).toBeGreaterThan( - 1e-4 );
+		expect( neverInside( [ pole, rotated ], weave, 6 ).worst ).toBeGreaterThan( - 1e-4 );
+
+	} );
+
+	it( 'ignores a collider that is fully below the feet band', () => {
+
+		const curb = { id: 'k', type: 'box', center: { x: 0, y: 0.01, z: - 3 }, half: { x: 2, y: 0.01, z: 0.2 }, yaw: 0, surface: 'concrete' };
+		const { mover } = setup( { colliders: [ curb ] } );
+		run( mover, 3, JOG );
+		expect( mover.state.pos.z ).toBeLessThan( - 5 );
+
+	} );
+
+} );
+
+describe( 'contact', () => {
+
+	const bunker = { id: 'soft', type: 'box', center: { x: 0, y: 0.8, z: - 3 }, half: { x: 1, y: 0.8, z: 0.5 }, yaw: 0, surface: 'vinyl', soft: true };
+	const face = - 2.5;
+
+	it( 'soft collider sinks a little and gives pressure while pushing, 0 after stepping back', () => {
+
+		const { mover, rec } = setup( { colliders: [ bunker ] } );
+		run( mover, 2, JOG );
+		const s = mover.state, p = mover.params;
+		expect( s.contact.colliderId ).toBe( 'soft' );
+		expect( s.contact.pressure ).toBeGreaterThan( 0.5 );
+		expect( s.contact.normal.z ).toBeCloseTo( 1, 6 );
+		const gap = s.pos.z - face;
+		expect( gap ).toBeLessThan( p.radius - 0.03 );
+		expect( gap ).toBeGreaterThanOrEqual( p.radius - p.softSink - 1e-6 );
+
+		const events = rec.of( 'playerContact' );
+		expect( events.length ).toBeGreaterThan( 10 );
+		expect( events.length ).toBeLessThanOrEqual( 2 * 20 + 2 );
+		expect( events[ 0 ] ).toMatchObject( { playerId: 'p1', colliderId: 'soft' } );
+
+		run( mover, 1, input( { moveZ: - 1 } ) );
+		expect( s.contact.pressure ).toBe( 0 );
+		expect( s.pos.z - face ).toBeGreaterThan( p.radius );
+
+	} );
+
+	it( 'rigid collider gives pressure without sinking', () => {
+
+		const hard = { ...bunker, id: 'hard', soft: false };
+		const { mover } = setup( { colliders: [ hard ] } );
+		run( mover, 2, JOG );
+		expect( mover.state.contact.pressure ).toBeGreaterThan( 0.5 );
+		expect( mover.state.pos.z - face ).toBeCloseTo( mover.params.radius, 6 );
+
+	} );
+
+	it( 'throttles playerContact to about 20 per second', () => {
+
+		const { mover, rec } = setup( { colliders: [ bunker ] } );
+		run( mover, 1, JOG );
+		const before = rec.of( 'playerContact' ).length;
+		run( mover, 2, JOG, 1 / 240 );
+		const n = rec.of( 'playerContact' ).length - before;
+		expect( n ).toBeGreaterThanOrEqual( 36 );
+		expect( n ).toBeLessThanOrEqual( 42 );
+
+	} );
+
+} );

@@ -1,0 +1,119 @@
+// Tactical (hip) slide and knee slide. The body keeps its momentum and loses
+// it to the kinetic friction of the surface under it, read every substep,
+// plus the slope. Emits `slideStarted`, one `slideMoved` per furrow segment
+// and `slideEnded` on the bus. Uses moveCollide for obstacles and ground.
+
+import { surfaceOf } from '../core/surfaces.js';
+import { moveAndCollide, followGround } from './moveCollide.js';
+
+const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
+
+/**
+ * Starts a slide when `input.slide` is pressed and every condition holds.
+ * Refused silently otherwise. Returns true when a slide started.
+ */
+export function trySlide( ctx ) {
+
+	const { state: s, p, mem, world } = ctx;
+	if ( s.mode !== 'ground' || ! s.grounded || s.posture !== 'stand' ) return false;
+	if ( s.slide.cooldown > 0 || mem.runTime < p.slideRunBefore ) return false;
+	const sp = Math.hypot( s.vel.x, s.vel.z );
+	let kind = null;
+	if ( sp >= p.slideHipMin ) kind = 'tactical';
+	else if ( sp >= p.slideKneeMin ) kind = 'knee';
+	if ( ! kind ) return false;
+
+	const sl = s.slide;
+	sl.active = true; sl.kind = kind; sl.distance = 0;
+	sl.dir.x = s.vel.x / sp; sl.dir.z = s.vel.z / sp;
+	s.mode = kind === 'tactical' ? 'slide' : 'kneeSlide';
+	mem.runTime = 0;
+	mem.segFrom = v3( s.pos );
+	mem.segLen = 0;
+	ctx.setPosture( 'crouch' );
+	const surface = world.groundAt( s.pos.x, s.pos.z ).surface;
+	ctx.emit( 'slideStarted', { playerId: ctx.id, kind, point: v3( s.pos ), dir: { x: sl.dir.x, y: 0, z: sl.dir.z }, speed: sp, surface } );
+	return true;
+
+}
+
+function emitSegment( ctx, sp, surface ) {
+
+	const { state: s, mem } = ctx;
+	const to = v3( s.pos );
+	ctx.emit( 'slideMoved', { playerId: ctx.id, kind: s.slide.kind, from: mem.segFrom, to, speed: sp, surface } );
+	mem.segFrom = to;
+	mem.segLen = 0;
+
+}
+
+/** Ends the slide. `toAir` when the ground dropped away under it. */
+export function endSlide( ctx, input, toAir ) {
+
+	const { state: s, p, mem, world } = ctx;
+	const sl = s.slide;
+	const surface = world.groundAt( s.pos.x, s.pos.z ).surface;
+	if ( mem.segLen > 0.01 ) emitSegment( ctx, Math.hypot( s.vel.x, s.vel.z ), surface );
+	ctx.emit( 'slideEnded', { playerId: ctx.id, kind: sl.kind, point: v3( s.pos ), distance: sl.distance, surface } );
+	sl.active = false;
+	sl.cooldown = p.slideCooldown;
+	s.mode = toAir ? 'air' : 'ground';
+	mem.recover = p.slideRecover;
+	ctx.setPosture( input.prone ? 'prone' : 'crouch' );
+
+}
+
+/** Rotates (x,z) toward (tx,tz) by at most maxAng radians. */
+function turnToward( v, tx, tz, maxAng ) {
+
+	const cross = v.x * tz - v.z * tx, dot = v.x * tx + v.z * tz;
+	const ang = Math.max( - maxAng, Math.min( maxAng, Math.atan2( cross, dot ) ) );
+	const c = Math.cos( ang ), sn = Math.sin( ang );
+	const x = v.x * c - v.z * sn, z = v.x * sn + v.z * c;
+	v.x = x; v.z = z;
+
+}
+
+/** One substep of a slide: friction, slope, weak steering, collision. */
+export function updateSlide( ctx, input, h, wishDir ) {
+
+	const { state: s, p, mem, world } = ctx;
+	const knee = s.mode === 'kneeSlide';
+	const g = world.groundAt( s.pos.x, s.pos.z );
+	const n = g.normal;
+	const mu = surfaceOf( g.surface ).slideMu * p.slideMuScale * ( knee ? p.slideKneeDrag : 1 );
+
+	// Slope: gravity plus the ground reaction, horizontal part.
+	const slope = p.gravity * n.y;
+	s.vel.x += slope * n.x * h;
+	s.vel.z += slope * n.z * h;
+	let sp = Math.hypot( s.vel.x, s.vel.z );
+	const next = Math.max( 0, sp - mu * p.gravity * n.y * h );
+	if ( sp > 1e-9 ) {
+
+		s.vel.x *= next / sp; s.vel.z *= next / sp;
+
+	}
+
+	sp = next;
+	if ( wishDir && sp > 1e-6 ) turnToward( s.vel, wishDir.x, wishDir.z, p.slideSteer * h );
+
+	const x0 = s.pos.x, z0 = s.pos.z;
+	const wish = { x: s.vel.x, y: 0, z: s.vel.z };
+	const impact = moveAndCollide( ctx, h, p.height[ knee ? 'kneeSlide' : 'slide' ], wish );
+	const ground = followGround( ctx, h );
+	const d = Math.hypot( s.pos.x - x0, s.pos.z - z0 );
+	s.slide.distance += d;
+	mem.segLen += d;
+	sp = Math.hypot( s.vel.x, s.vel.z );
+	if ( sp > 1e-6 ) {
+
+		s.slide.dir.x = s.vel.x / sp; s.slide.dir.z = s.vel.z / sp;
+
+	}
+
+	if ( mem.segLen >= p.slideSegment ) emitSegment( ctx, sp, g.surface );
+	if ( ground === 'left' ) endSlide( ctx, input, true );
+	else if ( sp < p.slideEnd || impact > p.slideHitEnd ) endSlide( ctx, input, false );
+
+}

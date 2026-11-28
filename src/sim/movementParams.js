@@ -1,0 +1,115 @@
+// Every tunable number of the player movement. The mover reads this object at
+// each substep, so a debug panel can change `mover.params` live.
+// No bus traffic here: this is plain data.
+// Units: metres, seconds, radians, m/s, m/s^2.
+
+const DEG = Math.PI / 180;
+
+export const MOVEMENT_DEFAULTS = {
+	gravity: 9.81,
+	substep: 1 / 120,
+	radius: 0.3,
+	// Capsule height above the feet per body shape.
+	height: { stand: 1.8, crouch: 1.2, prone: 0.5, slide: 0.8, kneeSlide: 1.1 },
+	// Colliders whose top is below feet + stepClear are ignored.
+	stepClear: 0.05,
+	maxChunk: 0.1, // longest move between two push outs
+
+	// Target speeds.
+	walk: 2.4,
+	jog: 3.8,
+	sprint: 6.6,
+	crouch: 1.7,
+	crawl: 0.8,
+	backMul: 0.6,
+	strafeMul: 0.8,
+	walkInput: 0.5, // stick magnitude at or below which the gait is a walk
+	sprintMinMoveZ: 0.5,
+
+	// Momentum. Limits come from grip * gravity times these factors.
+	accelFactor: 0.6,
+	accelFalloff: 0.45, // share of the push lost at sprint speed
+	brakeFactor: 0.8,
+	turnGrip: 0.9, // share of the grip usable for cornering
+	turnRateMax: 10, // rad/s at walking pace and below
+	turnBrakePow: 0.5, // how much a remaining turn angle cuts the target speed
+	lowSpeed: 0.4, // below this the velocity moves straight toward the wish
+
+	// Slope effect on the target speed. grade = rise per metre of run.
+	uphillK: 0.9,
+	uphillMin: 0.35,
+	downhillK: 0.35,
+	downhillMax: 1.12,
+
+	// Exertion.
+	exertRise: 0.08, // per second of sprint
+	exertRest: 0.15, // per second near rest or walking
+	exertJog: 0.03, // per second at a jog
+	exertTrimStart: 0.6,
+	exertTrimMax: 0.1, // share of sprint speed lost when fully out of breath
+
+	// Eye height and lean.
+	eye: { stand: 1.68, crouch: 1.05, prone: 0.32, slide: 0.55, kneeSlide: 0.95 },
+	eyeRate: 10,
+	leanRate: 8,
+	accelRate: 8, // smoothing of state.accel
+
+	// Ground following and landing.
+	snapDown: 0.06,
+	snapSlope: 1.2, // extra snap per metre moved, for downhill running
+	landMin: 0.3, // fall height that gives a 'land' footstep
+
+	// Slides.
+	slideHipMin: 5.2,
+	slideKneeMin: 3.2,
+	slideEnd: 1.2,
+	slideSteer: 25 * DEG, // rad/s
+	slideMuScale: 1,
+	slideKneeDrag: 1.8, // extra friction factor of the knee slide
+	slideCooldown: 1.5,
+	slideRunBefore: 0.6,
+	slideRunSpeed: 3.0, // speed that counts as running for the anti exploit
+	slideSegment: 0.15,
+	slideHitEnd: 0.8, // normal speed lost on an obstacle that ends a slide
+	slideRecover: 0.4, // time spent crouched after a slide before standing
+
+	// Speed vault.
+	vaultMinSpeed: 2.5,
+	vaultReach: 0.9,
+	vaultMinHeight: 0.45,
+	vaultMaxHeight: 1.25,
+	vaultMaxDrop: 1.0,
+	vaultLandMargin: 0.35,
+	vaultClear: 0.08,
+	vaultArcSpeed: 3.0,
+	vaultExit: 0.85,
+
+	// Contact with cover.
+	contactSkin: 0.02,
+	pressureSpeed: 3.0, // wanted speed into a surface that gives pressure 1
+	softSink: 0.06,
+	contactInterval: 0.05,
+
+	// Gait.
+	stepBase: 0.35,
+	stepPerSpeed: 0.19, // step length = stepBase + stepPerSpeed * speed
+	footOffset: 0.11,
+	sprintKindSpeed: 5.2,
+	impulseDecay: 9,
+};
+
+/** Defaults with overrides. Nested groups merge one level deep. */
+export function mergeParams( over = {} ) {
+
+	const out = structuredClone( MOVEMENT_DEFAULTS );
+	for ( const k of Object.keys( over ) ) {
+
+		const v = over[ k ];
+		if ( v && typeof v === 'object' && out[ k ] && typeof out[ k ] === 'object' ) Object.assign( out[ k ], v );
+		else out[ k ] = v;
+
+	}
+
+	return out;
+
+}

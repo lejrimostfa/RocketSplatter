@@ -1,0 +1,212 @@
+// The stamp: one deposit drawn into a surface's own texture space.
+//
+// The mesh is rasterised with its UVs as positions, so every texel knows
+// which point of the REST surface it covers. The fragment measures the 3D
+// distance from that rest point to the impact, in the impact's tangent
+// frame. So a splat has its true shape across UV seams, on curved cover and
+// on a mesh that is bent or skinned when the ball lands: deformation never
+// enters the stamp, only the rest pose does.
+//
+// Two passes per stamp:
+//   colour  rgb = pigment, blended "over" with a wide mask
+//   state   r = time of the deposit, g = mud, a = coverage, blended with MAX
+// MAX is idempotent, so the same stamp can be drawn five times with a one
+// texel jitter. That fills the texels along UV seams that the rasteriser
+// skips, without growing the splat.
+//
+// Coverage is stored soft: 0.5 on the outline, 1 inside, 0 outside, over a
+// band a few texels wide. The display shader thresholds it with fine noise
+// (applyPaint.js), so the outline stays crisp far below the texel size.
+// Event bus: none. The Painter (paintLayer.js) drives these uniforms.
+
+import * as THREE from 'three/webgpu';
+import { Fn, uniform, uniformArray, vec2, vec4, float, positionGeometry, normalGeometry, uv, instanceIndex,
+	atan, sin, cos, floor, fract, max, clamp, smoothstep, step, mix } from 'three/tsl';
+
+export const MAX_DROPS = 10;
+const RAYS = 13;
+const JITTER = [ [ 0, 0 ], [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ];
+export const JITTER_COUNT = JITTER.length;
+
+export function createStamp() {
+
+	const u = {
+		point: uniform( new THREE.Vector3() ), // impact, rest space of the mesh
+		n: uniform( new THREE.Vector3( 0, 0, 1 ) ), // surface normal there
+		e: uniform( new THREE.Vector3( 1, 0, 0 ) ), // travel direction along the surface
+		f: uniform( new THREE.Vector3( 0, 1, 0 ) ),
+		radius: uniform( 0.04 ),
+		stretch: uniform( 1 ), // 1 head on, up to 3.5 grazing
+		band: uniform( 0.01 ), // width of the soft outline, metres
+		depth: uniform( 0.05 ), // how far behind the tangent plane the stamp reaches
+		lobes: uniform( new THREE.Vector4() ), // three phases and an amplitude
+		spike: uniform( 1 ), // length of the thrown rays
+		seed: uniform( 0 ),
+		color: uniform( new THREE.Color() ),
+		time: uniform( 0 ),
+		paint: uniform( 1 ), // 1 paint, 0 mud
+		mud: uniform( 0 ),
+		texel: uniform( new THREE.Vector2() ), // one texel in clip units
+		drops: uniformArray( Array.from( { length: MAX_DROPS }, () => new THREE.Vector4() ) ), // x, y in the frame, radius
+		jitter: uniformArray( JITTER.map( ( j ) => new THREE.Vector2( j[ 0 ], j[ 1 ] ) ) ),
+	};
+
+	const coverage = Fn( () => {
+
+		const d = positionGeometry.sub( u.point );
+		const dn = d.dot( u.n );
+		const x = d.dot( u.e ), y = d.dot( u.f );
+		// A grazing ball throws its paint forward: an ellipse, pushed along e.
+		const q = vec2( x.sub( u.radius.mul( u.stretch.sub( 1 ) ).mul( 0.5 ) ).div( u.stretch ), y );
+		const r = q.length();
+		const th = atan( q.y, q.x );
+		const lob = sin( th.mul( 2 ).add( u.lobes.x ) ).mul( 0.10 )
+			.add( sin( th.mul( 3 ).add( u.lobes.y ) ).mul( 0.08 ) )
+			.add( sin( th.mul( 5 ).add( u.lobes.z ) ).mul( 0.05 ) ).mul( u.lobes.w );
+		// Rays: one per angular cell, most of them short, longer forward.
+		const ra = th.div( Math.PI * 2 ).add( 0.5 ).mul( RAYS ).add( u.seed );
+		const cell = floor( ra ), fr = fract( ra ).sub( 0.5 ).abs();
+		const h1 = fract( sin( cell.mul( 12.9898 ).add( u.seed ) ).mul( 43758.5453 ) );
+		const h2 = fract( sin( cell.mul( 78.233 ).add( u.seed.mul( 1.7 ) ) ).mul( 24634.6345 ) );
+		const fwd = cos( th ).mul( 0.5 ).add( 0.5 );
+		const len = h1.pow( 3 ).mul( 1.6 ).mul( mix( float( 1 ), fwd.mul( 1.8 ).add( 0.3 ), clamp( u.stretch.sub( 1 ), 0, 1 ) ) ).mul( u.spike );
+		const tri = clamp( float( 1 ).sub( fr.div( h2.mul( 0.25 ).add( 0.12 ) ) ), 0, 1 );
+		const edge = u.radius.mul( float( 0.8 ).add( lob ).add( len.mul( tri.pow( 1.5 ) ) ) );
+		let a = clamp( float( 0.5 ).sub( r.sub( edge ).div( u.band ) ), 0, 1 );
+		// Satellite droplets, placed by the CPU in the same frame.
+		for ( let i = 0; i < MAX_DROPS; i ++ ) {
+
+			const dp = u.drops.element( i );
+			const sd = vec2( x, y ).sub( dp.xy ).length().sub( dp.z );
+			a = max( a, clamp( float( 0.5 ).sub( sd.div( u.band ) ), 0, 1 ).mul( step( 1e-5, dp.z ) ) );
+
+		}
+
+		// Only the side that faces the ball, and only near the tangent plane:
+		// a thin panel is never painted on its back.
+		const facing = smoothstep( 0.05, 0.4, normalGeometry.normalize().dot( u.n ) );
+		const near = smoothstep( u.depth, u.depth.mul( 0.6 ), dn.abs() );
+		return a.mul( facing ).mul( near );
+
+	} );
+
+	const vertex = Fn( () => {
+
+		// Row 0 of a render target is the top of clip space (three's own
+		// convention for both backends), so v runs downward here.
+		const j = u.jitter.element( instanceIndex ).mul( u.texel );
+		const t = uv();
+		return vec4( t.x.mul( 2 ).sub( 1 ).add( j.x ), float( 1 ).sub( t.y.mul( 2 ) ).add( j.y ), 0.5, 1 );
+
+	} );
+
+	const base = { side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending };
+
+	// Pigment. The mask is wider than the outline, so the thresholded edge
+	// never shows a texel of the old colour. Alpha of the target is kept.
+	const colorMaterial = new THREE.NodeMaterial();
+	Object.assign( colorMaterial, base, {
+		blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+		blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+	} );
+	colorMaterial.vertexNode = vertex();
+	colorMaterial.fragmentNode = Fn( () => vec4( u.color, smoothstep( 0.06, 0.28, coverage() ).mul( u.paint ) ) )();
+
+	const stateMaterial = new THREE.NodeMaterial();
+	Object.assign( stateMaterial, base, {
+		blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+		blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+	} );
+	stateMaterial.vertexNode = vertex();
+	stateMaterial.fragmentNode = Fn( () => {
+
+		const a = coverage();
+		return vec4( u.time.mul( step( 0.03, a ) ).mul( u.paint ), a.mul( u.mud ), 0, a.mul( u.paint ) );
+
+	} )();
+
+	return { uniforms: u, colorMaterial, stateMaterial };
+
+}
+
+// Turns an impact into the numbers of one stamp. All randomness comes from
+// the seed, so the same impact gives the same splat on every machine.
+//   point, normal  rest space of the painted mesh
+//   dir            travel direction of the ball, same space
+//   profile        the surface row of SURFACES (absorb)
+export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, profile = {}, scale = 1 } ) {
+
+	const rnd = mulberry( seed );
+	const n = new THREE.Vector3().copy( normal ).normalize();
+	const d = new THREE.Vector3().copy( dir ).normalize();
+	const sinA = Math.min( 1, Math.abs( d.dot( n ) ) );
+	const e = d.clone().addScaledVector( n, - d.dot( n ) );
+	if ( e.lengthSq() < 1e-4 ) {
+
+		const a = rnd() * Math.PI * 2;
+		const t = Math.abs( n.y ) < 0.9 ? new THREE.Vector3( 0, 1, 0 ) : new THREE.Vector3( 1, 0, 0 );
+		const t1 = t.clone().cross( n ).normalize(), t2 = n.clone().cross( t1 );
+		e.copy( t1 ).multiplyScalar( Math.cos( a ) ).addScaledVector( t2, Math.sin( a ) );
+
+	}
+
+	e.normalize();
+	const f = new THREE.Vector3().crossVectors( n, e );
+	const absorb = profile.absorb ?? 0.3;
+	const energy = THREE.MathUtils.clamp( ( speed - 15 ) / 75, 0, 1 );
+	const stretch = Math.pow( THREE.MathUtils.clamp( 1 / Math.max( sinA, 0.25 ), 1, 3.5 ), 0.8 );
+	const radius = scale * ( 0.026 + 0.03 * energy ) * ( 0.85 + 0.3 * rnd() ) * ( 1.1 - 0.3 * absorb );
+	const spike = ( 0.35 + 0.9 * energy ) * ( 1 - 0.6 * absorb );
+	const drops = [];
+	const count = Math.round( ( 3 + 7 * energy ) * ( 1 - 0.5 * absorb ) );
+	for ( let i = 0; i < MAX_DROPS; i ++ ) {
+
+		if ( i >= count ) { drops.push( [ 0, 0, 0 ] ); continue; }
+		// Thrown forward when the ball grazes.
+		let a = rnd() * Math.PI * 2;
+		a *= 1 - 0.75 * Math.min( 1, stretch - 1 ) * rnd();
+		if ( rnd() < 0.5 ) a = - a;
+		const dist = radius * ( 1.35 + 2.4 * Math.pow( rnd(), 1.5 ) ) * ( 1 + ( stretch - 1 ) * Math.max( 0, Math.cos( a ) ) );
+		drops.push( [ Math.cos( a ) * dist, Math.sin( a ) * dist, radius * ( 0.05 + 0.13 * rnd() * rnd() ) ] );
+
+	}
+
+	return {
+		point: point.clone ? point.clone() : new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike,
+		lobes: [ rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, 1 ],
+		seed: rnd() * 97, drops, color, paint: 1, mud: 0,
+		depth: Math.max( radius * stretch * 0.8, 0.03 ),
+	};
+
+}
+
+// A plain round deposit: a drip step, a muddy sole, a knee.
+export function dotSpec( { point, normal, radius, color = null, mud = 0, stretch = 1, along = null, wobble = 0, seed = 1 } ) {
+
+	const rnd = mulberry( seed );
+	const n = new THREE.Vector3().copy( normal ).normalize();
+	const e = along ? new THREE.Vector3().copy( along ) : ( Math.abs( n.y ) < 0.9 ? new THREE.Vector3( 0, 1, 0 ) : new THREE.Vector3( 1, 0, 0 ) );
+	e.addScaledVector( n, - e.dot( n ) ).normalize();
+	const f = new THREE.Vector3().crossVectors( n, e );
+	return {
+		point: new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike: 0,
+		lobes: [ rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, wobble ],
+		seed: rnd() * 97, drops: null, color, paint: color ? 1 : 0, mud,
+		depth: Math.max( radius * stretch, 0.03 ),
+	};
+
+}
+
+export function mulberry( seed ) {
+
+	let a = ( seed * 2654435761 ) >>> 0 || 1;
+	return () => {
+
+		a = ( a + 0x6D2B79F5 ) | 0;
+		let t = Math.imul( a ^ ( a >>> 15 ), 1 | a );
+		t = ( t + Math.imul( t ^ ( t >>> 7 ), 61 | t ) ) ^ t;
+		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
+
+	};
+
+}

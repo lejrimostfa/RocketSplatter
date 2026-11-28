@@ -1,0 +1,171 @@
+// Player mover: ground locomotion with momentum, postures, air, slides and
+// vaults. createMover() returns { id, state, params, step, teleport }.
+// step() substeps at params.substep and mutates `state` in place. All events
+// go out on the bus given at creation: footstep, slideStarted, slideMoved,
+// slideEnded, vaultStarted, vaultEnded, playerContact, postureChanged.
+// No three.js and no DOM: the renderer reads `state`, the rest listens.
+
+import { surfaceOf } from '../core/surfaces.js';
+import { mergeParams } from './movementParams.js';
+import { moveAndCollide, followGround, clearContact } from './moveCollide.js';
+import { trySlide, updateSlide } from './moveSlide.js';
+import { tryVault, updateVault } from './moveVault.js';
+import { gaitTarget, steer, slopeMul, updateExertion, advanceStride, land, decayImpulse } from './moveGait.js';
+
+const ease = ( rate, h ) => 1 - Math.exp( - rate * h );
+
+export function createMover( { id, bus, world, params, start } ) {
+
+	const p = mergeParams( params );
+	const state = {
+		pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
+		posture: 'stand', mode: 'ground', lean: 0, eyeHeight: p.eye.stand,
+		speed: 0, exertion: 0, stride: 0, surface: 'soil', grounded: true,
+		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0 },
+		vault: { active: false, t: 0, colliderId: null, from: null, to: null, top: 0, handPoint: null },
+		contact: { colliderId: null, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, pressure: 0 },
+		stepImpulse: 0,
+		accel: { x: 0, y: 0, z: 0 },
+	};
+	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false };
+	const ctx = {
+		id, world, p, state, mem,
+		emit: ( type, payload ) => bus?.emit( type, payload ),
+		setPosture( posture ) {
+
+			if ( state.posture === posture ) return;
+			state.posture = posture;
+			ctx.emit( 'postureChanged', { playerId: id, posture } );
+
+		},
+	};
+
+	function wishDir( input ) {
+
+		const mx = input.moveX || 0, mz = input.moveZ || 0, len = Math.hypot( mx, mz );
+		if ( len < 0.05 ) return null;
+		const sy = Math.sin( state.yaw ), cy = Math.cos( state.yaw );
+		// right = (cos, 0, -sin), forward = (-sin, 0, -cos)
+		return { x: ( mx * cy - mz * sy ) / len, z: ( - mx * sy - mz * cy ) / len };
+
+	}
+
+	function groundStep( input, h ) {
+
+		const want = input.prone ? 'prone' : input.crouch ? 'crouch' : 'stand';
+		if ( mem.recover <= 0 || want !== 'stand' ) ctx.setPosture( want );
+		const g = world.groundAt( state.pos.x, state.pos.z );
+		const gait = gaitTarget( ctx, input );
+		const w = wishDir( input );
+		const vd = { x: 0, y: 0, z: 0 };
+		if ( w && gait.speed > 0 ) {
+
+			const sp = gait.speed * slopeMul( g.normal, w.x, w.z, p );
+			vd.x = w.x * sp; vd.z = w.z * sp;
+
+		}
+
+		steer( state.vel, vd, surfaceOf( g.surface ).grip, p, h );
+		const x0 = state.pos.x, z0 = state.pos.z;
+		moveAndCollide( ctx, h, p.height[ state.posture ], vd );
+		if ( followGround( ctx, h ) === 'left' ) state.mode = 'air';
+		state.speed = Math.hypot( state.vel.x, state.vel.z );
+		if ( state.mode === 'ground' ) advanceStride( ctx, Math.hypot( state.pos.x - x0, state.pos.z - z0 ) );
+		mem.sprinting = gait.sprinting && state.speed > p.jog;
+
+	}
+
+	function airStep( h ) {
+
+		moveAndCollide( ctx, h, p.height[ state.posture ], { x: 0, y: 0, z: 0 } );
+		if ( followGround( ctx, h ) !== 'landed' ) return;
+		state.mode = 'ground';
+		if ( mem.lastFall > p.landMin ) land( ctx, mem.lastFall );
+
+	}
+
+	function eyeTarget() {
+
+		if ( state.mode === 'slide' ) return p.eye.slide;
+		if ( state.mode === 'kneeSlide' ) return p.eye.kneeSlide;
+		if ( state.mode === 'vault' ) return p.eye.stand;
+		return p.eye[ state.posture ];
+
+	}
+
+	function substep( h, input, first ) {
+
+		const s = state;
+		if ( Number.isFinite( input.yaw ) ) s.yaw = input.yaw;
+		if ( Number.isFinite( input.pitch ) ) s.pitch = input.pitch;
+		if ( ! s.slide.active ) s.slide.cooldown = Math.max( 0, s.slide.cooldown - h );
+		mem.recover = Math.max( 0, mem.recover - h );
+		const vx = s.vel.x, vz = s.vel.z;
+		if ( first && input.vault ) tryVault( ctx );
+		if ( first && input.slide ) trySlide( ctx );
+		mem.sprinting = false;
+
+		if ( s.mode === 'vault' ) {
+
+			clearContact( s );
+			updateVault( ctx, h );
+
+		} else if ( s.mode === 'slide' || s.mode === 'kneeSlide' ) updateSlide( ctx, input, h, wishDir( input ) );
+		else if ( s.mode === 'air' ) airStep( h );
+		else groundStep( input, h );
+
+		s.speed = Math.hypot( s.vel.x, s.vel.z );
+		if ( s.mode === 'ground' && s.speed >= p.slideRunSpeed ) mem.runTime += h;
+		else if ( s.mode === 'ground' ) mem.runTime = 0;
+		updateExertion( s, p, h, mem.sprinting );
+		decayImpulse( s, p, h );
+
+		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault';
+		const leanTo = calm ? 0 : Math.max( - 1, Math.min( 1, input.lean || 0 ) );
+		s.lean += ( leanTo - s.lean ) * ease( p.leanRate, h );
+		s.eyeHeight += ( eyeTarget() - s.eyeHeight ) * ease( p.eyeRate, h );
+
+		// Body frame acceleration: x to the right, z forward (moveZ sign).
+		const ax = ( s.vel.x - vx ) / h, az = ( s.vel.z - vz ) / h;
+		const sy = Math.sin( s.yaw ), cy = Math.cos( s.yaw );
+		const k = ease( p.accelRate, h );
+		s.accel.x += ( ax * cy - az * sy - s.accel.x ) * k;
+		s.accel.z += ( - ax * sy - az * cy - s.accel.z ) * k;
+
+	}
+
+	const mover = {
+		id,
+		state,
+		params: p,
+		/** @param {number} dt @param {import('./contracts.js').MoveInput} input */
+		step( dt, input ) {
+
+			if ( ! ( dt > 0 ) ) return;
+			const n = Math.max( 1, Math.ceil( dt / p.substep - 1e-6 ) );
+			const h = dt / n;
+			for ( let i = 0; i < n; i ++ ) substep( h, input || {}, i === 0 );
+			state.surface = world.groundAt( state.pos.x, state.pos.z ).surface;
+
+		},
+		teleport( pos, yaw = state.yaw ) {
+
+			const g = world.groundAt( pos.x, pos.z );
+			const y = Number.isFinite( pos.y ) ? pos.y : g.y;
+			state.pos.x = pos.x; state.pos.z = pos.z;
+			state.pos.y = y <= g.y + p.snapDown ? g.y : y;
+			state.grounded = state.pos.y === g.y;
+			state.mode = state.grounded ? 'ground' : 'air';
+			mem.airPeak = state.pos.y;
+			state.vel.x = state.vel.y = state.vel.z = 0;
+			state.yaw = yaw; state.speed = 0;
+			state.slide.active = false; state.vault.active = false;
+			state.surface = g.surface;
+			clearContact( state );
+
+		},
+	};
+	mover.teleport( start?.pos ?? { x: 0, z: 0 }, start?.yaw ?? 0 );
+	return mover;
+
+}
