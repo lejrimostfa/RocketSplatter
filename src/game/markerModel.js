@@ -57,7 +57,7 @@ export function createMarkerModel() {
 	const gripR = point( 'gripR', 0, 0, 0 );
 	const gripL = point( 'gripL', 0, - 0.01, - 0.15 );
 	const butt = point( 'butt', 0, 0.045, 0.352 );
-	return { object, muzzle, gripR, gripL, butt, length: butt.position.z - muzzle.position.z };
+	return { object, muzzle, gripR, gripL, butt, hopper, length: butt.position.z - muzzle.position.z };
 
 }
 
@@ -68,6 +68,10 @@ const POCKET = V( - 0.07, 0.05, - 0.05 ), CARRY = V( 0.16, - 0.12, - 0.24 ), UP_
 // Wrist to knuckles direction of each hand in the marker frame, and on a planted palm.
 const HAND_AXIS = { R: V( 0, - 0.35, - 1 ).normalize(), L: V( 0, - 0.5, - 0.85 ).normalize() };
 const PLANT_AXIS = V( 0, - 0.25, - 1 ).normalize();
+// Sighting: a point of the bore (marker frame), where it sits from the eye
+// (aim frame: 12 cm under the line of sight, 27 cm ahead), and the cant.
+// With these the hopper sits low and to the right of the view's centre.
+const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 );
 
 /**
  * Holding rules for a body whose rest hands are `arms[k] = { d, palm }`
@@ -91,7 +95,8 @@ export function createMarkerHold( model, arms ) {
 		/**
 		 * Marker pose M = { pos, q } from the aim and the chest. o: { shoulder,
 		 * chestP, chestQ, aimPitch, yawRel, twist, carry, out, roll, offsets }.
-		 * offsets = { pull, lower, swayX, swayY, recoil } in the marker frame.
+		 * offsets = { pull, lower, swayX, swayY, recoil } in the marker frame,
+		 * and sight 0..1 (needs o.eye, the eye in the body frame).
 		 */
 		place( M, o ) {
 
@@ -102,6 +107,18 @@ export function createMarkerHold( model, arms ) {
 			M.pos.lerp( _v.copy( UP_AT ).applyQuaternion( o.chestQ ).add( o.shoulder ), o.out );
 			M.q.slerp( eulerQuat( 60 * DEG, 0.25 + o.twist, 0, _q2 ), o.out );
 			const f = o.offsets ?? {};
+			// Sighting: the marker comes up under the eye and is canted to the
+			// right, as players do, so the hopper leaves the line of sight and
+			// the eye looks along the top of the barrel.
+			if ( f.sight > 0 && o.eye ) {
+
+				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
+				_v.copy( SIGHT_AT ).applyQuaternion( _q2 ).add( o.eye );
+				M.q.slerp( _q2.multiply( _q.setFromAxisAngle( Z_AXIS, SIGHT_CANT ) ), f.sight );
+				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.sight );
+
+			}
+
 			M.q.multiply( eulerQuat( ( f.swayY || 0 ) - ( f.lower || 0 ), f.swayX || 0, 0, _q ) );
 			M.pos.add( _v.set( 0, 0, ( f.pull || 0 ) + ( f.recoil || 0 ) ).applyQuaternion( M.q ) );
 			return M;

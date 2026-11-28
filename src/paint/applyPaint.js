@@ -135,11 +135,11 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 	const base = m.colorNode;
 	const lum = dot( pigment, vec3( 0.2126, 0.7152, 0.0722 ) );
 	// Dry paint is chalkier and a little lighter; wet paint is deeper.
-	const dryCol = mix( pigment, vec3( lum ).mul( 1.08 ).add( 0.03 ), 0.2 );
-	let paint = mix( dryCol, pigment.mul( 0.84 ), wet );
+	const dryCol = mix( pigment, vec3( lum ).mul( 1.08 ).add( 0.03 ), 0.1 );
+	let paint = mix( dryCol, pigment.mul( 0.9 ), wet );
 	// On an absorbent surface the pigment dyes the matter instead of hiding it.
 	const dyed = base.mul( paint ).mul( 2.4 ).add( paint.mul( 0.3 ) );
-	paint = mix( paint, dyed, absorb * 0.75 );
+	paint = mix( paint, dyed, absorb * 0.45 );
 	// On soil the paint picks up the ground's own colour.
 	if ( P.soil ) paint = mix( paint, base.mul( 1.4 ).add( paint.mul( 0.25 ) ), P.soil );
 

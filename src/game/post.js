@@ -95,11 +95,13 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	col = col.add( n.mul( u.grain ).mul( 0.035 ).mul( lumOf( col ).sqrt().add( 0.03 ) ) );
 	pipeline.outputNode = vec4( max( col, vec3( 0 ) ), 1 );
 
-	// Meter: the mean log luminance of 64 points of the frame, in one pixel.
+	// Meter: the mean log luminance of 64 points, in one pixel. The points
+	// cover the lower two thirds of the frame: a camera on a mask is set for
+	// the field, and a bright sky must not sink the players into black.
 	const meterTarget = new THREE.RenderTarget( 1, 1, { type: THREE.FloatType, depthBuffer: false } );
 	const meterMat = new THREE.NodeMaterial();
 	let sum = float( 0 );
-	for ( let j = 0; j < 8; j ++ ) for ( let i = 0; i < 8; i ++ ) sum = sum.add( lumOf( sceneTex.sample( vec2( ( i + 0.5 ) / 8, ( j + 0.5 ) / 8 ).mul( 0.8 ).add( 0.1 ) ).rgb ).max( 1e-4 ).log() );
+	for ( let j = 0; j < 8; j ++ ) for ( let i = 0; i < 8; i ++ ) sum = sum.add( lumOf( sceneTex.sample( vec2( ( i + 0.5 ) / 8 * 0.8 + 0.1, ( j + 0.5 ) / 8 * 0.62 + 0.33 ) ).rgb ).max( 1e-4 ).log() );
 	meterMat.fragmentNode = vec4( sum.div( 64 ), 0, 0, 1 );
 	const meter = new THREE.QuadMesh( meterMat );
 	let frameNo = 0, reading = false, measured = 0.18, exposure = 1;
@@ -124,7 +126,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		}
 
 		// Adapt: the eye of a camera closes fast and opens slowly.
-		const want = S.autoExposure ? THREE.MathUtils.clamp( S.exposureKey / measured, 0.4, 2.2 ) : 1;
+		const want = S.autoExposure ? THREE.MathUtils.clamp( S.exposureKey / measured, 0.6, 2.2 ) : 1;
 		exposure += ( want - exposure ) * Math.min( 1, dt * ( want < exposure ? 2.6 : 0.9 ) );
 		u.exposure.value = exposure;
 

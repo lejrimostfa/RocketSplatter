@@ -9,13 +9,15 @@
 //           and settle, so stopping behind cover lets the view come to rest
 // The marker has its own lag: it trails the view when turning, drops when
 // sprinting, kicks when fired, and is drawn back when cover is close.
+// Sighting (right mouse) brings it up under the eye, canted, and narrows
+// the field of view: the way to place a ball at range.
 // Settings: `stabilization` 0..1 filters the fast terms, `intensity`
 // scales all of them. Event bus: listens to paintballPassed, footstep
 // (land), shotFired, playerEliminated for the local player.
 
 import * as THREE from 'three/webgpu';
 
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, leanShift: 0.28 };
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28 };
 
 export function createBodycam( { camera, bus, playerId, world, settings = {} } ) {
 
@@ -27,7 +29,8 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const sway = { x: 0, y: 0, lastYaw: 0, lastPitch: 0 };
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
-	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 };
+	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0 };
+	let sight = 0;
 
 	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
 	const offs = [
@@ -38,7 +41,8 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	];
 
 	// Before the body is posed: what the marker should do this frame.
-	function markerState( dt, state, aimYaw, aimPitch ) {
+	// aiming: the player holds the sight button.
+	function markerState( dt, state, aimYaw, aimPitch, aiming = false ) {
 
 		const dy = wrap( aimYaw - sway.lastYaw ), dp = aimPitch - sway.lastPitch;
 		sway.lastYaw = aimYaw; sway.lastPitch = aimPitch;
@@ -55,7 +59,11 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		pull += ( wantPull - pull ) * Math.min( 1, dt * 10 );
 		const sprinting = state.mode === 'ground' && state.speed > 5.2 && state.posture === 'stand';
 		lower += ( ( sprinting ? 0.6 : wantPull > 0.28 ? 0.35 : 0 ) - lower ) * Math.min( 1, dt * 7 );
-		marker.pull = pull; marker.lower = lower; marker.swayX = sway.x; marker.swayY = sway.y; marker.recoil = recoil;
+		// Sighting needs both hands and a steady body: not at a sprint, not in a vault.
+		const canSight = aiming && ! sprinting && state.mode !== 'vault' && wantPull < 0.2;
+		sight += ( ( canSight ? 1 : 0 ) - sight ) * Math.min( 1, dt * 9 );
+		const loose = 1 - 0.75 * sight;
+		marker.pull = pull * loose; marker.lower = lower * loose; marker.swayX = sway.x * loose; marker.swayY = sway.y * loose; marker.recoil = recoil; marker.sight = sight;
 		return marker;
 
 	}
@@ -63,7 +71,8 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	// After the body is posed. bodyEye: the mannequin's eye, or null.
 	function update( dt, state, aimYaw, aimPitch, bodyEye ) {
 
-		const k = S.intensity, fast = 1 - 0.8 * S.stabilization;
+		// Sighting steadies the head: the cheek is on the marker.
+		const k = S.intensity * ( 1 - 0.45 * sight ), fast = 1 - 0.8 * S.stabilization;
 		const run = Math.min( 1, state.speed / 6.6 ), grounded = state.mode === 'ground';
 		// Anchor: the simulation's eye height and lean, always trusted.
 		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
@@ -102,7 +111,8 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 ), z: 0 } );
 		keepOut( camera.position );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
-		if ( camera.fov !== S.fov ) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
+		const fov = S.fov + ( S.aimFov - S.fov ) * sight * sight * ( 3 - 2 * sight );
+		if ( Math.abs( camera.fov - fov ) > 1e-3 ) { camera.fov = fov; camera.updateProjectionMatrix(); }
 		camera.updateMatrixWorld();
 
 	}
@@ -138,7 +148,7 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 
 	}
 
-	return { settings: S, markerState, update, kick, dispose: () => offs.forEach( ( o ) => o() ) };
+	return { settings: S, markerState, update, kick, get sight() { return sight; }, dispose: () => offs.forEach( ( o ) => o() ) };
 
 }
 

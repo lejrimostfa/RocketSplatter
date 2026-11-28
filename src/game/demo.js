@@ -21,7 +21,7 @@ export function createDemo( { colliders } ) {
 
 		const s = player.mover.state, aim = player.aim;
 		const move = { moveX: 0, moveZ: 0, yaw: aim.yaw, pitch: aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
-		const edges = { fire: false, wipe: false, restart: false, settings: false };
+		const edges = { fire: false, aim: false, wipe: false, restart: false, settings: false };
 		t += dt;
 		let wantYaw = aim.yaw, wantPitch = 0;
 		const behind = { x: bunker.center.x, z: bunker.center.z + bunker.radius + 0.45 };
@@ -56,6 +56,7 @@ export function createDemo( { colliders } ) {
 			// Step out to the right, lean, and lob balls down the field.
 			wantYaw = 0.06; wantPitch = 0.07;
 			move.crouch = t < 0.5; move.moveX = t < 0.7 ? 1 : 0; move.lean = 1;
+			edges.aim = t > 0.6;
 			fireT -= dt;
 			if ( t > 1.0 && fireT <= 0 && shots < 8 ) { edges.fire = true; fireT = 0.2; shots ++; } else edges.fire = false;
 			if ( shots >= 8 && t > 3.2 ) next( 'toWall' );

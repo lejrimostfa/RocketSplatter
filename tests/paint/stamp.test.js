@@ -56,7 +56,7 @@ describe( 'splatSpec', () => {
 
 			const s = splatSpec( { ...head, dir: new THREE.Vector3( Math.sin( seed ), 0.2, - 0.5 ), speed: 90, seed } );
 			for ( const d of s.drops ) expect( Math.hypot( d[ 0 ], d[ 1 ] ) + d[ 2 ] ).toBeLessThanOrEqual( s.reach + 1e-9 );
-			expect( s.reach ).toBeLessThan( 0.8 );
+			expect( s.reach ).toBeLessThan( 1.1 ); // a fast grazing hit throws far, but not across the field
 
 		}
 

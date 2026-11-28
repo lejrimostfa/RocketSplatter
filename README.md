@@ -20,7 +20,7 @@ npm test           # 169 unit tests: simulation, bots, audio mix, body, stamps, 
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
-Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, mouse fire, V wipe the visor, R new round, Tab settings.
+Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, left mouse fire, right mouse (or G) sight along the marker, V wipe the visor, R new round, Tab settings.
 
 ## What was verified in Infinitex
 
@@ -112,6 +112,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Movement with momentum: walk, jog, sprint, crouch, prone, lean, hip slide and knee slide with cooldown, speed vault. Friction per surface (unit tested).
 - Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
 - Bodycam driven by the body, with stabilization and intensity settings. Marker lag, sprint carry, recoil, pull-back near cover. The lens stays out of cover.
+- Sighting: the marker comes up under the eye, canted so the hopper clears the view, the field of view narrows and the hand slows.
 - Mask: frame, lens distortion, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
 - Elimination banner and a minimal HUD.
@@ -122,7 +123,8 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - The ground layer is 1.8 cm per texel: a footprint reads as a sole-sized print without tread.
 - Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
 - Trees, nets and grass are simple geometry, not Infinitex.
-- Exposure adapts from 64 points of the frame. The grade is the tone curve alone, no LUT.
+- Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
+- Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve alone, no LUT.
 
 **Not verified**
 - Sound: unit tested and rendered offline by its author, never heard by a person in the game. Two reels were left in the session scratchpad.

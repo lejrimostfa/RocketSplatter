@@ -21,7 +21,7 @@ const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS
 const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
 const sub = ( a, b ) => REST[ a ].clone().sub( REST[ b ] );
 const LEG_AXES = { L: [ sub( 'shinL', 'thighL' ), sub( 'footL', 'shinL' ) ], R: [ sub( 'shinR', 'thighR' ), sub( 'footR', 'shinR' ) ] };
-const EYE_LOCAL = EYE.clone().sub( REST.head );
+const EYE_LOCAL = EYE.clone().sub( REST.head ), _eyeBody = new THREE.Vector3();
 
 /**
  * @param {{ hideHead?: boolean, markerModel?: ReturnType<typeof createMarkerModel>, params?: object }} [o]
@@ -114,7 +114,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
 		const plant = spec[ O.misc + 1 ];
-		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ] } );
+		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
 		const w = hold.wrist( 'R', hold.place( M, ho ), tmp.w );
 		arm( 'R', w );
 		M.pos.add( t.v.subVectors( P.handR, w ) );

@@ -1,24 +1,27 @@
 // Paintballs in flight. One instanced mesh reads the ballistics pool every
 // frame. A ball at 85 m/s crosses more than a metre between two frames, so
-// each one is drawn as the streak a 1/500 s shutter would record: that is
+// each one is drawn as the streak a 1/120 s shutter would record: that is
 // what makes the arc readable, as in real footage.
+// Readability over strict size: a 17 mm ball is under a pixel past 15 m, so
+// its drawn width never goes below about ten pixels, and its shell is drawn
+// bright and unlit, as a glossy ball catches the sky.
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
 
-const SHUTTER = 1 / 500;
+const SHUTTER = 1 / 120, MIN_ANGLE = 0.005, BASE = 1.8; // radians of half width, and the size up close
 
 export function createBalls( { scene, ballistics } ) {
 
 	const pool = ballistics.projectiles, r = ballistics.params.diameter / 2;
-	const mesh = new THREE.InstancedMesh( new THREE.SphereGeometry( r, 10, 8 ), new THREE.MeshStandardNodeMaterial( { roughness: 0.28 } ), pool.length );
+	const mesh = new THREE.InstancedMesh( new THREE.SphereGeometry( r, 10, 8 ), new THREE.MeshBasicNodeMaterial(), pool.length );
 	mesh.frustumCulled = false;
 	mesh.castShadow = false;
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3(), z = new THREE.Vector3( 0, 0, 1 ), c = new THREE.Color();
 	const hide = new THREE.Matrix4().makeScale( 0, 0, 0 );
 	scene.add( mesh );
 
-	function update() {
+	function update( camera ) {
 
 		for ( let i = 0; i < pool.length; i ++ ) {
 
@@ -28,9 +31,12 @@ export function createBalls( { scene, ballistics } ) {
 			const speed = v.length();
 			q.setFromUnitVectors( z, v.divideScalar( speed || 1 ) );
 			const len = Math.max( 1, speed * SHUTTER / ( 2 * r ) );
-			p.set( b.pos.x, b.pos.y, b.pos.z ).addScaledVector( v, - r * len * 0.5 );
-			mesh.setMatrixAt( i, m.compose( p, q, s.set( 1, 1, len ) ) );
-			mesh.setColorAt( i, c.set( b.color ) );
+			p.set( b.pos.x, b.pos.y, b.pos.z );
+			const wide = Math.max( BASE, camera ? p.distanceTo( camera.position ) * MIN_ANGLE / r : BASE );
+			p.addScaledVector( v, - r * len * 0.5 );
+			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, len ) ) );
+			// Brighter than the pigment itself: the shell is glossy.
+			mesh.setColorAt( i, c.set( b.color ).multiplyScalar( 1.35 ) );
 
 		}
 

@@ -38,7 +38,7 @@ import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
 
-const PAINT = { home: 0xf7d21e, away: 0xe8368f };
+const PAINT = { home: 0xffd400, away: 0xff2a86 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 
 try { await start(); } catch ( e ) {
@@ -149,10 +149,18 @@ async function start() {
 		// Local player: keyboard, or the scripted scenario.
 		const read = input.read();
 		let move = read.move, edges = read.edges;
-		if ( demo ) { const d = demo( you, dt ); move = d.move; edges = { ...edges, fire: d.edges.fire }; if ( d.done ) demo = null; } else { you.aim.yaw = move.yaw; you.aim.pitch = move.pitch; }
+		if ( demo ) { const d = demo( you, dt ); move = d.move; edges = { ...edges, fire: d.edges.fire, aim: d.edges.aim }; if ( d.done ) demo = null; } else { you.aim.yaw = move.yaw; you.aim.pitch = move.pitch; }
 		if ( edges.restart ) newRound();
 		if ( edges.wipe ) visor.wipe();
 		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
+		// Sighting: a careful walk, no sprint, a slower hand.
+		const aiming = !! edges.aim && you.alive;
+		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
+		input.state.zoom = 1 - 0.45 * bodycam.sight;
+		hud.setDot( settings.dot || bodycam.sight > 0.6 );
+		// The eye focuses past the hopper when sighting: it thins out.
+		const hopper = you.mannequin.markerModel?.hopper;
+		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
 
 		// Bots: same mover, same marker, their own eyes.
@@ -171,7 +179,7 @@ async function start() {
 		}
 
 		// Bodies, hit shapes, eyes.
-		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch );
+		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch, aiming );
 		for ( const p of players ) {
 
 			p.cooldown = Math.max( 0, p.cooldown - dt );
@@ -203,7 +211,7 @@ async function start() {
 		painter.update( dt );
 		paintClock.now.value = painter.time;
 		grass?.update( time );
-		balls.update();
+		balls.update( camera );
 		visor.update( dt, you.mover.state );
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
@@ -245,12 +253,13 @@ async function start() {
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
 	fCam.add( bodycam.settings, 'fov', 55, 95, 1 );
+	fCam.add( bodycam.settings, 'aimFov', 30, 70, 1 ).name( 'fov when sighting' );
 	fCam.add( post.settings, 'distortion', 0, 0.3, 0.01 ).name( 'lens distortion' );
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
 	fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
-	fCam.add( settings, 'dot' ).name( 'aim dot' ).onChange( ( v ) => hud.setDot( v ) );
+	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
 	const bp = ballistics.params;

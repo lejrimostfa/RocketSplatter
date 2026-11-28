@@ -172,10 +172,10 @@ export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, pr
 	const absorb = profile.absorb ?? 0.3;
 	const energy = THREE.MathUtils.clamp( ( speed - 15 ) / 75, 0, 1 );
 	const stretch = Math.pow( THREE.MathUtils.clamp( 1 / Math.max( sinA, 0.25 ), 1, 3.5 ), 0.8 );
-	const radius = scale * ( 0.026 + 0.03 * energy ) * ( 0.85 + 0.3 * rnd() ) * ( 1.1 - 0.3 * absorb );
-	const spike = ( 0.35 + 0.9 * energy ) * ( 1 - 0.6 * absorb );
+	const radius = scale * ( 0.034 + 0.036 * energy ) * ( 0.85 + 0.3 * rnd() ) * ( 1.1 - 0.3 * absorb );
+	const spike = ( 0.45 + 1.0 * energy ) * ( 1 - 0.5 * absorb );
 	const drops = [];
-	const count = Math.round( ( 3 + 7 * energy ) * ( 1 - 0.5 * absorb ) );
+	const count = Math.round( ( 5 + 5 * energy ) * ( 1 - 0.4 * absorb ) );
 	for ( let i = 0; i < MAX_DROPS; i ++ ) {
 
 		if ( i >= count ) { drops.push( [ 0, 0, 0 ] ); continue; }
@@ -184,7 +184,7 @@ export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, pr
 		a *= 1 - 0.75 * Math.min( 1, stretch - 1 ) * rnd();
 		if ( rnd() < 0.5 ) a = - a;
 		const dist = radius * ( 1.35 + 2.4 * Math.pow( rnd(), 1.5 ) ) * ( 1 + ( stretch - 1 ) * Math.max( 0, Math.cos( a ) ) );
-		drops.push( [ Math.cos( a ) * dist, Math.sin( a ) * dist, radius * ( 0.05 + 0.13 * rnd() * rnd() ) ] );
+		drops.push( [ Math.cos( a ) * dist, Math.sin( a ) * dist, radius * ( 0.07 + 0.17 * rnd() * rnd() ) ] );
 
 	}
 

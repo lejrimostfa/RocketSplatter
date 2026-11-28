@@ -100,13 +100,13 @@ export class Paintable {
 			along.divideScalar( steep );
 			const rnd = mulberry( seed + 17 );
 			const side = new THREE.Vector3().crossVectors( rest.normal, along );
-			const count = Math.floor( rnd() * 3.2 * S.drip );
+			const count = Math.round( ( 0.6 + rnd() * 3 ) * S.drip );
 			for ( let i = 0; i < count; i ++ ) {
 
 				const start = rest.point.clone().addScaledVector( along, spec.radius * ( 0.25 + 0.5 * rnd() ) ).addScaledVector( side, ( rnd() - 0.5 ) * spec.radius * 1.5 );
 				this.painter.addDrip( this.layer, {
 					point: start, normal: rest.normal, down: along, color, seed: seed + i * 7 + 3,
-					radius: 0.0026 + 0.003 * rnd(), length: S.drip * ( 0.03 + 0.15 * rnd() * rnd() ) * steep,
+					radius: 0.004 + 0.004 * rnd(), length: S.drip * ( 0.05 + 0.22 * rnd() * rnd() ) * steep,
 				} );
 
 			}

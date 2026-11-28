@@ -16,7 +16,7 @@ export function createHud( { bus, localId, names = {} } ) {
 		<div class="banner"></div>
 		<div class="stats"></div>
 		<div class="start"><b>RocketSplatter</b><span>Click to play</span>
-			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, mouse fire, V wipe the visor, R new round, Tab settings</small></div>`;
+			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse sight along the marker<br>V wipe the visor, R new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );

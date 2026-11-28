@@ -56,14 +56,14 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 
 				const P = players.get( e.playerId );
 				const rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
-				if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: 0.85 } ) );
+				if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: 1.25 } ) );
 				return;
 
 			}
 
 			if ( e.colliderId === 'ground' ) {
 
-				painter.enqueue( groundLayer, splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: 1.15 } ) );
+				painter.enqueue( groundLayer, splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: 1.7 } ) );
 				return;
 
 			}
@@ -73,7 +73,7 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 			// possibly bent mesh comes from a short cast along the path.
 			const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
 			const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
-			target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed } );
+			target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed, scale: 1.3 } );
 
 		} ),
 
