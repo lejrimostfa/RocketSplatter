@@ -108,7 +108,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 
 **Working, checked in the browser**
 - Paint persistence on rigid and deformable cover, the ground and the visor. Reset per round.
-- Finite-speed paintballs with drag, gravity, shot-to-shot variation and wind, drawn as shutter streaks. A ball is drawn wider than its 17 mm so it stays readable, and that width shrinks with distance: 12 render pixels at 5 m, 6 at 40 m and beyond (`src/game/ballSize.js`, unit tested). Break or bounce from normal speed and surface. Calibration sliders in the settings.
+- Finite-speed paintballs with drag, gravity, shot-to-shot variation and wind, drawn as shutter streaks. A ball is drawn wider than its 17 mm so it stays readable, and that width shrinks with distance: 12 render pixels at 5 m, 6 at 40 m and beyond (`src/game/ballSize.js`, unit tested). The shell is elastic (`src/game/ballShape.js`, unit tested): it leaves the barrel stretched by 30 % and rings at constant volume, a bounce sends it off flattened by up to half, and a ball that breaks flattens on the surface for 60 ms before only the mark is left. Break or bounce from normal speed and surface. Calibration sliders in the settings.
 - Rules: valid hits, bounces, mask and marker options, elimination, round start, end and reset. One authority, deterministic for a given event stream (unit tested, every reason).
 - Movement with momentum: walk, jog, sprint, crouch, prone, lean, hip slide and knee slide with cooldown, speed vault. Friction per surface (unit tested).
 - Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
