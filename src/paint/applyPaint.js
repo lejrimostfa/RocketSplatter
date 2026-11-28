@@ -7,10 +7,12 @@
 //   - `muddy`, `wetness` and the other states are uniforms: one amount for
 //     the whole material. They cannot hold a mark at one place.
 //   - The state builders (core/states_soil.js buildMud) are importable and
-//     take their amount as a node. Tried here with the layer's mud map as
-//     the amount: every surface came out black, and buildMud also places
-//     one fixed "hero" splash on every material. Not usable as a local
-//     layer without changing Infinitex, so it is not used.
+//     take their amount as a node, so a mud map could drive them. Two things
+//     are in the way. Their gate() needs the coordinates and the footprint
+//     as .toVar() nodes: a first try without that threw in the shader build
+//     and every surface came out black. And buildMud places one fixed
+//     "hero" splash on every material, whatever the amount. That second
+//     point rules it out as a local layer without changing Infinitex.
 // So no change to Infinitex is needed, and none is made. This file composes
 // on top of the built material, the same way Infinitex's own lay() does:
 //   mud    a deposit read from the layer's mud map

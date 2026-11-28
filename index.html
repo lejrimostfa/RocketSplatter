@@ -22,13 +22,32 @@
 	#hud .start span { font-size: 17px; }
 	#hud .start small { max-width: 620px; opacity: .8; line-height: 1.7; }
 	#err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 40px; white-space: pre-wrap; color: #ffb4a8; background: #0b0c0e; font: 12px ui-monospace, monospace; z-index: 10; }
+	#boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #0b0c0e; z-index: 5; text-align: center; }
+	#boot b { font-size: 40px; letter-spacing: .06em; }
+	#boot span { font-size: 15px; color: #f7d21e; }
+	#boot small { opacity: .7; }
+	#warn { position: fixed; left: 10px; top: 8px; max-width: 70vw; font: 11px ui-monospace, monospace; color: #ffb4a8; z-index: 6; pointer-events: none; }
 	.links { position: fixed; right: 10px; bottom: 8px; font-size: 11px; opacity: .6; }
 	.links a { color: #f7d21e; }
 </style>
 </head>
 <body>
+<div id="boot"><b>RocketSplatter</b><span id="bootStep">Starting</span><small>The first load compiles the shaders: 5 to 20 seconds of this screen is normal.</small></div>
 <div id="err"></div>
+<div id="warn"></div>
+<script>
+	// Shown before any module loads, so a failure is never a silent black page.
+	const showError = ( text ) => { const el = document.getElementById( 'err' ); el.style.display = 'flex'; el.textContent = text; document.getElementById( 'boot' ).style.display = 'none'; };
+	window.bootStep = ( text ) => { document.getElementById( 'bootStep' ).textContent = text; };
+	window.bootDone = () => { document.getElementById( 'boot' ).style.display = 'none'; };
+	window.errorCount = 0;
+	addEventListener( 'error', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + ( e.error?.stack ?? e.message ) ) );
+	addEventListener( 'unhandledrejection', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + ( e.reason?.stack ?? e.reason ) ) );
+	const consoleError = console.error.bind( console );
+	console.error = ( ...a ) => { consoleError( ...a ); window.errorCount ++; window.firstError ??= a.map( String ).join( ' ' ).slice( 0, 400 ); document.getElementById( 'warn' ).textContent = window.errorCount + ' renderer error(s). First: ' + window.firstError; };
+	if ( ! navigator.gpu ) window.bootStep( 'This browser has no WebGPU. Trying WebGL2. Chrome or Edge is the tested path.' );
+</script>
 <div class="links"><a href="/proof.html">paint persistence proof</a></div>
-<script type="module" src="/src/game/main.js"></script>
+<script type="module" src="/src/game/main.js" onerror="showError( 'The game code did not load (a file is missing or the dev server stopped). Run npm run dev in the project folder, then reload.' )"></script>
 </body>
 </html>

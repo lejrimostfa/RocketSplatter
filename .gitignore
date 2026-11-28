@@ -3,3 +3,5 @@ dist
 .DS_Store
 out
 *.log
+# Reference screenshots of other games. Local only, never published.
+docs/reference/

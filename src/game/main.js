@@ -53,6 +53,8 @@ try { await start(); } catch ( e ) {
 async function start() {
 
 	const query = new URLSearchParams( location.search );
+	const step = async ( text ) => { window.bootStep?.( text ); await new Promise( ( r ) => setTimeout( r, 0 ) ); };
+	await step( 'Starting the renderer' );
 	const stage = await createStage( { fov: 72, near: 0.03, far: 260, maxPixelRatio: 1.25, toneMapping: THREE.NeutralToneMapping, exposure: 0.9 } );
 	const { renderer, camera } = stage;
 	const scene = new THREE.Scene();
@@ -67,12 +69,14 @@ async function start() {
 	const rules = createRules( { bus } );
 
 	// Persistence and picture.
+	await step( 'Building the field' );
 	const painter = new Painter( renderer );
 	const ground = createGround( { scene, painter } );
 	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders } );
 	const props = createProps( { scene, painter, colliders } );
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 
+	await step( 'Building the players' );
 	// The body is loaded by name so that ?stub can swap in the stand-in.
 	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
 	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
@@ -275,6 +279,14 @@ async function start() {
 		newRound();
 
 	} );
+
+	// Compile every shader before the first frame, with the page still
+	// saying what it is doing. Then draw one frame and lift the curtain.
+	await step( `Compiling shaders (${ stage.backend })` );
+	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
+	await step( 'First frame' );
+	frame( 1 / 60 );
+	window.bootDone?.();
 
 	const clock = new THREE.Clock();
 	// Under a headless driver the display loop only shows the current state
