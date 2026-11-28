@@ -89,7 +89,7 @@ const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_
 // so the player sees the hopper and the hand that pours. Where the hopper's
 // centre goes from the eye (aim frame), and how the marker is turned there:
 // nose down, barrel to the left, rolled to the left, lid toward the pod.
-const HOPPER_AT = V( HOPPER.x, HOPPER.y, HOPPER.z ), LOAD_AT = V( 0.06, - 0.18, - 0.4 ), LOAD_Q = eulerQuat( - 0.3, 0.3, 0.25 );
+const HOPPER_AT = V( HOPPER.x, HOPPER.y, HOPPER.z ), LOAD_AT = V( 0.05, - 0.14, - 0.38 ), LOAD_Q = eulerQuat( - 0.3, 0.3, 0.25 );
 const OPENING = HOPPER_AT.clone().add( SHELL.lidPoint );
 const POUR = { wait: OPENING.clone().add( V( - 0.075, 0.055, 0 ) ), tip: OPENING.clone().addScaledVector( SHELL.lidNormal, 0.03 ).add( V( - 0.012, 0, 0 ) ), roll: [ 0.15, 2.2 ] };
 

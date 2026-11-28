@@ -18,6 +18,7 @@ export function createHopperGrid( { half, pad, cell, span = 1, capacity } ) {
 	const nx = Math.max( 1, Math.ceil( 2 * ox / cell ) ), ny = Math.max( 1, Math.ceil( 2 * oy / cell ) ), nz = Math.max( 1, Math.ceil( 2 * oz / cell ) );
 	const sx = nx + 2 * g, sy = ny + 2 * g, cells = sx * sy * ( nz + 2 * g );
 	const start = new Int32Array( cells + 1 ), cursor = new Int32Array( cells ), items = new Int32Array( capacity ), cellOf = new Int32Array( capacity );
+	const xs = new Float64Array( capacity * 3 ); // positions in cell order: the search reads them in a run
 	// The rows of cells ahead of a cell (each pair of cells is seen once), as
 	// offsets of the row centre. A row is 2 * span + 1 cells in a run.
 	const rows = [];
@@ -44,28 +45,33 @@ export function createHopperGrid( { half, pad, cell, span = 1, capacity } ) {
 
 		}
 
-		for ( let i = 0; i < n; i ++ ) items[ cursor[ cellOf[ i ] ] ++ ] = i;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const p = cursor[ cellOf[ i ] ] ++;
+			items[ p ] = i; xs[ p * 3 ] = x[ i * 3 ]; xs[ p * 3 + 1 ] = x[ i * 3 + 1 ]; xs[ p * 3 + 2 ] = x[ i * 3 + 2 ];
+
+		}
 
 	}
 
 	/**
-	 * Every pair of the n built balls closer than `cutoff` (at most `span`
+	 * Every pair of the n balls of the last build closer than `cutoff` (at most `span`
 	 * cells), once each, written to a[ k ], b[ k ]. Returns the number of pairs.
 	 */
-	function pairs( x, n, cutoff, a, b, max ) {
+	function pairs( n, cutoff, a, b, max ) {
 
 		const c2 = cutoff * cutoff;
 		let m = 0;
 		for ( let p = 0; p < n; p ++ ) {
 
-			const i = items[ p ], c = cellOf[ i ], xi = x[ i * 3 ], yi = x[ i * 3 + 1 ], zi = x[ i * 3 + 2 ];
+			const c = cellOf[ items[ p ] ], xi = xs[ p * 3 ], yi = xs[ p * 3 + 1 ], zi = xs[ p * 3 + 2 ];
 			for ( let r = - 1; r < nr; r ++ ) {
 
 				const d = r < 0 ? c : c + row[ r ];
 				for ( let q = r < 0 ? p + 1 : start[ d - g ], e = start[ d + g + 1 ]; q < e; q ++ ) {
 
-					const j = items[ q ], dx = x[ j * 3 ] - xi, dy = x[ j * 3 + 1 ] - yi, dz = x[ j * 3 + 2 ] - zi;
-					if ( dx * dx + dy * dy + dz * dz < c2 && m < max ) { a[ m ] = i; b[ m ] = j; m ++; }
+					const dx = xs[ q * 3 ] - xi, dy = xs[ q * 3 + 1 ] - yi, dz = xs[ q * 3 + 2 ] - zi;
+					if ( dx * dx + dy * dy + dz * dz < c2 && m < max ) { a[ m ] = items[ p ]; b[ m ] = items[ q ]; m ++; }
 
 				}
 
@@ -147,11 +153,11 @@ export function createHopperContacts( { half, radius, x, xp, wc, wn } ) {
 	// Ball on ball, pair list pr (lower ball first). pw: the upper ball's
 	// share of a resting push (mass scaling, it props the heap). A hit
 	// faster than `fast` (m per substep) is pushed evenly, as the momentum
-	// wants. With mu > 0 the slide of one ball on the other this substep is
+	// wants. fast = 0: every push is even. With mu > 0 the slide of one ball on the other this substep is
 	// held back (Coulomb friction).
 	function sweep( pr, pw, np, mu, fast ) {
 
-		const f2 = 1 / fast;
+		const f2 = fast > 0 ? 1 / fast : 0;
 		for ( let m = 0; m < np; m ++ ) {
 
 			const a = pr[ m * 2 ] * 3, b = pr[ m * 2 + 1 ] * 3;
@@ -164,7 +170,7 @@ export function createHopperContacts( { half, radius, x, xp, wc, wn } ) {
 			// Relative move this substep: its normal part says how hard the hit
 			// is, its tangential part is the slide (the push does not change it).
 			const rx = x[ a ] - xp[ a ] - x[ b ] + xp[ b ], ry = x[ a + 1 ] - xp[ a + 1 ] - x[ b + 1 ] + xp[ b + 1 ], rz = x[ a + 2 ] - xp[ a + 2 ] - x[ b + 2 ] + xp[ b + 2 ];
-			const rn = rx * nx + ry * ny + rz * nz, hit = - rn * f2 - 1;
+			const rn = rx * nx + ry * ny + rz * nz, hit = f2 === 0 ? 1 : - rn * f2 - 1;
 			const wb = hit <= 0 ? pw[ m ] : hit >= 1 ? 0.5 : pw[ m ] + ( 0.5 - pw[ m ] ) * hit, ca = pen * ( 1 - wb ), cb = pen * wb;
 			x[ a ] += nx * ca; x[ a + 1 ] += ny * ca; x[ a + 2 ] += nz * ca;
 			x[ b ] -= nx * cb; x[ b + 1 ] -= ny * cb; x[ b + 2 ] -= nz * cb;

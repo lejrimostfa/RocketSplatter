@@ -15,10 +15,11 @@ export const HOPPER_SIM_DEFAULTS = {
 	gravity: 9.81, // m/s², along world -Y
 	restitution: 0.2, // bounce of a fast hit on the wall. Ball on ball is inelastic.
 	bounceMin: 0.15, // m/s, slower wall hits do not bounce
-	friction: 0.3, // Coulomb, ball on ball and ball on wall
+	friction: 0.3, // Coulomb, ball on ball
+	wallFriction: 0.3, // Coulomb, ball on wall
 	damping: 2, // 1/s, drag on the speed relative to the shell
-	restSpeed: 0.05, // m/s, a slower ball also gets restDamping, so a creep stops
-	restDamping: 60, // 1/s
+	restSpeed: 0.03, // m/s, a slower ball also gets restDamping, so a creep stops
+	restDamping: 30, // 1/s
 	inertia: 1, // 0..1, how much of the shell's own motion the balls feel
 	maxAccel: 60, // m/s², cap of the felt shell acceleration. The rest of a hard stop comes in the next frames.
 	maxSpin: 40, // rad/s, cap of the felt spin
@@ -33,8 +34,10 @@ export const HOPPER_SIM_DEFAULTS = {
 	skin: 0.4, // radii of margin in the pair list. It is rebuilt when a ball moved half of it.
 	jump: 0.5, // m in one step: a teleport, no impulse
 	jumpAngle: 1.5, // rad in one step: same
-	sleepSpeed: 0.02, // m/s, the heap may sleep when no ball is faster
-	sleepTime: 0.3, // s of quiet before it sleeps
+	sleepSpeed: 0.05, // m/s, the heap may sleep when no ball is faster
+	sleepRms: 0.008, // m/s, and the rms speed of the balls is under this
+	sleepTime: 0.2, // s of quiet before it sleeps
+	sleepSweeps: 6, // even sweeps without speed when it falls asleep
 	wakeAccel: 1.5, // m/s², a felt acceleration that wakes it
 	wakeSpin: 0.5, // rad/s, same for a spin
 	wakeTilt: 0.05, // rad, a turn of gravity since it slept that wakes it
@@ -56,7 +59,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 	const maxPairs = N * 16, ta = new Int32Array( maxPairs ), tb = new Int32Array( maxPairs ), tk = new Uint8Array( maxPairs ), cnt = new Int32Array( BUCKETS + 1 );
 	const pr = new Int32Array( maxPairs * 2 ), pw = new Float32Array( maxPairs ), maxFar = N * 40, fa = new Int32Array( maxFar ), fb = new Int32Array( maxFar );
 	const ids = new Uint16Array( N ), positions = new Float32Array( N * 3 ), occlusion = new Float32Array( N * 4 ), stats = { agitation: 0, knock: 0 };
-	const near = createHopperGrid( { half, pad: radius, cell: D + skin, capacity: N } ), far = createHopperGrid( { half, pad: radius, cell: reach / 2, span: 2, capacity: N } );
+	const near = createHopperGrid( { half, pad: radius, cell: D + skin, capacity: N } ), far = createHopperGrid( { half, pad: radius, cell: reach, capacity: N } );
 	const { wall, sweep } = createHopperContacts( { half, radius, x, xp, wc, wn } ), F = createHopperFrame( P );
 	let n = 0, np = 0, nextId = N, listDirty = true, asleep = false, quiet = 0, occDirty = true, rng = mulberry32( seed );
 	let sgx = 0, sgy = - 1, sgz = 0, oux = 0, ouy = 1, ouz = 0, eux = 0, euy = 1, euz = 0, rux = 0, ruy = 1, ruz = 0;
@@ -69,7 +72,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 		rux = ux; ruy = uy; ruz = uz;
 		for ( let i = 0; i < n; i ++ ) key[ i ] = x[ i * 3 ] * ux + x[ i * 3 + 1 ] * uy + x[ i * 3 + 2 ] * uz;
 		near.build( x, n );
-		np = near.pairs( x, n, D + skin, ta, tb, maxPairs );
+		np = near.pairs( n, D + skin, ta, tb, maxPairs );
 		cnt.fill( 0 );
 		for ( let m = 0; m < np; m ++ ) {
 
@@ -88,7 +91,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 		}
 
 		for ( let o = 0; o < n * 3; o ++ ) xb[ o ] = x[ o ];
-		listDirty = false; globalThis.__hs && ( globalThis.__hs.rb ++, globalThis.__hs.np += np );
+		listDirty = false;
 
 	}
 
@@ -96,7 +99,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 	// then the speeds from the moves. Returns the largest speed squared.
 	function substep( h ) {
 
-		const k = P.inertia, damp = 1 / ( 1 + P.damping * h ), vmax = P.maxSpeed, mu = P.friction, e = P.restitution;
+		const k = P.inertia, damp = 1 / ( 1 + P.damping * h ), vmax = P.maxSpeed, mu = P.friction, mw = P.wallFriction, e = P.restitution;
 		const cax = F.gx - k * F.ax, cay = F.gy - k * F.ay, caz = F.gz - k * F.az;
 		const wx = F.wx * k, wy = F.wy * k, wz = F.wz * k, alx = F.alx * k, aly = F.aly * k, alz = F.alz * k;
 		const spin = wx !== 0 || wy !== 0 || wz !== 0 || alx !== 0 || aly !== 0 || alz !== 0, lim = skin * skin * 0.25;
@@ -128,7 +131,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 		if ( listDirty ) rebuild();
 		for ( let it = 0; it < P.iterations; it ++ ) {
 
-			for ( let i = 0; i < n; i ++ ) wall( i, mu );
+			for ( let i = 0; i < n; i ++ ) wall( i, mw );
 			sweep( pr, pw, np, mu, P.hitSpeed * h );
 
 		}
@@ -160,7 +163,18 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 
 	}
 
-	function sleep() {
+	// Falls asleep. A few even sweeps without speed first clear what overlap
+	// is left, also where the heap is pressed against the top of the shell.
+	function sleep( relax ) {
+
+		if ( relax && listDirty && n > 0 ) rebuild();
+		for ( let o = 0; o < n * 3; o ++ ) xp[ o ] = x[ o ];
+		for ( let it = 0; relax && it < P.sleepSweeps; it ++ ) {
+
+			sweep( pr, pw, np, 0, 0 );
+			for ( let i = 0; i < n; i ++ ) wall( i, 0 );
+
+		}
 
 		asleep = true; quiet = 0; v.fill( 0 );
 		sgx = F.gx; sgy = F.gy; sgz = F.gz;
@@ -178,7 +192,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 		const g = P.gravity, ux = - F.gx / g, uy = - F.gy / g, uz = - F.gz / g;
 		if ( ! occDirty && ux * oux + uy * ouy + uz * ouz > 0.99995 ) return;
 		far.build( x, n );
-		shadeHeap( x, n, fa, fb, far.pairs( x, n, reach, fa, fb, maxFar ), ux, uy, uz, reach, acc, occlusion );
+		shadeHeap( x, n, fa, fb, far.pairs( n, reach, fa, fb, maxFar ), ux, uy, uz, reach, acc, occlusion );
 		oux = ux; ouy = uy; ouz = uz; occDirty = false;
 
 	}
@@ -207,8 +221,8 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 				for ( let s = 0; s < m; s ++ ) vm = Math.max( vm, substep( h ) );
 				for ( let o = 0; o < n * 3; o ++ ) sum += v[ o ] * v[ o ];
 				stats.agitation = Math.sqrt( sum / n );
-				quiet = vm < P.sleepSpeed * P.sleepSpeed && fl < P.wakeAccel && fw < P.wakeSpin ? quiet + t : 0;
-				if ( quiet >= P.sleepTime ) sleep();
+				quiet = vm < P.sleepSpeed * P.sleepSpeed && stats.agitation < P.sleepRms && fl < P.wakeAccel && fw < P.wakeSpin ? quiet + t : 0;
+				if ( quiet >= P.sleepTime ) sleep( true );
 				occDirty = true;
 
 			}
@@ -269,11 +283,12 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 			nextId = N;
 			v.fill( 0 ); setCount( m ); F.teleport(); F.level();
 			rng = mulberry32( seed ); stats.agitation = 0; stats.knock = 0;
-			sleep(); publish();
+			eux = 0; euy = 1; euz = 0;
+			sleep( false ); publish();
 
 		},
 		teleport() { F.teleport(); },
-		[ INNER ]: { x, setCount, wake },
+		[ INNER ]: { x, P, setCount, wake },
 	};
 	sim.reset( count );
 	return sim;
@@ -290,7 +305,7 @@ function settled( cfg, P ) {
 
 	const id = JSON.stringify( [ cfg.half, cfg.radius, cfg.capacity, cfg.seed, P ] );
 	if ( settledCache.has( id ) ) return settledCache.get( id );
-	const S = { ...P, iterations: 8, damping: 12, friction: 0, sleepTime: Infinity, inertia: 0 };
+	const S = { ...P, iterations: 6, damping: 12, friction: 0, sleepTime: Infinity, inertia: 0 };
 	const sim = createHopperSim( { ...cfg, count: 0, params: S } ), { x, setCount, wake } = sim[ INNER ];
 	const rnd = mulberry32( cfg.seed * 7919 + 13 ), h = cfg.half, N = cfg.capacity;
 	for ( let i = 0; i < N; i ++ ) {
@@ -303,9 +318,9 @@ function settled( cfg, P ) {
 
 	setCount( N ); wake();
 	const pose = { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } };
-	for ( let s = 0; s < 90; s ++ ) sim.step( 1 / 60, pose );
-	Object.assign( S, P, { sleepTime: Infinity, inertia: 0 } );
-	for ( let s = 0; s < 30; s ++ ) sim.step( 1 / 60, pose );
+	for ( let s = 0; s < 50; s ++ ) sim.step( 1 / 60, pose );
+	Object.assign( sim[ INNER ].P, P, { sleepTime: Infinity, inertia: 0 } );
+	for ( let s = 0; s < 15; s ++ ) sim.step( 1 / 60, pose );
 	const idx = Array.from( { length: N }, ( _, i ) => i ).sort( ( a, b ) => x[ a * 3 + 1 ] - x[ b * 3 + 1 ] ), out = new Float64Array( N * 3 );
 	idx.forEach( ( i, k ) => out.set( x.subarray( i * 3, i * 3 + 3 ), k * 3 ) );
 	settledCache.set( id, out );

@@ -37,12 +37,12 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, scale = new THREE.Vector3();
 	// Poured balls enter along the lid's axis, with a little scatter.
 	const into = SHELL.lidNormal.clone().negate(), vel = { x: 0, y: 0, z: 0 };
-	let rnd = seed * 2654435761 >>> 0, podLeft = 0, sinceRattle = 1, litter = null;
+	let rnd = seed * 2654435761 >>> 0, podLeft = 0, sinceRattle = 1, litter = null, drawn = - 1;
 	const scatter = () => ( ( rnd = ( rnd * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 - 0.5 ) * 2 * POUR_SPREAD;
 
 	function onAmmo( e ) {
 
-		if ( e.cause === 'refill' ) { sim.reset( e.hopper ); return; }
+		if ( e.cause === 'refill' ) { sim.reset( e.hopper ); drawn = - 1; return; }
 		while ( sim.count > e.hopper && sim.take() );
 		while ( sim.count < e.hopper ) {
 
@@ -112,7 +112,8 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 
 			view.group.matrixWorld.decompose( pose.position, pose.quaternion, scale );
 			sim.step( dt, pose );
-			view.writeBalls( sim.positions, sim.occlusion, sim.count, sim.ids );
+			// A heap asleep with the same balls is already drawn.
+			if ( sim.stats.agitation > 0 || sim.count !== drawn ) view.writeBalls( sim.positions, sim.occlusion, drawn = sim.count, sim.ids );
 			sinceRattle += dt;
 			if ( sim.stats.knock > RATTLE.knock && sinceRattle > RATTLE.gap && sim.count > 0 ) {
 
