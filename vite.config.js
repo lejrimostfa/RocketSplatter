@@ -1,0 +1,26 @@
+// Infinitex is consumed from the sibling checkout (../infinitex), unmodified.
+// `dedupe` makes its sources use this project's copy of three: two copies of
+// three break node materials.
+import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+
+const infinitex = fileURLToPath( new URL( '../infinitex/src', import.meta.url ) );
+
+export default defineConfig( {
+	resolve: {
+		alias: [
+			{ find: /^infinitex\/camera$/, replacement: `${ infinitex }/camera/index.js` },
+			{ find: /^infinitex\/kit$/, replacement: `${ infinitex }/kit.js` },
+			{ find: /^infinitex\/perf$/, replacement: `${ infinitex }/perf/index.js` },
+			{ find: /^infinitex\/src\/(.*)$/, replacement: `${ infinitex }/$1` },
+			{ find: /^infinitex$/, replacement: `${ infinitex }/index.js` },
+		],
+		dedupe: [ 'three', 'three-mesh-bvh' ],
+	},
+	server: { fs: { allow: [ '..' ] } },
+	build: {
+		target: 'esnext',
+		rollupOptions: { input: { index: 'index.html', proof: 'proof.html' } },
+	},
+	test: { include: [ 'tests/**/*.test.js' ], environment: 'node' },
+} );

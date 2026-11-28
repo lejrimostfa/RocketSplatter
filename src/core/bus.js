@@ -1,0 +1,56 @@
+// Event bus. Every system talks through it: the simulation emits facts, the
+// renderer, the paint layers, the audio and the HUD listen. No system calls
+// another one directly.
+//
+// Event names and payloads (all positions in metres, world space, Y up,
+// times in seconds since the round clock started):
+//
+//   shotFired         { projId, shooterId, origin, velocity, color, t }
+//   paintballImpact   { projId, shooterId, point, normal, velocity, speed, angle,
+//                       surface, colliderId, playerId, bodyPart,
+//                       outcome: 'break' | 'bounce', color, seed, t }
+//                     angle: radians between the path and the surface (PI/2 = head on).
+//   paintballExpired  { projId, reason: 'range' | 'ground' | 'time' }
+//   paintballPassed   { projId, listenerId, distance, speed, point }   a near miss
+//   hitAdjudicated    { projId, shooterId, victimId, bodyPart, valid, reason, t }
+//   playerEliminated  { playerId, byId, bodyPart, t }
+//   roundStarting     { countdown }
+//   roundStarted      { t }
+//   roundEnded        { winner, reason, t }
+//   roundReset        {}
+//   footstep          { playerId, foot: 'L' | 'R', point, yaw, surface, speed,
+//                       kind: 'walk' | 'sprint' | 'crouch' | 'crawl' | 'land' }
+//   slideStarted      { playerId, kind: 'tactical' | 'knee', point, dir, speed, surface }
+//   slideMoved        { playerId, kind, from, to, speed, surface }     one segment of the furrow
+//   slideEnded        { playerId, kind, point, distance, surface }
+//   vaultStarted      { playerId, colliderId, from, to, height }
+//   vaultEnded        { playerId, colliderId }
+//   playerContact     { playerId, colliderId, point, normal, pressure } pressing on cover
+//   postureChanged    { playerId, posture: 'stand' | 'crouch' | 'prone' }
+//   markerEvent       { playerId, kind: 'dryFire' | 'reload' | 'rattle' }
+
+export function createBus() {
+
+	const map = new Map();
+	return {
+		on( type, fn ) {
+
+			if ( ! map.has( type ) ) map.set( type, new Set() );
+			map.get( type ).add( fn );
+			return () => map.get( type )?.delete( fn );
+
+		},
+		off( type, fn ) {
+
+			map.get( type )?.delete( fn );
+
+		},
+		emit( type, payload ) {
+
+			const set = map.get( type );
+			if ( set ) for ( const fn of set ) fn( payload );
+
+		},
+	};
+
+}
