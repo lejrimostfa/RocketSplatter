@@ -134,7 +134,7 @@ async function start() {
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
-	const balls = createBalls( { scene, ballistics, sunDir: daylight.uniforms.sunDir } );
+	const balls = createBalls( { scene, ballistics, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height } );
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );

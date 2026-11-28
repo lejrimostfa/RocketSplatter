@@ -4,7 +4,7 @@
 // what makes the arc readable, as in real footage.
 // Readability over strict size: a 17 mm ball is under a pixel past 15 m, so
 // its drawn width gets help with distance. It still shrinks as it flies away,
-// down to a floor of a few pixels (ballSize.js).
+// down to a floor of a few render pixels (ballSize.js).
 // The shell is glossy gelatin. It is shaded by hand, not by the scene's
 // lights: its own pigment, darker on the side turned from the sun, with a
 // small highlight toward it. So the colour still tells whose ball it is,
@@ -20,7 +20,8 @@ import { BASE, ballWidthScale, pixelsPerRadian } from './ballSize.js';
 
 const SHUTTER = 1 / 120;
 
-export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ) } ) {
+// viewHeight: () => height of the picture in render pixels, for the floor on the drawn width.
+export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ), viewHeight = () => globalThis.innerHeight || 1080 } ) {
 
 	const pool = ballistics.projectiles, r = ballistics.params.diameter / 2;
 	const geo = new THREE.SphereGeometry( r, 12, 8 );
@@ -43,8 +44,7 @@ export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Ve
 
 	function update( camera ) {
 
-		// Pixels per radian of the view, for the floor on the drawn width.
-		const ppr = camera ? pixelsPerRadian( camera.fov, globalThis.innerHeight || 1080 ) : 0;
+		const ppr = camera ? pixelsPerRadian( camera.fov, viewHeight() ) : 0;
 		for ( let i = 0; i < pool.length; i ++ ) {
 
 			const b = pool[ i ];
@@ -56,7 +56,8 @@ export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Ve
 			p.set( b.pos.x, b.pos.y, b.pos.z );
 			const wide = camera ? ballWidthScale( p.distanceTo( camera.position ), r, ppr ) : BASE;
 			p.addScaledVector( v, - r * len * 0.5 );
-			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, len ) ) );
+			// Never shorter than wide: a slow ball far away stays a ball, not a flat disc.
+			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, Math.max( len, wide ) ) ) );
 			c.set( b.color ).toArray( tint.array, i * 3 );
 
 		}
