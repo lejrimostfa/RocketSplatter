@@ -3,7 +3,8 @@
 // each one is drawn as the streak a 1/120 s shutter would record: that is
 // what makes the arc readable, as in real footage.
 // Readability over strict size: a 17 mm ball is under a pixel past 15 m, so
-// its drawn width never goes below about ten pixels.
+// its drawn width gets help with distance. It still shrinks as it flies away,
+// down to a floor of a few pixels (ballSize.js).
 // The shell is glossy gelatin. It is shaded by hand, not by the scene's
 // lights: its own pigment, darker on the side turned from the sun, with a
 // small highlight toward it. So the colour still tells whose ball it is,
@@ -15,8 +16,9 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, normalWorld, positionWorld, cameraPosition, uniform, dot, max, mix, smoothstep, float, vec3 } from 'three/tsl';
+import { BASE, ballWidthScale, pixelsPerRadian } from './ballSize.js';
 
-const SHUTTER = 1 / 120, MIN_ANGLE = 0.005, BASE = 1.8; // radians of half width, and the size up close
+const SHUTTER = 1 / 120;
 
 export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ) } ) {
 
@@ -41,6 +43,8 @@ export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Ve
 
 	function update( camera ) {
 
+		// Pixels per radian of the view, for the floor on the drawn width.
+		const ppr = camera ? pixelsPerRadian( camera.fov, globalThis.innerHeight || 1080 ) : 0;
 		for ( let i = 0; i < pool.length; i ++ ) {
 
 			const b = pool[ i ];
@@ -50,7 +54,7 @@ export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Ve
 			q.setFromUnitVectors( z, v.divideScalar( speed || 1 ) );
 			const len = Math.max( 1, speed * SHUTTER / ( 2 * r ) );
 			p.set( b.pos.x, b.pos.y, b.pos.z );
-			const wide = Math.max( BASE, camera ? p.distanceTo( camera.position ) * MIN_ANGLE / r : BASE );
+			const wide = camera ? ballWidthScale( p.distanceTo( camera.position ), r, ppr ) : BASE;
 			p.addScaledVector( v, - r * len * 0.5 );
 			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, len ) ) );
 			c.set( b.color ).toArray( tint.array, i * 3 );

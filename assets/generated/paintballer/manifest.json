@@ -1,0 +1,46 @@
+{
+ "asset": "paintballer",
+ "steps": [
+  {
+   "step": "00_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "~/RocketSplatter/assets/generated/paintballer/concept.png",
+     "Character turnaround of a tournament paintball player, realistic adult proportions, athletic build, 1.80 m. Standing in a relaxed A-pose: arms straight, about 45 degrees down from the shoulders, well away from the body, fingers slightly open, legs slightly apart, feet flat. EMPTY HANDS: no marker, no gun, no bag, nothing held. Full face paintball mask with a wide single dark mirrored lens, a visor brim on top and vents over the mouth. A close fitting beanie under the mask strap. Loose long sleeved padded paintball jersey in vivid emerald green with a few black panels on the shoulders and sides, no logos, no text, no numbers. Black padded gloves with open fingertips. Charcoal grey paintball pants with built in knee pads and a few black panels. Black cleated field shoes. A chunky black pod pack harness strapped around the waist with four fat pod tubes standing upright across the lower back. Realistic game character, clean readable materials, matte fabric, even neutral studio light, no cast shadows on the ground, plain light grey background.",
+     "--turnaround"
+    ],
+    "output": [
+     " \"model\": \"gpt-image-2.5-flare\",",
+     " \"prompt\": \"Character turnaround sheet of Character turnaround of a tournament paintball player, realistic adult proportions, athletic build, 1.80 m. Standing in a relaxed A-pose: arms straight, about 45 degrees down from the shoulders, well away from the body, fingers slightly open, legs slightly apart, feet flat. EMPTY HANDS: no marker, no gun, no bag, nothing held. Full face paintball mask with a wide single dark mirrored lens, a visor brim on top and vents over the mouth. A close fitting beanie under the mask strap. Loose long sleeved padded paintball jersey in vivid emerald green with a few black panels on the shoulders and sides, no logos, no text, no numbers. Black padded gloves with open fingertips. Charcoal grey paintball pants with built in knee pads and a few black panels. Black cleated field shoes. A chunky black pod pack harness strapped around the waist with four fat pod tubes standing upright across the lower back. Realistic game character, clean readable materials, matte fabric, even neutral studio light, no cast shadows on the ground, plain light grey background.. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. T-pose, arms straight out, fingers together. Even spacing with clear empty background between views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels. Clean stylized 3D render look, readable silhouettes.\",",
+     " \"size\": \"1536x1024\",",
+     " \"quality\": \"high\",",
+     " \"n\": 1,",
+     " \"images\": []",
+     "}",
+     "dry run: add --yes to call the API (billed per image token, see OpenAI pricing)"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-28 22:44:51"
+  }
+ ],
+ "pipeline": {
+  "kind": "asset",
+  "request": "Rigged paintball player for RocketSplatter: replaces the procedural mannequin of the player and the two rivals, animated",
+  "created": "2026-11-28 22:44:51",
+  "iteration": 0,
+  "stages": {
+   "concept": {
+    "status": "running",
+    "at": "2026-11-28 22:44:51"
+   }
+  },
+  "decisions": []
+ }
+}
