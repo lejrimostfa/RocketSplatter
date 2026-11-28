@@ -2,7 +2,8 @@
 //
 // A PaintLayer is two render targets for one mesh (or one skinned garment):
 //   color  RGBA8    rgb = pigment of the latest deposit
-//   state  RGBA16F  r = time of the latest wet deposit, g = mud, a = coverage
+//   state  RGBA16F  r = time of the latest wet deposit, g = mud,
+//                   b = ground pressed down, a = coverage
 // The display shader (applyPaint.js) samples them with the mesh UVs. UVs
 // travel with the surface, so marks stay put when the mesh moves, bends or
 // is skinned, and nothing is spawned per impact: a thousand hits cost the
@@ -35,13 +36,13 @@ export class PaintLayer {
 
 	// geometry  the mesh's REST geometry, with a non-overlapping `uv`
 	// texelM    metres covered by one texel (the larger axis)
-	constructor( { name, geometry, width = 1024, height = 1024, texelM } ) {
+	constructor( { name, geometry, width = 1024, height = 1024, texelM, bandTexels = 4 } ) {
 
 		this.name = name;
 		this.width = width;
 		this.height = height;
 		this.texelM = texelM;
-		this.band = texelM * 4;
+		this.band = texelM * bandTexels;
 		const common = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter };
 		this.color = new THREE.RenderTarget( width, height, { ...common, type: THREE.UnsignedByteType } );
 		this.state = new THREE.RenderTarget( width, height, { ...common, type: THREE.HalfFloatType } );
@@ -276,7 +277,7 @@ export class Painter {
 				u.reach.value = s.reach + layer.band * 1.5;
 				u.lobes.value.fromArray( s.lobes ); u.spike.value = s.spike; u.seed.value = s.seed;
 				if ( s.color ) u.color.value.copy( s.color );
-				u.time.value = s.time; u.paint.value = s.paint; u.mud.value = s.mud;
+				u.time.value = s.time; u.paint.value = s.paint; u.mud.value = s.mud; u.press.value = s.press ?? 0;
 				for ( let k = 0; k < MAX_DROPS; k ++ ) {
 
 					const dp = s.drops?.[ k ];

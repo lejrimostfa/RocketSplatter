@@ -9,7 +9,8 @@
 //
 // Two passes per stamp:
 //   colour  rgb = pigment, blended "over" with a wide mask
-//   state   r = time of the deposit, g = mud, a = coverage, blended with MAX
+//   state   r = time of the deposit, g = mud, b = how deep the ground was
+//           pressed, a = coverage, blended with MAX
 // MAX is idempotent, so the same stamp can be drawn five times with a one
 // texel jitter. That fills the texels along UV seams that the rasteriser
 // skips, without growing the splat.
@@ -47,6 +48,7 @@ export function createStamp() {
 		time: uniform( 0 ),
 		paint: uniform( 1 ), // 1 paint, 0 mud
 		mud: uniform( 0 ),
+		press: uniform( 0 ), // how deep a sole or a hip sinks, 0..1
 		texel: uniform( new THREE.Vector2() ), // one texel in clip units
 		drops: uniformArray( Array.from( { length: MAX_DROPS }, () => new THREE.Vector4() ) ), // x, y in the frame, radius
 		jitter: uniformArray( JITTER.map( ( j ) => new THREE.Vector2( j[ 0 ], j[ 1 ] ) ) ),
@@ -136,7 +138,7 @@ export function createStamp() {
 	stateMaterial.fragmentNode = Fn( () => {
 
 		const a = coverage();
-		return vec4( u.time.mul( step( 0.03, a ) ).mul( u.paint ), a.mul( u.mud ), 0, a.mul( u.paint ) );
+		return vec4( u.time.mul( step( 0.03, a ) ).mul( u.paint ), a.mul( u.mud ), a.mul( u.press ), a.mul( u.paint ) );
 
 	} )();
 
@@ -198,7 +200,7 @@ export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, pr
 }
 
 // A plain round deposit: a drip step, a muddy sole, a knee.
-export function dotSpec( { point, normal, radius, color = null, mud = 0, stretch = 1, along = null, wobble = 0, seed = 1 } ) {
+export function dotSpec( { point, normal, radius, color = null, mud = 0, press = 0, stretch = 1, along = null, wobble = 0, seed = 1 } ) {
 
 	const rnd = mulberry( seed );
 	const n = new THREE.Vector3().copy( normal ).normalize();
@@ -208,7 +210,7 @@ export function dotSpec( { point, normal, radius, color = null, mud = 0, stretch
 	return {
 		reach: radius * ( stretch + wobble ) * 1.3, point: new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike: 0,
 		lobes: [ rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, wobble ],
-		seed: rnd() * 97, drops: null, color, paint: color ? 1 : 0, mud,
+		seed: rnd() * 97, drops: null, color, paint: color ? 1 : 0, mud, press,
 		depth: Math.max( radius * stretch, 0.03 ),
 	};
 

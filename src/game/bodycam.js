@@ -1,0 +1,109 @@
+// The camera of a player wearing an action camera on the mask.
+// It never invents motion: every term has a cause in the body.
+//   body    the eye of the posed mannequin (footfalls, crouch, slide, vault)
+//   gait    small roll and yaw with the stride, growing with speed
+//   sprint  unstable: band-limited jitter above running speed
+//   inertia the head pitches into braking and rolls into side pushes
+//   breath  slow pitch, faster and deeper with exertion
+//   knocks  springs kicked by landings, near misses and hits; they ring
+//           and settle, so stopping behind cover lets the view come to rest
+// The marker has its own lag: it trails the view when turning, drops when
+// sprinting, kicks when fired, and is drawn back when cover is close.
+// Settings: `stabilization` 0..1 filters the fast terms, `intensity`
+// scales all of them. Event bus: listens to paintballPassed, footstep
+// (land), shotFired, playerEliminated for the local player.
+
+import * as THREE from 'three/webgpu';
+
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, leanShift: 0.28 };
+
+export function createBodycam( { camera, bus, playerId, world, settings = {} } ) {
+
+	const S = { ...BODYCAM_DEFAULTS, ...settings };
+	// Springs: angle (x pitch, y yaw, z roll) and a vertical dip.
+	const rot = new THREE.Vector3(), rotVel = new THREE.Vector3();
+	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0;
+	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
+	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
+	const sway = { x: 0, y: 0, lastYaw: 0, lastPitch: 0 };
+	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
+	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 };
+
+	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
+	const offs = [
+		bus.on( 'paintballPassed', ( ev ) => { if ( ev.listenerId === playerId ) kick( ( Math.random() - 0.3 ) * 0.9, ( Math.random() - 0.5 ) * 1.4, ( Math.random() - 0.5 ) * 0.8 ); } ),
+		bus.on( 'footstep', ( ev ) => { if ( ev.playerId === playerId && ev.kind === 'land' ) kick( - 1.1, 0, 0, 0.9 ); } ),
+		bus.on( 'shotFired', ( ev ) => { if ( ev.shooterId === playerId ) { recoil = 0.022; kick( 0.12, ( Math.random() - 0.5 ) * 0.1, 0 ); } } ),
+		bus.on( 'playerEliminated', ( ev ) => { if ( ev.playerId === playerId ) kick( - 1.6, 0.8, 1.2, 0.5 ); } ),
+	];
+
+	// Before the body is posed: what the marker should do this frame.
+	function markerState( dt, state, aimYaw, aimPitch ) {
+
+		const dy = wrap( aimYaw - sway.lastYaw ), dp = aimPitch - sway.lastPitch;
+		sway.lastYaw = aimYaw; sway.lastPitch = aimPitch;
+		// The marker trails a turn, then catches up.
+		sway.x += ( - dy * 0.5 - sway.x * 9 * dt ); sway.y += ( - dp * 0.5 - sway.y * 9 * dt );
+		sway.x = THREE.MathUtils.clamp( sway.x, - 0.14, 0.14 ); sway.y = THREE.MathUtils.clamp( sway.y, - 0.1, 0.1 );
+		recoil *= Math.exp( - dt * 16 );
+		// Cover close ahead: draw the marker back so the barrel stays out of it.
+		const ex = state.pos.x, ey = state.pos.y + state.eyeHeight - 0.08, ez = state.pos.z;
+		const fx = - Math.sin( aimYaw ) * Math.cos( aimPitch ), fy = Math.sin( aimPitch ), fz = - Math.cos( aimYaw ) * Math.cos( aimPitch );
+		const reach = 0.85;
+		const hit = world.segmentCast( { x: ex, y: ey, z: ez }, { x: ex + fx * reach, y: ey + fy * reach, z: ez + fz * reach }, { ignorePlayerId: playerId } );
+		const wantPull = hit && ! hit.playerId ? Math.min( 0.34, ( 1 - hit.t ) * reach * 0.9 ) : 0;
+		pull += ( wantPull - pull ) * Math.min( 1, dt * 10 );
+		const sprinting = state.mode === 'ground' && state.speed > 5.2 && state.posture === 'stand';
+		lower += ( ( sprinting ? 0.6 : wantPull > 0.28 ? 0.35 : 0 ) - lower ) * Math.min( 1, dt * 7 );
+		marker.pull = pull; marker.lower = lower; marker.swayX = sway.x; marker.swayY = sway.y; marker.recoil = recoil;
+		return marker;
+
+	}
+
+	// After the body is posed. bodyEye: the mannequin's eye, or null.
+	function update( dt, state, aimYaw, aimPitch, bodyEye ) {
+
+		const k = S.intensity, fast = 1 - 0.8 * S.stabilization;
+		const run = Math.min( 1, state.speed / 6.6 ), grounded = state.mode === 'ground';
+		// Anchor: the simulation's eye height and lean, always trusted.
+		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
+		base.set( state.pos.x + rx * state.lean * S.leanShift, state.pos.y + state.eyeHeight, state.pos.z + rz * state.lean * S.leanShift );
+		// Body motion on top: how far the posed head is from that anchor.
+		if ( bodyEye ) {
+
+			eye.copy( bodyEye ).sub( base ).clampLength( 0, 0.14 );
+			body.lerp( eye, Math.min( 1, dt * ( 30 - 22 * S.stabilization ) ) );
+
+		} else body.multiplyScalar( Math.exp( - dt * 8 ) );
+
+		// Sprint instability: a new random target a few times a second.
+		jitterT -= dt;
+		if ( jitterT <= 0 ) { jitterT = 0.05 + Math.random() * 0.09; jitterTo.set( Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5 ); }
+		jitter.lerp( jitterTo, Math.min( 1, dt * 14 ) );
+		const unstable = grounded ? Math.max( 0, ( state.speed - 4.6 ) / 2 ) : state.mode === 'slide' ? 0.5 : 0.2;
+
+		// Springs settle: about 3 Hz, damped.
+		rotVel.addScaledVector( rot, - 330 * dt ).multiplyScalar( Math.exp( - dt * 13 ) );
+		rot.addScaledVector( rotVel, dt );
+		dipVel += ( - dip * 300 - dipVel * 16 ) * dt; dip += dipVel * dt;
+
+		breath += dt * ( 0.24 + 0.75 * state.exertion ) * Math.PI * 2;
+		const stride = state.stride, gait = grounded ? run : 0;
+		const ax = THREE.MathUtils.clamp( state.accel?.x ?? 0, - 8, 8 ), az = THREE.MathUtils.clamp( state.accel?.z ?? 0, - 8, 8 );
+		const pitch = aimPitch
+			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast + rot.x * 0.02 );
+		const yaw = aimYaw + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast + rot.y * 0.02 );
+		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast + rot.z * 0.02 );
+
+		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 ), z: 0 } );
+		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
+		if ( camera.fov !== S.fov ) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
+		camera.updateMatrixWorld();
+
+	}
+
+	return { settings: S, markerState, update, kick, dispose: () => offs.forEach( ( o ) => o() ) };
+
+}
+
+const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );

@@ -1,0 +1,286 @@
+// The outdoor vertical slice. This file only assembles systems and runs
+// the frame; every system talks through the bus (core/bus.js).
+//
+//   simulation   world, movers, ballistics, rules, bots        (src/sim, src/ai)
+//   persistence  painter, marks: paint, mud, prints, furrows   (src/paint, marks.js)
+//   picture      ground, grass, props, players, bodycam, post  (src/game)
+//   sound        procedural audio                              (src/audio)
+//
+// `window.game` exposes the frame to a headless driver: advance(seconds)
+// runs fixed steps, demo() plays the acceptance scenario through the same
+// inputs as the keyboard.
+
+import * as THREE from 'three/webgpu';
+import GUI from 'three/addons/libs/lil-gui.module.min.js';
+import { createBus } from '../core/bus.js';
+import { createStage, measureFrame } from '../render/stage.js';
+import { createDaylight } from '../render/sky.js';
+import { Painter } from '../paint/paintLayer.js';
+import { paintClock } from '../paint/applyPaint.js';
+import { createWorld } from '../sim/world.js';
+import { createBallistics } from '../sim/ballistics.js';
+import { createRules } from '../sim/rules.js';
+import { solveAim } from '../sim/aim.js';
+import { mulberry32 } from '../sim/rng.js';
+import { createBot } from '../ai/bot.js';
+import { createAudio } from '../audio/index.js';
+import { buildColliders, groundAt, SPAWNS } from './field.js';
+import { createGround } from './ground.js';
+import { createGrass } from './grass.js';
+import { createProps } from './props.js';
+import { createMarks } from './marks.js';
+import { createPlayer } from './players.js';
+import { createBalls } from './balls.js';
+import { createBodycam } from './bodycam.js';
+import { createVisor } from './visor.js';
+import { createPost } from './post.js';
+import { createHud } from './hud.js';
+import { createInput } from './input.js';
+import { createDemo } from './demo.js';
+
+const PAINT = { home: 0xf7d21e, away: 0xe8368f };
+const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
+
+try { await start(); } catch ( e ) {
+
+	const el = document.getElementById( 'err' );
+	el.style.display = 'flex';
+	el.textContent = `RocketSplatter could not start.\n\n${ e.stack ?? e }`;
+	throw e;
+
+}
+
+async function start() {
+
+	const query = new URLSearchParams( location.search );
+	const stage = await createStage( { fov: 72, near: 0.03, far: 260, maxPixelRatio: 1.25, toneMapping: THREE.NeutralToneMapping, exposure: 0.9 } );
+	const { renderer, camera } = stage;
+	const scene = new THREE.Scene();
+	const bus = createBus();
+	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048 } );
+	daylight.set( { elevation: 41, azimuth: - 128 } );
+
+	// Simulation.
+	const colliders = buildColliders();
+	const world = createWorld( { groundAt, colliders } );
+	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
+	const rules = createRules( { bus } );
+
+	// Persistence and picture.
+	const painter = new Painter( renderer );
+	const ground = createGround( { scene, painter } );
+	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders } );
+	const props = createProps( { scene, painter, colliders } );
+	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
+
+	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, spawn, scene, painter, bus, world, seed } );
+	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
+	const players = [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
+	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
+	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
+	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
+	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
+	const balls = createBalls( { scene, ballistics } );
+
+	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
+	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
+	const bodycam = createBodycam( { camera, bus, playerId: you.id, world } );
+	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ) } );
+	const input = createInput( { element: renderer.domElement } );
+	const ear = new THREE.Vector3();
+	const audio = createAudio( {
+		bus, localPlayerId: you.id,
+		colliderSurface: ( id ) => colliders.find( ( c ) => c.id === id )?.surface,
+		occlusion: ( p ) => { const h = world.segmentCast( ear, p, { ignorePlayerId: you.id } ); return h && ! h.playerId && h.t < 0.97 ? 0.8 : 0; },
+	} );
+
+	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) byId[ e.playerId ].alive = false; } );
+	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
+
+	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0;
+	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3();
+	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
+
+	function newRound() {
+
+		rules.reset();
+		ballistics.clear();
+		for ( const d of props.deformers ) d.reset();
+		for ( const p of players ) p.respawn();
+		input.state.yaw = you.aim.yaw; input.state.pitch = 0;
+		rules.startRound();
+
+	}
+
+	function tryFire( p, dirOverride = null ) {
+
+		const s = p.mover.state;
+		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' ) return false;
+		if ( s.mode === 'ground' && s.speed > 5.2 && s.posture === 'stand' ) return false; // marker is down while sprinting
+		p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
+		let dir = dirOverride;
+		if ( ! dir ) {
+
+			// The barrel converges on what the eye aims at, 30 m out.
+			fwd.set( - Math.sin( p.aim.yaw ) * Math.cos( p.aim.pitch ), Math.sin( p.aim.pitch ), - Math.cos( p.aim.yaw ) * Math.cos( p.aim.pitch ) );
+			dir = tmp.copy( p.eye ).addScaledVector( fwd, 30 ).sub( p.muzzle );
+
+		}
+
+		ballistics.fire( { shooterId: p.id, origin: p.muzzle, dir, color: PAINT[ p.team ], t: time } );
+		p.cooldown = FIRE_INTERVAL;
+		return true;
+
+	}
+
+	function frame( dt ) {
+
+		if ( innerWidth === 0 || innerHeight === 0 ) return;
+		time += dt;
+		const live = rules.state === 'live';
+
+		// Local player: keyboard, or the scripted scenario.
+		const read = input.read();
+		let move = read.move, edges = read.edges;
+		if ( demo ) { const d = demo( you, dt ); move = d.move; edges = { ...edges, fire: d.edges.fire }; if ( d.done ) demo = null; } else { you.aim.yaw = move.yaw; you.aim.pitch = move.pitch; }
+		if ( edges.restart ) newRound();
+		if ( edges.wipe ) visor.wipe();
+		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
+		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
+
+		// Bots: same mover, same marker, their own eyes.
+		for ( const { player: p, brain } of bots ) {
+
+			const s = p.mover.state;
+			const enemies = players.filter( ( o ) => o.team !== p.team ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive } ) );
+			const allies = players.filter( ( o ) => o.team === p.team && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, selfAlive: p.alive && live } );
+			p.nearMisses = 0;
+			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
+			p.mover.step( dt, live ? out.input : neutral( p ) );
+			p.wantFire = live ? out.fire : null;
+
+		}
+
+		// Bodies, hit shapes, eyes.
+		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch );
+		for ( const p of players ) {
+
+			p.cooldown = Math.max( 0, p.cooldown - dt );
+			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, alive: p.alive, firstPerson: p.local, marker: p.local ? markerState : undefined } );
+			p.mannequin.eyeWorld( p.eye );
+			world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
+			ballistics.setListener( p.id, p.eye );
+
+		}
+
+		// Fire.
+		if ( edges.fire ) tryFire( you );
+		for ( const { player: p } of bots ) if ( p.wantFire ) tryFire( p, p.wantFire.dir );
+
+		ballistics.step( dt, time );
+		rules.update( dt );
+
+		// A body leaning on an inflatable pushes it in.
+		for ( const p of players ) {
+
+			const c = p.mover.state.contact, target = c?.colliderId ? props.paintables[ c.colliderId ] : null;
+			if ( ! target?.deformer || ! ( c.pressure > 0.05 ) ) continue;
+			tmp.set( c.point.x, p.mover.state.pos.y + p.mover.state.eyeHeight * 0.7, c.point.z );
+			target.deformer.press( target.mesh.worldToLocal( tmp.clone() ), target.toLocalDir( new THREE.Vector3( - c.normal.x, 0, - c.normal.z ) ), c.pressure );
+
+		}
+
+		props.update( dt );
+		painter.update( dt );
+		paintClock.now.value = painter.time;
+		grass?.update( time );
+		balls.update();
+		visor.update( dt, you.mover.state );
+		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
+		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ) );
+
+		// The sun through the visor: where it is on screen, and whether cover hides it.
+		const sun = daylight.uniforms.sunDir.value;
+		sunNdc.copy( camera.position ).addScaledVector( sun, 50 ).project( camera );
+		const ahead = fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ).dot( sun ) > 0;
+		const blocked = world.segmentCast( camera.position, tmp.copy( camera.position ).addScaledVector( sun, 40 ), { ignorePlayerId: you.id } );
+		const u = post.uniforms;
+		u.sunUV.value.set( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 );
+		u.sunVis.value += ( ( ahead && ! blocked ? 1 : 0 ) - u.sunVis.value ) * Math.min( 1, dt * 8 );
+		u.fog.value = visor.state.fog;
+
+		ear.copy( camera.position );
+		audio.setListener( camera.position, fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ), tmp.set( 0, 1, 0 ).applyQuaternion( camera.quaternion ) );
+		audio.setExertion( you.mover.state.exertion );
+
+		post.render( dt );
+		frames ++; fpsT += dt;
+		if ( fpsT > 0.5 ) { fps = frames / fpsT; frames = 0; fpsT = 0; refreshHud(); }
+
+	}
+
+	function refreshHud() {
+
+		const s = you.mover.state, ps = painter.stats();
+		if ( rules.state === 'countdown' ) hud.setTop( `Round starts in ${ Math.ceil( rules.countdownLeft ) }` );
+		hud.setStats( settings.stats ? `${ stage.backend } ${ renderer.domElement.width }x${ renderer.domElement.height } ${ fps.toFixed( 0 ) } fps  exposure ${ post.exposure.toFixed( 2 ) }\n${ s.mode } ${ s.posture } ${ s.speed.toFixed( 1 ) } m/s on ${ s.surface }  exertion ${ s.exertion.toFixed( 2 ) }  fog ${ visor.state.fog.toFixed( 2 ) }\npaint ${ ( ps.bytes / 1048576 ).toFixed( 0 ) } MB in ${ ps.layers } layers  stamps ${ ps.stamps }  queued ${ ps.queued }  drips ${ ps.drips }\nsplats ${ marks.stats.splats }  prints ${ marks.stats.prints }  furrows ${ marks.stats.furrows }  transfers ${ marks.stats.transfers }` : '' );
+
+	}
+
+	// Settings: camera comfort, calibration of the paintball, rules.
+	const settings = { stats: true, dot: false, sun: 41 };
+	const gui = new GUI( { title: 'Settings (Tab)' } );
+	const fCam = gui.addFolder( 'Camera' );
+	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
+	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
+	fCam.add( bodycam.settings, 'fov', 55, 95, 1 );
+	fCam.add( post.settings, 'distortion', 0, 0.3, 0.01 ).name( 'lens distortion' );
+	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
+	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
+	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
+	fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
+	fCam.add( settings, 'dot' ).name( 'aim dot' ).onChange( ( v ) => hud.setDot( v ) );
+	fCam.add( settings, 'stats' );
+	const fBall = gui.addFolder( 'Paintball (calibration)' );
+	const bp = ballistics.params;
+	fBall.add( bp, 'muzzleSpeed', 60, 95, 0.5 ).name( 'muzzle speed m/s' );
+	fBall.add( bp, 'speedSigma', 0, 4, 0.1 ).name( 'shot to shot m/s' );
+	fBall.add( bp, 'dispersionSigma', 0, 0.02, 0.0005 ).name( 'dispersion rad' );
+	fBall.add( bp, 'cd', 0.2, 0.8, 0.01 ).name( 'drag coefficient' );
+	fBall.add( bp, 'mass', 0.0025, 0.004, 0.0001 ).name( 'mass kg' );
+	fBall.add( bp.wind, 'x', - 8, 8, 0.1 ).name( 'wind across m/s' );
+	fBall.add( bp.wind, 'z', - 8, 8, 0.1 ).name( 'wind along m/s' );
+	const fRules = gui.addFolder( 'Rules' );
+	fRules.add( rules.config, 'maskHitEliminates' ).name( 'mask hit eliminates' );
+	fRules.add( rules.config, 'markerHitCounts' ).name( 'marker hit counts' );
+	fRules.add( rules.config, 'friendlyFire' ).name( 'friendly fire' );
+	gui.add( { f: () => { newRound(); demo = createDemo( { colliders } ); } }, 'f' ).name( 'play the acceptance run' );
+	gui.add( { f: newRound }, 'f' ).name( 'new round (R)' );
+	gui.close();
+	hud.setDot( false );
+
+	renderer.domElement.addEventListener( 'mousedown', () => {
+
+		if ( started ) return;
+		started = true;
+		hud.setStarted( true );
+		audio.resume();
+		newRound();
+
+	} );
+
+	const clock = new THREE.Clock();
+	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( ! stepped ) frame( dt ); } );
+
+	window.game = {
+		bus, world, rules, ballistics, painter, marks, players, you, props, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
+		start() { started = true; hud.setStarted( true ); newRound(); },
+		demo() { demo = createDemo( { colliders } ); },
+		advance( seconds = 1, dt = 1 / 60 ) { stepped = true; for ( let t = 0; t < seconds - 1e-9; t += dt ) frame( dt ); },
+		measure: ( o ) => measureFrame( renderer, () => post.pipeline.render(), o ),
+		get time() { return time; },
+		ready: true,
+	};
+
+}

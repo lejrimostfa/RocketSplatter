@@ -1,5 +1,34 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>RocketSplatter</title></head>
-<body style="background:#0e0f11;color:#dfe3e8;font:14px ui-monospace,monospace;padding:40px">
-<p>RocketSplatter. <a style="color:#f7d21e" href="/proof.html">Paint persistence proof</a></p>
-</body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RocketSplatter</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #0b0c0e; overflow: hidden; font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef0f2; }
+	canvas { display: block; }
+	#hud { position: fixed; inset: 0; pointer-events: none; }
+	#hud .top { position: absolute; top: 5%; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: .04em; text-shadow: 0 1px 6px #000; }
+	#hud .feed { position: absolute; right: 7%; top: 14%; text-align: right; text-shadow: 0 1px 5px #000; }
+	#hud .feed .good { color: #ffe36a; }
+	#hud .dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 255, 255, .75); box-shadow: 0 0 2px #000; }
+	#hud .stats { position: absolute; left: 7%; bottom: 9%; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre; opacity: .8; text-shadow: 0 1px 3px #000; }
+	#hud .banner { position: absolute; left: 0; right: 0; top: 34%; padding: 22px 0; text-align: center; background: rgba(160, 20, 16, .88); display: none; }
+	#hud .banner.on { display: block; }
+	#hud .banner b { display: block; font-size: 44px; letter-spacing: .12em; }
+	#hud .banner span { font-size: 15px; }
+	#hud .start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(8, 9, 11, .6); text-align: center; }
+	#hud .start b { font-size: 40px; letter-spacing: .06em; }
+	#hud .start span { font-size: 17px; }
+	#hud .start small { max-width: 620px; opacity: .8; line-height: 1.7; }
+	#err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 40px; white-space: pre-wrap; color: #ffb4a8; background: #0b0c0e; font: 12px ui-monospace, monospace; z-index: 10; }
+	.links { position: fixed; right: 10px; bottom: 8px; font-size: 11px; opacity: .6; }
+	.links a { color: #f7d21e; }
+</style>
+</head>
+<body>
+<div id="err"></div>
+<div class="links"><a href="/proof.html">paint persistence proof</a></div>
+<script type="module" src="/src/game/main.js"></script>
+</body>
+</html>

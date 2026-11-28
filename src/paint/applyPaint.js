@@ -6,24 +6,26 @@
 //     can be replaced after creation and before the first render.
 //   - `muddy`, `wetness` and the other states are uniforms: one amount for
 //     the whole material. They cannot hold a mark at one place.
-//   - The state builders (core/states_soil.js buildMud, core/states.js lay)
-//     are importable and take their amount as a node.
-// So no change to Infinitex is needed. This file composes on top of the
-// built material, the same way Infinitex's own lay() does:
-//   paint  our own layer, driven by the paint textures
-//   mud    Infinitex's buildMud, its amount replaced by the layer's mud map
+//   - The state builders (core/states_soil.js buildMud) are importable and
+//     take their amount as a node. Tried here with the layer's mud map as
+//     the amount: every surface came out black, and buildMud also places
+//     one fixed "hero" splash on every material. Not usable as a local
+//     layer without changing Infinitex, so it is not used.
+// So no change to Infinitex is needed, and none is made. This file composes
+// on top of the built material, the same way Infinitex's own lay() does:
+//   mud    a deposit read from the layer's mud map
+//   paint  a film, a stain or a dye, depending on the surface
 //
 // The stored coverage is soft (0.5 on the outline). It is thresholded here
 // with noise in the material's own metres, so the outline is irregular and
 // sharp at any distance, far below the texel size of the layer.
 // Event bus: none.
 
-import { texture, uv, uniform, float, vec2, vec3, floor, fract, mix, smoothstep, clamp, dot, max, normalView, tangentView, bitangentView, tangentWorld, bitangentWorld } from 'three/tsl';
+import { texture, uv, uniform, float, vec2, vec3, floor, fract, mix, smoothstep, clamp, dot, max, normalView, tangentView, bitangentView } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { footprint, fadeIn, perturbNormal, surfaceGradient } from 'infinitex/src/core/lod.js';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { voronoi } from 'infinitex/src/core/voronoi.js';
-import { buildMud } from 'infinitex/src/core/states_soil.js';
 
 // One clock and one drying speed for every painted surface.
 export const paintClock = { now: uniform( 0 ), drySpeed: uniform( 1 ) };
@@ -65,7 +67,7 @@ function cubicAlpha( map, at, width, height ) {
 // ix      the InfinitexMaterial (its .material is edited in place)
 // layer   PaintLayer
 // coords  the same metres node given to createMaterial()
-// opts.mud  true to lay Infinitex mud where the layer's mud map says so
+// opts.mud  true to show carried mud where the layer's mud map says so
 // opts.uvNode  UVs of the layer when they are not the mesh's uv()
 export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = false, mudColor = '#4d3a26', uvNode = null } = {} ) {
 
@@ -77,6 +79,30 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 	const p = coords;
 	const fp = footprint( p );
 	const absorb = P.absorb;
+
+	// Carried mud, under the paint: a deposit left by a sole, a knee or a
+	// shoulder. A weak deposit is patchy, a strong one is a full crust with
+	// a paler dry rim.
+	if ( mud ) {
+
+		const tint = uniform( new THREE.Color( mudColor ) );
+		const pm = vec2( p.x.mul( 0.8 ).sub( p.y.mul( 0.6 ) ), p.x.mul( 0.6 ).add( p.y.mul( 0.8 ) ) );
+		const clod = valueNoise( p.div( 0.011 ) ).mul( 0.6 ).add( valueNoise( pm.div( 0.0034 ) ).mul( 0.4 ).mul( fadeIn( 0.0034, fp, 3, 8 ) ) ).sub( 0.3 );
+		const amount = st.g.add( clod.mul( 0.6 ).mul( smoothstep( 0.04, 0.3, st.g ) ) );
+		const wm = clamp( fp.div( layer.band ).mul( 0.75 ), 0.02, 0.5 );
+		const mcov = smoothstep( float( 0.4 ).sub( wm ), float( 0.4 ).add( wm ), amount ).toVar();
+		const crust = smoothstep( 0.45, 0.85, amount );
+		const silt = valueNoise( p.div( 0.0016 ) ).mul( 0.4 ).add( 0.8 ).mul( fadeIn( 0.0016, fp, 3, 8 ).mul( 0.5 ).add( 0.5 ) );
+		const mudCol = mix( tint.mul( 1.45 ), tint, crust ).mul( silt );
+		m.colorNode = mix( m.colorNode, mudCol, mcov.mul( 0.94 ) );
+		m.roughnessNode = mix( m.roughnessNode ?? float( 0.6 ), float( 0.93 ), mcov );
+		if ( m.metalnessNode ) m.metalnessNode = m.metalnessNode.mul( mcov.oneMinus() );
+		if ( m.sheenNode ) m.sheenNode = m.sheenNode.mul( mcov.oneMinus() );
+		if ( m.clearcoatNode ) m.clearcoatNode = m.clearcoatNode.mul( mcov.oneMinus() );
+		const flatter = mix( m.normalNode ?? normalView, normalView, mcov.mul( crust ).mul( 0.6 ) ).normalize();
+		m.normalNode = perturbNormal( flatter, surfaceGradient( crust.mul( mcov ).mul( 0.5e-3 ), p ), tangentView, bitangentView );
+
+	}
 
 	// Fine outline: two octaves of noise in surface metres, stretched along
 	// the grain or the threads. They fade out before they would alias.
@@ -156,15 +182,6 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 		m.normalNode = perturbNormal( buried, surfaceGradient( h, p ).mul( cov.add( 0.25 ).min( 1 ) ), tangentView, bitangentView );
 
 	} else m.normalNode = buried;
-
-	// Carried mud: Infinitex's own mud, its amount read from the layer.
-	if ( mud ) {
-
-		const s = { muddy: st.g, mudColor: uniform( new THREE.Color( mudColor ) ), mudM: uniform( 0.014 ), seed: uniform( 3 ) };
-		const down = vec2( tangentWorld.y, bitangentWorld.y ).negate();
-		buildMud( m, { p, fp, s, cavity: float( 0 ), flatNormal: normalView, down } );
-
-	}
 
 	return { coverage: cov, wet };
 

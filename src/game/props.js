@@ -1,0 +1,153 @@
+// Cover and scenery of the outdoor field, built from the colliders of
+// field.js so that what is drawn is what the simulation hits.
+//   bunker  inflatable can: Infinitex vinyl, deformer, its own PaintLayer
+//   wall    low plywood barrier to vault: Infinitex plywood, PaintLayer
+//   panel   plywood barricade on posts: same
+//   net     safety netting on poles: a procedural mesh pattern, no paint
+// Every painted prop takes mud too (applyPaint mud: true), so a muddy
+// shoulder or hand leaves a mark on it.
+// Returns `paintables`, keyed by collider id, for game/marks.js.
+// Event bus: none.
+
+import * as THREE from 'three/webgpu';
+import { uv, vec2, vec3, fract, abs, min, smoothstep, positionWorld } from 'three/tsl';
+import { createMaterial } from 'infinitex';
+import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
+import { createBunkerGeometry, createDeformer } from '../geo/bunker.js';
+import { applyPaint } from '../paint/applyPaint.js';
+import { Paintable } from '../paint/paintable.js';
+import { FIELD, groundHeight } from './field.js';
+import { mulberry } from '../paint/stamp.js';
+
+const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6 };
+const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin of an inflatable paintball bunker', color, roughness: 0.3, orange_peel: 0.5, scratches: 0.4, scuffs: 0.45, dust: 0.3, swirl: 0.2, seed } );
+
+// Resolution of the layers: metres per texel wanted for each kind of cover.
+export const TEXEL = { bunker: 0.0042, wood: 0.0034 };
+
+export function createProps( { scene, painter, colliders } ) {
+
+	const paintables = {}, deformers = [];
+	const can = createBunkerGeometry();
+	const postMat = new THREE.MeshStandardNodeMaterial( { color: 0x54402c, roughness: 0.88 } );
+	let seed = 3;
+
+	for ( const c of colliders ) {
+
+		if ( c.kind === 'bunker' ) {
+
+			const size = atlasSize( can.metres, TEXEL.bunker, 1024 );
+			const layer = painter.createLayer( { name: c.id, geometry: can.geometry, ...size } );
+			const coords = () => uv().mul( vec2( can.metres[ 0 ], can.metres[ 1 ] ) );
+			const ix = createMaterial( vinyl( c.color, seed ++ ), { coords: coords() } );
+			applyPaint( ix, layer, { coords: coords(), profile: 'vinyl', mud: true } );
+			const deformer = createDeformer( { height: can.height } );
+			deformer.install( ix.material );
+			const mesh = new THREE.Mesh( can.geometry, ix.material );
+			mesh.position.set( c.center.x, c.center.y, c.center.z );
+			mesh.rotation.y = seed * 1.3;
+			mesh.castShadow = mesh.receiveShadow = true;
+			scene.add( mesh );
+			deformers.push( deformer );
+			paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: 'vinyl', deformer } );
+
+		} else if ( c.kind === 'wall' || c.kind === 'panel' ) {
+
+			const [ w, h, d ] = c.size;
+			const box = createAtlasBox( w, h, d );
+			const size = atlasSize( box.metres, TEXEL.wood, 1024 );
+			const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
+			const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+			const ix = createMaterial( { ...PLYWOOD, seed: seed ++ }, { coords: coords() } );
+			applyPaint( ix, layer, { coords: coords(), profile: 'plywood', mud: true } );
+			const mesh = new THREE.Mesh( box.geometry, ix.material );
+			mesh.position.set( c.center.x, c.center.y, c.center.z );
+			mesh.rotation.y = c.yaw;
+			mesh.castShadow = mesh.receiveShadow = true;
+			scene.add( mesh );
+			if ( c.kind === 'panel' ) for ( const sx of [ - 0.42, 0.42 ] ) {
+
+				const post = new THREE.Mesh( new THREE.BoxGeometry( 0.07, h + 0.5, 0.07 ), postMat );
+				post.position.set( sx * w, - 0.2, - d / 2 - 0.04 );
+				post.castShadow = post.receiveShadow = true;
+				mesh.add( post );
+
+			}
+
+			paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: 'plywood' } );
+
+		}
+
+	}
+
+	scene.add( createNets(), createTrees() );
+	scene.updateMatrixWorld( true );
+	return { paintables, deformers, update( dt ) { for ( const d of deformers ) d.update( dt ); } };
+
+}
+
+// Netting: a knotless diamond mesh drawn as a pattern on four sheets, on
+// wooden poles. Alpha tested, so it costs one draw.
+function createNets() {
+
+	const { halfX: X, halfZ: Z } = FIELD, H = 3.4;
+	const group = new THREE.Group();
+	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5, transparent: false } );
+	const cell = 0.045;
+	const g = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ).div( cell );
+	const d1 = abs( fract( g.x.add( g.y ) ).sub( 0.5 ) ), d2 = abs( fract( g.x.sub( g.y ) ).sub( 0.5 ) );
+	const line = smoothstep( 0.07, 0.03, min( d1, d2 ) );
+	mat.colorNode = vec3( 0.03, 0.05, 0.04 );
+	mat.opacityNode = line;
+	const pole = new THREE.MeshStandardNodeMaterial( { color: 0x4a3a2a, roughness: 0.9 } );
+	const side = ( len, x, z, ry ) => {
+
+		const m = new THREE.Mesh( new THREE.PlaneGeometry( len, H ), mat );
+		m.position.set( x, H / 2 - 0.2, z );
+		m.rotation.y = ry;
+		group.add( m );
+		for ( let i = 0; i <= len / 4.5; i ++ ) {
+
+			const t = i / Math.floor( len / 4.5 ) - 0.5;
+			const p = new THREE.Mesh( new THREE.CylinderGeometry( 0.045, 0.055, H + 0.6, 8 ), pole );
+			const px = x + Math.cos( ry ) * t * len, pz = z - Math.sin( ry ) * t * len;
+			p.position.set( px, groundHeight( px, pz ) + H / 2, pz );
+			p.castShadow = true;
+			group.add( p );
+
+		}
+
+	};
+	side( 2 * X + 0.4, 0, - Z - 0.1, 0 ); side( 2 * X + 0.4, 0, Z + 0.1, 0 );
+	side( 2 * Z + 0.4, - X - 0.1, 0, Math.PI / 2 ); side( 2 * Z + 0.4, X + 0.1, 0, Math.PI / 2 );
+	return group;
+
+}
+
+// A ring of woodland beyond the nets: trunks and soft crowns, instanced.
+function createTrees() {
+
+	const rnd = mulberry( 31 ), { halfX: X, halfZ: Z } = FIELD, N = 90;
+	const trunk = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.16, 0.26, 1, 7 ), new THREE.MeshStandardNodeMaterial( { color: 0x3a2c20, roughness: 0.95 } ), N );
+	const crown = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), new THREE.MeshStandardNodeMaterial( { color: 0x25401b, roughness: 0.9, flatShading: false } ), N * 2 );
+	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+	for ( let i = 0; i < N; i ++ ) {
+
+		const a = rnd() * Math.PI * 2, r = 1 + rnd() * rnd() * 16;
+		const x = Math.cos( a ) * ( X + 2.5 + r ), z = Math.sin( a ) * ( Z + 2.5 + r ), h = 5 + rnd() * 6;
+		trunk.setMatrixAt( i, m.compose( p.set( x, h / 2 - 0.3, z ), q, s.set( 1, h, 1 ) ) );
+		for ( let k = 0; k < 2; k ++ ) {
+
+			const w = 1.8 + rnd() * 1.6;
+			crown.setMatrixAt( i * 2 + k, m.compose( p.set( x + ( rnd() - 0.5 ) * 1.5, h - 0.4 + k * 1.2 + rnd(), z + ( rnd() - 0.5 ) * 1.5 ), q, s.set( w, w * ( 0.8 + rnd() * 0.5 ), w ) ) );
+
+		}
+
+	}
+
+	trunk.castShadow = crown.castShadow = true;
+	const g = new THREE.Group();
+	g.add( trunk, crown );
+	return g;
+
+}

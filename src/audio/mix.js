@@ -17,7 +17,7 @@ export * from './mixCore.js';
  * @param {any} p        its payload
  * @param {{ localPlayerId:string, listener:{pos:any,forward:any,up:any},
  *   environment:'outdoor'|'indoor', occlusion?:(pos:any)=>number,
- *   colliderSurface?:(id:string)=>string|undefined }} ctx
+ *   colliderSurface?:(id:string)=>string|undefined, playerPos?:(id:string)=>any }} ctx
  */
 export function voiceFor( type, p, ctx ) {
 
@@ -55,7 +55,8 @@ export function voiceFor( type, p, ctx ) {
 
 			const lay = [ layer( 'gear', 1, { posture: p.posture } ) ];
 			if ( mine( p.playerId ) ) return finish( type, PRIORITY.ownMove, lay, own( ctx, 0.18, 6000, 0.1 ) );
-			return p.point ? finish( type, PRIORITY.gear, lay, placed( ctx, p.point, 0.16, 1, 1.2, { reverb: 0.2 } ) ) : null;
+			const at = p.point || ( typeof ctx.playerPos === 'function' ? ctx.playerPos( p.playerId ) : null );
+			return at ? finish( type, PRIORITY.gear, lay, placed( ctx, { x: at.x, y: at.y + 1, z: at.z }, 0.16, 1, 1.2, { reverb: 0.2 } ) ) : null;
 
 		}
 

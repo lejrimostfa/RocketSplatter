@@ -43,7 +43,8 @@ export function impactConcrete( ac, dest, when, p, kit ) {
 export function impactGrass( ac, dest, when, p, kit ) {
 
 	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 450, decay: 0.02, gain: 0.9 } );
-	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2200, q: 0.6, attack: 0.004, decay: 0.018, gain: 0.25 } ) );
+	end = max( end, tone( ac, dest, when, { freq: 85, decay: 0.02, gain: 0.35 } ) );
+	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2200, q: 0.6, attack: 0.004, decay: 0.018, gain: 0.2 } ) );
 	return end;
 
 }
@@ -73,8 +74,8 @@ export function impactTurf( ac, dest, when, p, kit ) {
 
 export function impactMud( ac, dest, when, p, kit ) {
 
-	let end = burst( ac, kit, dest, when, { type: 'bandpass', freq: 350, q: 5, attack: 0.004, decay: 0.035, gain: 1.4, sweepTo: 1300, sweep: 0.07 } );
-	end = max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 300, decay: 0.028, gain: 0.6 } ) );
+	let end = burst( ac, kit, dest, when, { type: 'bandpass', freq: 350, q: 5, attack: 0.004, decay: 0.035, gain: 3, sweepTo: 1300, sweep: 0.07 } );
+	end = max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 300, decay: 0.028, gain: 0.8 } ) );
 	end = max( end, tone( ac, dest, when + 0.04, { freq: 600, freqEnd: 250, sweep: 0.05, attack: 0.004, decay: 0.025, gain: 0.08 } ) );
 	return end;
 

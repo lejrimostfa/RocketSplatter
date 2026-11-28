@@ -6,7 +6,7 @@
 
 import * as THREE from 'three/webgpu';
 
-export async function createStage( { container = document.body, fov = 70, near = 0.02, far = 200, maxPixelRatio = 1.5 } = {} ) {
+export async function createStage( { container = document.body, fov = 70, near = 0.02, far = 200, maxPixelRatio = 1.5, toneMapping = THREE.AgXToneMapping, exposure = 1 } = {} ) {
 
 	const params = new URLSearchParams( location.search );
 	const renderer = new THREE.WebGPURenderer( {
@@ -17,8 +17,8 @@ export async function createStage( { container = document.body, fov = 70, near =
 	const ratio = Math.min( devicePixelRatio, + params.get( 'dpr' ) || maxPixelRatio );
 	renderer.setPixelRatio( ratio );
 	renderer.setSize( Math.max( innerWidth, 2 ), Math.max( innerHeight, 2 ) );
-	renderer.toneMapping = THREE.AgXToneMapping;
-	renderer.toneMappingExposure = 1.0;
+	renderer.toneMapping = toneMapping;
+	renderer.toneMappingExposure = exposure;
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 	container.appendChild( renderer.domElement );
