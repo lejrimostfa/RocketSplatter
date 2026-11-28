@@ -1,12 +1,41 @@
-// Capsule against the static colliders and the heightfield.
-// The capsule is a vertical circle of radius p.radius in XZ, spanning
-// [feet + stepClear, feet + height]. Push out is done in small chunks, so a
-// sprint never tunnels. It fills state.contact and emits `playerContact`
-// (throttled) while the wanted velocity presses into a collider.
-// Only world.colliders and world.groundAt are used.
+// The body against the static colliders and the heightfield.
+// Standing, the body is a vertical circle of radius p.radius in XZ, spanning
+// [feet + stepClear, feet + height]. Crouched or prone it is longer than
+// wide: the footprint is then a row of such circles along the line the hips
+// face, from mem.back behind the axis to mem.front ahead of it (the mover
+// eases both toward p.reach of the posture). Push out is done in small
+// chunks, so a sprint never tunnels. It fills state.contact and emits
+// `playerContact` (throttled) while the wanted velocity presses into a
+// collider. Only world.colliders and world.groundAt are used.
 
 const EPS = 1e-9;
-const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
+const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 }, QK = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
+// Centres of the footprint's circles, as offsets from the feet.
+const OX = [ 0, 0, 0, 0, 0, 0 ], OZ = [ 0, 0, 0, 0, 0, 0 ];
+
+/** Fills OX, OZ for the body as it is now. Returns the number of circles. */
+function layout( ctx ) {
+
+	const { state: s, mem, p } = ctx;
+	const front = mem.front || 0, back = mem.back || 0, len = front + back;
+	OX[ 0 ] = OZ[ 0 ] = 0;
+	if ( len < 1e-3 ) return 1;
+	const yaw = s.bodyYaw ?? s.yaw, fx = - Math.sin( yaw ), fz = - Math.cos( yaw );
+	// Neighbours overlap by most of a radius, so the row has no waist to catch on.
+	const n = Math.min( OX.length - 1, Math.ceil( len / ( p.radius * 1.2 ) ) );
+	for ( let i = 0; i <= n; i ++ ) { const o = - back + len * i / n; OX[ i ] = fx * o; OZ[ i ] = fz * o; }
+	return n + 1;
+
+}
+
+/** The footprint circle nearest to collider c, written into Q. */
+function nearest( c, s, count ) {
+
+	footprint( c, s.pos.x, s.pos.z, Q );
+	for ( let k = 1; k < count; k ++ ) if ( footprint( c, s.pos.x + OX[ k ], s.pos.z + OZ[ k ], QK ).dist < Q.dist ) Object.assign( Q, QK );
+	return Q;
+
+}
 
 /**
  * Signed distance in XZ from (x,z) to a collider footprint, written into `out`.
@@ -88,7 +117,8 @@ function pressureOf( wish, q, p ) {
 
 function pushOut( ctx, height, wish ) {
 
-	const { state: s, world, p } = ctx;
+	const { state: s, world, p, mem } = ctx;
+	const count = layout( ctx ), span = p.radius + Math.max( mem.front || 0, mem.back || 0 );
 	let impact = 0;
 	for ( let pass = 0; pass < 4; pass ++ ) {
 
@@ -97,22 +127,27 @@ function pushOut( ctx, height, wish ) {
 
 			if ( ! overlapsBand( c, s.pos.y, height, p ) ) continue;
 			const dx = s.pos.x - c.center.x, dz = s.pos.z - c.center.z;
-			const far = p.radius + ( c.type === 'cyl' ? c.radius : Math.hypot( c.half.x, c.half.z ) );
+			const far = span + ( c.type === 'cyl' ? c.radius : Math.hypot( c.half.x, c.half.z ) );
 			if ( dx * dx + dz * dz > far * far ) continue;
-			const q = footprint( c, s.pos.x, s.pos.z );
-			const target = p.radius - ( c.soft ? p.softSink * pressureOf( wish, q, p ) : 0 );
-			if ( q.dist >= target - 1e-7 ) continue;
-			const push = target - q.dist;
-			s.pos.x += q.nx * push; s.pos.z += q.nz * push;
-			const vn = s.vel.x * q.nx + s.vel.z * q.nz;
-			if ( vn < 0 ) {
+			// Every circle is part of one rigid body: a push on one moves them all.
+			for ( let k = 0; k < count; k ++ ) {
 
-				s.vel.x -= q.nx * vn; s.vel.z -= q.nz * vn;
-				impact = Math.max( impact, - vn );
+				const q = footprint( c, s.pos.x + OX[ k ], s.pos.z + OZ[ k ] );
+				const target = p.radius - ( c.soft ? p.softSink * pressureOf( wish, q, p ) : 0 );
+				if ( q.dist >= target - 1e-7 ) continue;
+				const push = target - q.dist;
+				s.pos.x += q.nx * push; s.pos.z += q.nz * push;
+				const vn = s.vel.x * q.nx + s.vel.z * q.nz;
+				if ( vn < 0 ) {
+
+					s.vel.x -= q.nx * vn; s.vel.z -= q.nz * vn;
+					impact = Math.max( impact, - vn );
+
+				}
+
+				moved = true;
 
 			}
-
-			moved = true;
 
 		}
 
@@ -135,11 +170,12 @@ export function clearContact( s ) {
 function probeContact( ctx, height, wish, h ) {
 
 	const { state: s, world, p, mem } = ctx;
+	const count = layout( ctx );
 	let best = null, bestP = - 1;
 	for ( const c of world.colliders ) {
 
 		if ( ! overlapsBand( c, s.pos.y, height, p ) ) continue;
-		const q = footprint( c, s.pos.x, s.pos.z );
+		const q = nearest( c, s, count );
 		if ( q.dist > p.radius + p.contactSkin ) continue;
 		const pr = pressureOf( wish, q, p );
 		if ( pr > bestP ) {

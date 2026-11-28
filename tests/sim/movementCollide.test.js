@@ -125,3 +125,71 @@ describe( 'contact', () => {
 	} );
 
 } );
+
+// The footprint follows the posture: a crouch puts the knees ahead of the
+// axis, a prone body is long. A thin panel must stay in front of all of it.
+describe( 'footprint by posture', () => {
+
+	// A panel 4 cm thick, its near face at z = -1.98.
+	const panel = { id: 'w', type: 'box', center: { x: 0, y: 1, z: - 2 }, half: { x: 3, y: 1, z: 0.02 }, yaw: 0, surface: 'plywood' };
+	const walkIn = ( o, seconds = 4 ) => {
+
+		const { mover, rec } = setup( { colliders: [ panel ] } );
+		run( mover, seconds, input( { moveZ: 1, ...o } ) );
+		return { gap: mover.state.pos.z + 1.98, mover, rec };
+
+	};
+
+	it( 'standing, the axis stops a radius from the panel', () => {
+
+		expect( walkIn( {} ).gap ).toBeCloseTo( 0.3, 3 );
+
+	} );
+
+	it( 'crouched, it stops a knee further back, and the contact is still felt', () => {
+
+		const { gap, mover } = walkIn( { crouch: true } );
+		expect( gap ).toBeCloseTo( 0.48, 2 );
+		expect( mover.state.contact.colliderId ).toBe( 'w' );
+		expect( mover.state.contact.pressure ).toBeGreaterThan( 0.2 );
+		expect( mover.state.contact.point.z ).toBeCloseTo( - 1.98, 6 );
+
+	} );
+
+	it( 'prone, it stops a head and the elbows back', () => {
+
+		expect( walkIn( { prone: true }, 8 ).gap ).toBeCloseTo( 0.72, 2 );
+
+	} );
+
+	it( 'crouching next to the panel eases the body back instead of snapping it', () => {
+
+		const { mover } = setup( { colliders: [ panel ] }, { x: 0, z: - 1.68 } );
+		mover.step( 1 / 60, input( { crouch: true } ) );
+		expect( mover.state.pos.z + 1.98 ).toBeLessThan( 0.33 );
+		run( mover, 1.5, input( { crouch: true } ) );
+		expect( mover.state.pos.z + 1.98 ).toBeCloseTo( 0.48, 2 );
+
+	} );
+
+	it( 'follows the hips, not the view, when the input gives them', () => {
+
+		// Hips square to the panel, view turned a quarter to the left: the knees still lead.
+		expect( walkIn( { crouch: true, moveZ: 0, moveX: 1, yaw: Math.PI / 2, bodyYaw: 0 } ).gap ).toBeCloseTo( 0.48, 2 );
+		// Hips turned along the panel: the body is side on and gets as close as when standing.
+		expect( walkIn( { crouch: true, moveZ: 0, moveX: 1, yaw: Math.PI / 2 } ).gap ).toBeCloseTo( 0.3, 2 );
+
+	} );
+
+	it( 'a prone body turning beside the panel is pushed clear of it', () => {
+
+		// Lying along the panel, 0.4 m from it, then the hips turn to face it.
+		const { mover } = setup( { colliders: [ panel ] }, { x: 0, z: - 1.58 } );
+		run( mover, 1.5, input( { prone: true, yaw: Math.PI / 2 } ) );
+		expect( mover.state.pos.z + 1.98 ).toBeCloseTo( 0.4, 2 );
+		run( mover, 2, input( { prone: true, yaw: 0 } ) );
+		expect( mover.state.pos.z + 1.98 ).toBeGreaterThan( 0.71 );
+
+	} );
+
+} );
