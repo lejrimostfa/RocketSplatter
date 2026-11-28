@@ -21,7 +21,7 @@
 
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, uniformArray, vec2, vec4, float, positionGeometry, normalGeometry, uv, instanceIndex,
-	atan, sin, cos, floor, fract, max, clamp, smoothstep, step, mix } from 'three/tsl';
+	atan, sin, cos, floor, fract, max, clamp, smoothstep, step, mix, If } from 'three/tsl';
 
 export const MAX_DROPS = 10;
 const RAYS = 13;
@@ -39,6 +39,7 @@ export function createStamp() {
 		stretch: uniform( 1 ), // 1 head on, up to 3.5 grazing
 		band: uniform( 0.01 ), // width of the soft outline, metres
 		depth: uniform( 0.05 ), // how far behind the tangent plane the stamp reaches
+		reach: uniform( 0.3 ), // nothing is deposited farther than this from the impact
 		lobes: uniform( new THREE.Vector4() ), // three phases and an amplitude
 		spike: uniform( 1 ), // length of the thrown rays
 		seed: uniform( 0 ),
@@ -51,9 +52,23 @@ export function createStamp() {
 		jitter: uniformArray( JITTER.map( ( j ) => new THREE.Vector2( j[ 0 ], j[ 1 ] ) ) ),
 	};
 
+	// Every texel of the layer runs this, so the shape is only evaluated
+	// inside `reach`: a real branch, the rest of the atlas costs a distance.
 	const coverage = Fn( () => {
 
 		const d = positionGeometry.sub( u.point );
+		const result = float( 0 ).toVar();
+		If( d.dot( d ).lessThan( u.reach.mul( u.reach ) ), () => {
+
+			result.assign( shape( d ) );
+
+		} );
+		return result;
+
+	} );
+
+	const shape = ( d ) => {
+
 		const dn = d.dot( u.n );
 		const x = d.dot( u.e ), y = d.dot( u.f );
 		// A grazing ball throws its paint forward: an ellipse, pushed along e.
@@ -88,7 +103,7 @@ export function createStamp() {
 		const near = smoothstep( u.depth, u.depth.mul( 0.6 ), dn.abs() );
 		return a.mul( facing ).mul( near );
 
-	} );
+	};
 
 	const vertex = Fn( () => {
 
@@ -171,8 +186,10 @@ export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, pr
 
 	}
 
+	let reach = radius * stretch * ( 1.1 + 3.4 * spike ) + radius * ( stretch - 1 ) * 0.5;
+	for ( const d of drops ) reach = Math.max( reach, Math.hypot( d[ 0 ], d[ 1 ] ) + d[ 2 ] );
 	return {
-		point: point.clone ? point.clone() : new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike,
+		reach, point: point.clone ? point.clone() : new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike,
 		lobes: [ rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, 1 ],
 		seed: rnd() * 97, drops, color, paint: 1, mud: 0,
 		depth: Math.max( radius * stretch * 0.8, 0.03 ),
@@ -189,7 +206,7 @@ export function dotSpec( { point, normal, radius, color = null, mud = 0, stretch
 	e.addScaledVector( n, - e.dot( n ) ).normalize();
 	const f = new THREE.Vector3().crossVectors( n, e );
 	return {
-		point: new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike: 0,
+		reach: radius * ( stretch + wobble ) * 1.3, point: new THREE.Vector3().copy( point ), n, e, f, radius, stretch, spike: 0,
 		lobes: [ rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, wobble ],
 		seed: rnd() * 97, drops: null, color, paint: color ? 1 : 0, mud,
 		depth: Math.max( radius * stretch, 0.03 ),

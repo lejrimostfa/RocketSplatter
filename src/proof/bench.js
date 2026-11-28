@@ -44,6 +44,7 @@ async function drain( P ) {
 
 	let guard = 0;
 	while ( P.painter.stats().queued > 0 && guard ++ < 2000 ) P.painter.update( 0 );
+	for ( let i = 0; i < 5; i ++ ) P.painter.update( 0 ); // let the mips catch up
 	await P.renderer.backend.device?.queue.onSubmittedWorkDone();
 
 }
@@ -84,8 +85,7 @@ export async function runBench( P, { impacts = 300, log = () => {} } = {} ) {
 	await measureViews( 'paintLayerEmpty' );
 
 	const info0 = { ...renderer.info.memory }, heap0 = heap(), bytes0 = P.painter.stats().bytes;
-	sprayRandom( P, impacts );
-	await drain( P );
+	for ( let n = 0; n < impacts; n += 60 ) { sprayRandom( P, Math.min( 60, impacts - n ), 11 + n ); await drain( P ); }
 	await measureViews( `paintLayerAfter${ impacts }` );
 
 	// Cost of one stamp: both passes, mips rebuilt once per batch of six.
@@ -97,7 +97,7 @@ export async function runBench( P, { impacts = 300, log = () => {} } = {} ) {
 	out.stamp = { count: N, msPerStamp: + ( ( performance.now() - t0 ) / N ).toFixed( 3 ), perFrameBudget: P.painter.budget.stampsPerFrame };
 
 	// Growth: a thousand more impacts, in rounds, with the frames drawn.
-	for ( let r = 0; r < 10; r ++ ) { sprayRandom( P, 100, 200 + r ); await drain( P ); draw(); }
+	for ( let r = 0; r < 20; r ++ ) { sprayRandom( P, 50, 200 + r ); await drain( P ); draw(); }
 	const stats = P.painter.stats();
 	out.memory = {
 		layerBytes: stats.bytes, layerBytesBefore: bytes0, layerMB: + ( stats.bytes / 1048576 ).toFixed( 1 ),

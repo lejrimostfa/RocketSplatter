@@ -54,9 +54,7 @@ export async function runAttachTest( P, { poses = 24, log = () => {} } = {} ) {
 			const d = deformer.dents[ 0 ];
 			d.pos.set( Math.sin( k * 0.37 ) * 0.5, 0.75, Math.cos( k * 0.37 ) * 0.5 ); d.dir.copy( d.pos ).setY( 0 ).normalize().negate();
 			d.radius = 0.36; d.depth = 0.08 * s; d.target = d.depth; d.held = true; d.fresh = true;
-			deformer.update( 0 );
-			d.depth = 0.08 * s; deformer.sway.x = Math.sin( k * 2.3 ) * 0.11 * s;
-			deformer.update( 0 );
+			deformer.update( 0 ); // a zero step: only copies the pose to the uniforms
 
 		}
 

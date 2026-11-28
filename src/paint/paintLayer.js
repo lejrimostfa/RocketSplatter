@@ -28,6 +28,7 @@ export const PAINT_BUDGET = {
 	maxQueue: 96, // older drip steps are dropped first
 	maxDrips: 24,
 	dripStep: 0.004, // metres between two stamps of a running drip
+	mipEvery: 3, // frames a layer waits between two mip rebuilds
 };
 
 export class PaintLayer {
@@ -50,13 +51,15 @@ export class PaintLayer {
 			rt.texture.anisotropy = 4;
 			rt.texture.wrapS = rt.texture.wrapT = THREE.ClampToEdgeWrapping;
 			rt.texture.name = `${ name }_${ rt === this.color ? 'color' : 'state' }`;
+			rt.texture.mipmapsAutoUpdate = false; // the Painter rebuilds them, see update()
 
 		}
 
 		this.geometry = geometry;
 		this.queue = [];
 		this.stamps = 0;
-		this.cleared = false;
+		this.mipsDirty = 0;
+		this.mipFrame = - 100;
 
 	}
 
@@ -91,6 +94,7 @@ export class Painter {
 		this.meshes = new Map(); // geometry -> { color, state } instanced meshes
 		this.dropped = 0;
 		this.total = 0;
+		this.frame = 0;
 
 	}
 
@@ -127,6 +131,7 @@ export class Painter {
 		r.setRenderTarget( prev );
 		layer.queue.length = 0;
 		layer.stamps = 0;
+		layer.mipsDirty = 3;
 
 	}
 
@@ -177,8 +182,23 @@ export class Painter {
 	update( dt ) {
 
 		this.time += dt;
+		this.frame ++;
 		this.#runDrips( dt );
 		this.#flush();
+		// Mips are rebuilt by hand, one texture of one layer per frame at
+		// most: rebuilding the chains after each stamp cost more than the
+		// stamps, and all of them in one frame made a visible spike.
+		for ( const l of this.layers ) {
+
+			if ( l.mipsDirty === 0 || this.frame - l.mipFrame < this.budget.mipEvery ) continue;
+			// 3: both stale. Colour first, state on a later frame.
+			const rt = l.mipsDirty & 1 ? l.color : l.state;
+			this.renderer.backend.generateMipmaps( rt.texture );
+			l.mipsDirty &= rt === l.color ? 2 : 1;
+			if ( l.mipsDirty === 0 ) l.mipFrame = this.frame;
+			break;
+
+		}
 
 	}
 
@@ -253,6 +273,7 @@ export class Painter {
 				const s = q[ i ];
 				u.point.value.copy( s.point ); u.n.value.copy( s.n ); u.e.value.copy( s.e ); u.f.value.copy( s.f );
 				u.radius.value = s.radius; u.stretch.value = s.stretch; u.depth.value = s.depth;
+				u.reach.value = s.reach + layer.band * 1.5;
 				u.lobes.value.fromArray( s.lobes ); u.spike.value = s.spike; u.seed.value = s.seed;
 				if ( s.color ) u.color.value.copy( s.color );
 				u.time.value = s.time; u.paint.value = s.paint; u.mud.value = s.mud;
@@ -263,10 +284,6 @@ export class Painter {
 
 				}
 
-				// Mips are rebuilt once, after the last stamp of the frame.
-				const last = i === n - 1;
-				layer.color.texture.mipmapsAutoUpdate = last;
-				layer.state.texture.mipmapsAutoUpdate = last;
 				if ( s.paint > 0 ) this.#draw( meshes.color, layer.color );
 				this.#draw( meshes.state, layer.state );
 				layer.stamps ++;
@@ -276,6 +293,7 @@ export class Painter {
 
 			q.splice( 0, n );
 			left -= n;
+			layer.mipsDirty = 3;
 
 		}
 
