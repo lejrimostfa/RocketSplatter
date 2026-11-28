@@ -11,7 +11,7 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 268 unit tests: simulation, bots, audio mix, body, stamps, field, range
+npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, field, range
 ```
 
 | Page | What it is |
@@ -156,7 +156,14 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.
 
 **Approximations**
-- The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
+- The body is a generated character (`assets/generated/paintballer`, Meshy: 35 credits and one OpenAI image) drawn on the game's own 18 bones (`src/game/paintballer.js`, `src/game/skinFit.js`, unit tested). The poser and the two-bone IK still make every pose: no animation clip is played. Each of the character's 24 joints rides the logical bone it stands for, with its fit as bind matrix, so the skin goes in one step from its modelled pose to the pose of the frame. `?mannequin` brings back the tubes.
+  - Meshy modelled the right arm pointing forward and its rig lost it. The loader keeps the left half and copies it across the spine. So the body is exactly symmetric, and the two halves show the same texels of the colour texture.
+  - The game's skeleton has longer limbs than the character. The fit stretches the upper arm by 25 %, the thigh by 16 %, the forearm by 8 %, the shin by 5 %, and shortens the spine by 4 % and the collar bone by 17 %.
+  - The hands have no finger bones: gloves half closed, not wrapped on the grips.
+  - The hit capsules are still those of the mannequin. They were not refitted to the new surface.
+  - Paint and mud land on it: a hit on the posed body finds its place on the modelled surface through a BVH. Checked on one rival: five balls, marks on the torso, the knee and the arm.
+  - The red team's jersey is the green one with red and green swapped where green leads.
+  - Not used: the Walk and Run clips that come with the rig, and the free clip library.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
 - The footprint of the body is a row of circles along the line of the hips. The head of a crouched body leaning sideways reaches 9 cm past it.
 - A marker kept out of cover at close range ends up near vertical, stock up beside the head. It stays on the right side of the cover, the pose is stiff.
