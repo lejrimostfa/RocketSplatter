@@ -3,26 +3,40 @@
 // each one is drawn as the streak a 1/120 s shutter would record: that is
 // what makes the arc readable, as in real footage.
 // Readability over strict size: a 17 mm ball is under a pixel past 15 m, so
-// its drawn width never goes below about ten pixels, and its shell is drawn
-// unlit, in its own pigment, so the colour tells whose ball it is.
+// its drawn width never goes below about ten pixels.
+// The shell is glossy gelatin. It is shaded by hand, not by the scene's
+// lights: its own pigment, darker on the side turned from the sun, with a
+// small highlight toward it. So the colour still tells whose ball it is,
+// and full sun does not burn it to white.
+// The colour is an instanced attribute of the geometry. It exists from the
+// start: a colour buffer made at the first shot would come after the
+// shaders are compiled, and every ball would be white.
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
+import { attribute, normalWorld, positionWorld, cameraPosition, uniform, dot, max, mix, smoothstep, float, vec3 } from 'three/tsl';
 
 const SHUTTER = 1 / 120, MIN_ANGLE = 0.005, BASE = 1.8; // radians of half width, and the size up close
 
-export function createBalls( { scene, ballistics } ) {
+export function createBalls( { scene, ballistics, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ) } ) {
 
 	const pool = ballistics.projectiles, r = ballistics.params.diameter / 2;
-	const mesh = new THREE.InstancedMesh( new THREE.SphereGeometry( r, 10, 8 ), new THREE.MeshBasicNodeMaterial(), pool.length );
+	const geo = new THREE.SphereGeometry( r, 12, 8 );
+	const tint = new THREE.InstancedBufferAttribute( new Float32Array( pool.length * 3 ).fill( 1 ), 3 );
+	tint.setUsage( THREE.DynamicDrawUsage );
+	geo.setAttribute( 'aTint', tint );
+	const mat = new THREE.MeshBasicNodeMaterial();
+	const n = normalWorld.normalize(), toEye = cameraPosition.sub( positionWorld ).normalize();
+	const lit = smoothstep( - 0.55, 0.75, dot( n, sunDir ) ); // the shell shades itself
+	const gloss = max( dot( n, sunDir.add( toEye ).normalize() ), 0 ).pow( 60 ).mul( 0.5 );
+	const rim = float( 1 ).sub( max( dot( n, toEye ), 0 ) ).pow( 3 ).mul( 0.12 );
+	mat.colorNode = attribute( 'aTint', 'vec3' ).mul( mix( float( 0.4 ), float( 0.95 ), lit ) ).add( vec3( gloss.add( rim ) ) );
+	const mesh = new THREE.InstancedMesh( geo, mat, pool.length );
 	mesh.frustumCulled = false;
 	mesh.castShadow = false;
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3(), z = new THREE.Vector3( 0, 0, 1 ), c = new THREE.Color();
 	const hide = new THREE.Matrix4().makeScale( 0, 0, 0 );
-	// The colour buffer must exist before the shaders are compiled, which is
-	// before the first ball flies. Without it the material is built with no
-	// instance colour and every ball is drawn white.
-	for ( let i = 0; i < pool.length; i ++ ) { mesh.setMatrixAt( i, hide ); mesh.setColorAt( i, c.set( 0xffffff ) ); }
+	for ( let i = 0; i < pool.length; i ++ ) mesh.setMatrixAt( i, hide );
 	scene.add( mesh );
 
 	function update( camera ) {
@@ -39,13 +53,12 @@ export function createBalls( { scene, ballistics } ) {
 			const wide = Math.max( BASE, camera ? p.distanceTo( camera.position ) * MIN_ANGLE / r : BASE );
 			p.addScaledVector( v, - r * len * 0.5 );
 			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, len ) ) );
-			// Unlit and at full pigment: brighter would wash out to white.
-			mesh.setColorAt( i, c.set( b.color ).multiplyScalar( 0.95 ) );
+			c.set( b.color ).toArray( tint.array, i * 3 );
 
 		}
 
 		mesh.instanceMatrix.needsUpdate = true;
-		if ( mesh.instanceColor ) mesh.instanceColor.needsUpdate = true;
+		tint.needsUpdate = true;
 
 	}
 

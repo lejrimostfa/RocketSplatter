@@ -11,13 +11,13 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 251 unit tests: simulation, bots, audio mix, body, stamps, field, range
+npm test           # 257 unit tests: simulation, bots, audio mix, body, stamps, field, range
 ```
 
 | Page | What it is |
 |---|---|
 | `/` | The outdoor slice. Click to play. `?stub` swaps the body for a capsule. |
-| `/?range` | The target range: the same field with a few pieces of cover, seven boards and no rivals. Also one click from the start screen. |
+| `/?range` | The target range: the same field with a few pieces of cover, eleven boards that fall when hit, and no rivals. Also one click from the start screen. |
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
@@ -147,7 +147,9 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - The body's footprint follows the posture (`src/sim/moveCollide.js`, unit tested). Standing it is one circle of 30 cm. Crouched it reaches 48 cm ahead of the body axis, for the knees. Prone it runs from 1.03 m behind to 72 cm ahead, along the line of the hips. Pressed into a thin panel, measured on the posed body: crouched, the knees touch the panel and the head, arms and marker stop 2 to 5 cm short. Prone, the arms stop 2 cm short and the head 7 cm. Standing, everything stops 4 cm short or more.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error. They bring the marker up on the sight when they see a target, and hold fire while their own cover is in front of the muzzle or in the first 1.5 m of the ball's way. Over eight rounds none of their 49 balls broke on their own cover. Before these rules they fired through their bunkers.
 - Three levels for the rivals (`src/game/botSkill.js`, `rivals` in the settings): `hard` is the bots' own limits, `normal` (the default) reacts in 0.7 to 1.4 s instead of 0.25 to 0.55 and aims 2.5 times wider, `easy` is slower and wider again. Against a player standing still in the open, over four rounds each: 9 s to be eliminated on `hard`, 19 s or more on `normal` with one round of four survived. Too few rounds to tell `easy` from `normal` by that measure.
-- Target range (`src/game/range.js`, unit tested): white boards with a ring every 5 cm at 8, 12, 16, 20 and 25 m from the spawn, one seen only through the slit, one seen only by leaning past the barricade. Each ball of the player that lands on a board is scored: distance of the shot, and how far from the centre it landed. Paint stays on the boards. R clears them. Fired by script, crouched on the sight: 4 of 4 on every board, 1 to 13 cm off centre at 8 to 12 m, 18 to 28 cm at 25 m.
+- Target range (`src/game/range.js`, unit tested): white boards with a ring every 5 cm. A board that is hit falls on its back and is out of play. Seven places at 6 to 25 m from the spawn hold four standing boards: when one falls, another rises at a free place. Two boards slide on a rail, at 7 m and at 17 m, and come back after a fall. One board is seen only through the slit, one only by leaning past the barricade. Each ball of the player that lands on a standing board is scored: distance of the shot, and how far from the centre it landed. A board rises clean. R starts over. Fired by script, crouched on the sight: a board at 8 m and the mover at 7 m, led by its speed, each fell to the first ball, 8 and 6 cm off centre.
+- The marker (`src/game/markerModel.js`) carries its load: 105 balls settled in the lower part of the smoked hopper, in the team's colour. They are glossy shells, and each is shaded by its neighbours, dark where it touches the heap and lit where it faces the open. A ball in flight is glossy too, shaded by hand so that full sun does not burn its colour to white.
+- The view tilts 54 degrees down at most. Further down, the camera was inside the collar of the player's own body.
 - Each team fires its own colour, green for the green team and red for the red one, and a ball in flight is drawn in that colour.
 - The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.
 - Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.

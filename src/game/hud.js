@@ -48,7 +48,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	const offs = [
 		// The target range (range.js): one line per hit, and the running score.
 		bus.on( 'targetHit', ( e ) => line( `${ e.bull ? 'Centre' : cm( e.offset ) + ' off' }, ${ e.label }, from ${ e.distance.toFixed( 1 ) } m`, e.bull ? 'good' : '' ) ),
-		bus.on( 'rangeScoreChanged', ( e ) => { score.textContent = e.shots ? `${ e.shots } shots, ${ e.hits } on a board (${ Math.round( 100 * e.hits / e.shots ) } %)` + ( e.hits ? `, mean ${ cm( e.meanOffset ) } off centre, best ${ cm( e.bestOffset ) }, ${ e.bulls } in the centre` : '' ) : 'Boards at 8, 12, 16, 20 and 25 m. One through the slit on the left, one past the barricade on the right.'; } ),
+		bus.on( 'rangeScoreChanged', ( e ) => { score.textContent = e.shots ? `Boards down: ${ e.down }. Shots: ${ e.shots } (${ Math.round( 100 * e.hits / e.shots ) } % on a board)` + ( e.hits ? `, mean ${ cm( e.meanOffset ) } off centre, best ${ cm( e.bestOffset ) }, ${ e.bulls } in the centre` : '' ) : 'A board falls when you hit it and another rises. Two slide on a rail. One is seen through the slit on the left, one past the barricade on the right.'; } ),
 		bus.on( 'roundStarting', ( e ) => { top.textContent = `Round starts in ${ Math.ceil( e.countdown ) }`; banner.className = 'banner'; } ),
 		bus.on( 'roundStarted', () => { top.textContent = 'Game on'; setTimeout( () => { if ( top.textContent === 'Game on' ) top.textContent = ''; }, 1800 ); } ),
 		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. R for a new round' : `Round over: ${ e.winner } wins. R for a new round`; } ),

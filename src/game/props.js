@@ -31,7 +31,7 @@ export const TEXEL = { bunker: 0.0042, wood: 0.0034 };
 
 export function createProps( { scene, painter, colliders } ) {
 
-	const paintables = {}, deformers = [];
+	const paintables = {}, deformers = [], targets = {};
 	const can = createBunkerGeometry();
 	const postMat = new THREE.MeshStandardNodeMaterial( { color: 0x54402c, roughness: 0.88 } );
 	let seed = 3;
@@ -99,15 +99,21 @@ export function createProps( { scene, painter, colliders } ) {
 			const ink = max( rings, smoothstep( float( BULL ).sub( px ), float( BULL ).add( px ), r ).oneMinus() );
 			ix.material.colorNode = mix( ix.material.colorNode, vec3( 0.02, 0.02, 0.025 ), ink.mul( 0.92 ) );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plastic' } );
+			// The board hangs on a hinge at the ground, so it can fall on its
+			// back. The hinge slides along X for a board on a rail.
+			const hinge = new THREE.Group();
+			hinge.position.set( c.home.x, c.home.ground, c.home.z );
+			hinge.rotation.y = c.yaw;
 			const mesh = new THREE.Mesh( box.geometry, ix.material );
-			mesh.position.set( c.center.x, c.center.y, c.center.z );
-			mesh.rotation.y = c.yaw;
+			mesh.position.set( 0, c.home.y - c.home.ground, 0 );
 			mesh.castShadow = mesh.receiveShadow = true;
-			scene.add( mesh );
-			const post = new THREE.Mesh( new THREE.BoxGeometry( 0.05, c.lift + h + 0.3, 0.05 ), postMat );
-			post.position.set( 0, - ( c.lift + 0.3 ) / 2, - d / 2 - 0.03 );
+			const post = new THREE.Mesh( new THREE.BoxGeometry( 0.05, c.lift + h, 0.05 ), postMat );
+			post.position.set( 0, - c.lift / 2, - d / 2 - 0.03 );
 			post.castShadow = post.receiveShadow = true;
 			mesh.add( post );
+			hinge.add( mesh );
+			scene.add( hinge );
+			targets[ c.id ] = hinge;
 			paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: 'plastic' } );
 
 		}
@@ -118,7 +124,21 @@ export function createProps( { scene, painter, colliders } ) {
 	const woodland = createTrees();
 	scene.add( createNets(), woodland );
 	scene.updateMatrixWorld( true );
-	return { paintables, deformers, woodland, update( dt ) { for ( const d of deformers ) d.update( dt ); } };
+	return {
+		paintables, deformers, woodland, targets,
+		update( dt ) { for ( const d of deformers ) d.update( dt ); },
+		// A board of the range: where it is on its rail, and how far it has
+		// fallen back (0 standing, 1 flat). range.js decides both.
+		poseTarget( id, x, tilt ) {
+
+			const hinge = targets[ id ];
+			if ( ! hinge || ( hinge.position.x === x && hinge.userData.tilt === tilt ) ) return;
+			hinge.position.x = x; hinge.userData.tilt = tilt;
+			hinge.rotation.x = - tilt * tilt * ( 3 - 2 * tilt ) * 1.52;
+			hinge.updateMatrixWorld( true );
+
+		},
+	};
 
 }
 

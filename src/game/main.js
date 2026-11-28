@@ -48,10 +48,12 @@ import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit } from './markerClearance.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
+import { PAINT } from './teams.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 
-// Each team fires paint of its own colour: the green team green, the red team red.
-const PAINT = { home: 0x55e62e, away: 0xff2a1a };
+// How far the view tilts, radians. Looking further down puts the camera
+// inside the collar of the player's own body.
+const LOOK = { down: - 0.95, up: 1.35 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 
 try { await start(); } catch ( e ) {
@@ -127,9 +129,11 @@ async function start() {
 	// clock keep the round live, so the marker fires as in a match.
 	if ( mode === 'range' ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
 	const range = mode === 'range' ? createRange( { bus, colliders, localId: you.id } ) : null;
+	// A board that rises again is a clean board.
+	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
-	const balls = createBalls( { scene, ballistics } );
+	const balls = createBalls( { scene, ballistics, sunDir: daylight.uniforms.sunDir } );
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
@@ -234,7 +238,7 @@ async function start() {
 			const st = you.mover.state, prone = st.mode === 'ground' && st.posture === 'prone';
 			const tb = turnBody( dt, st, you.bodyYaw ?? move.yaw, move.yaw, bodycam.sight );
 			you.bodyYaw = tb.bodyYaw;
-			const pitch = prone ? Math.max( - 0.45, Math.min( 0.75, move.pitch ) ) : move.pitch;
+			const pitch = prone ? Math.max( - 0.45, Math.min( 0.75, move.pitch ) ) : Math.max( LOOK.down, Math.min( LOOK.up, move.pitch ) );
 			input.state.yaw = tb.aimYaw; input.state.pitch = pitch;
 			move = { ...move, yaw: tb.aimYaw, pitch, bodyYaw: tb.bodyYaw };
 			you.aim.yaw = tb.aimYaw; you.aim.pitch = pitch;
@@ -332,6 +336,7 @@ async function start() {
 		}
 
 		props.update( dt );
+		if ( range ) { range.update( dt ); for ( const t of range.targets.values() ) props.poseTarget( t.id, t.x, t.tilt ); }
 		painter.update( dt );
 		paintClock.now.value = painter.time;
 		grass?.update( time );
