@@ -9,7 +9,9 @@
 //     arm, so the left half is kept and copied across the spine
 //     (skinFit.js mirrorHalf). The two halves share the colour texture
 //     (attribute uvTex) and each has its own texels for paint (uv);
-//   - every joint is fitted to the logical bone it stands for (fitSkin);
+//   - the fingers are curled, since the rig has none (skinHands.js);
+//   - every joint is fitted to the logical bone it stands for (fitSkin),
+//     and each hand is rolled so its palm faces the way the game's does;
 //   - the surface is indexed for nearest-point queries, which is how a hit
 //     on the posed body finds its place on the modelled one.
 // One skin is shared by every player: the geometry is read-only.
@@ -18,8 +20,9 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
-import { BONES, EYE } from './mannequinGeometry.js';
+import { BONES, EYE, ARMS } from './mannequinGeometry.js';
 import { mirrorHalf, fitSkin, withoutBone, metresPerUV } from './skinFit.js';
+import { handFrame, curlHand } from './skinHands.js';
 
 const HEAD_JOINTS = [ 'Head', 'head_end', 'headfront' ];
 
@@ -34,8 +37,14 @@ export async function loadPaintballer( url = '/characters/paintballer.glb' ) {
 	const g = src.geometry, sk = src.skeleton, m4 = new THREE.Matrix4(), v = new THREE.Vector3();
 	// A joint's rest position in the mesh's own space: the inverse of its inverse bind matrix, as glTF defines it.
 	const joints = sk.bones.map( ( b, i ) => ( { name: b.name, parent: b.parent?.isBone ? b.parent.name : null, pos: v.setFromMatrixPosition( m4.copy( sk.boneInverses[ i ] ).invert() ).toArray() } ) );
-	const half = mirrorHalf( { positions: g.attributes.position.array, normals: g.attributes.normal.array, uvs: g.attributes.uv.array, index: g.index.array, skinIndex: g.attributes.skinIndex.array, skinWeight: g.attributes.skinWeight.array, joints, keep: 'Left' } );
-	const fit = fitSkin( { ...half, bones: BONES.map( ( [ name, , p ] ) => ( { name, rest: p.toArray() } ) ), eye: EYE.toArray() } );
+	const raw = { positions: Float32Array.from( g.attributes.position.array ), normals: Float32Array.from( g.attributes.normal.array ), uvs: g.attributes.uv.array, index: g.index.array, skinIndex: g.attributes.skinIndex.array, skinWeight: g.attributes.skinWeight.array, joints };
+	// The hand is modelled open and the rig has no finger: its fingers are curled here, once (skinHands.js).
+	const hand = handFrame( raw, 'Left' );
+	if ( hand ) curlHand( raw, hand );
+	const half = mirrorHalf( { ...raw, keep: 'Left' } );
+	// The other palm is the mirror of this one.
+	const palms = hand ? { Left: hand.n, Right: [ - hand.n[ 0 ], hand.n[ 1 ], hand.n[ 2 ] ] } : {};
+	const fit = fitSkin( { ...half, bones: BONES.map( ( [ name, , p ] ) => ( { name, rest: p.toArray() } ) ), eye: EYE.toArray(), palms, restPalms: { handL: ARMS.L.palm.toArray(), handR: ARMS.R.palm.toArray() } } );
 
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute( 'position', new THREE.BufferAttribute( fit.positions, 3 ) );

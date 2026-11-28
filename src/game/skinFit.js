@@ -156,6 +156,8 @@ export function mirrorHalf( { positions, normals, uvs, index, skinIndex, skinWei
  * @param {{ name: string, parent: string|null, pos: number[] }[]} o.joints  rest positions in the source's own frame (+Z forward, +Y up)
  * @param {{ name: string, rest: number[] }[]} o.bones   the game's bones, in skeleton order (-Z forward)
  * @param {number[]} o.eye  the game's eye point in its rest pose
+ * @param {{ Left?: number[], Right?: number[] }} [o.palms]  out-of-the-palm axis of each modelled hand, in the source's frame (skinHands.js)
+ * @param {{ handL?: number[], handR?: number[] }} [o.restPalms]  the same axis of the game's hands in its rest pose
  * @param {Record<string,string>} [o.map]  source joint to logical bone
  * @returns {{ positions: Float32Array, normals: Float32Array|null, fit: { name: string, bone: string, matrix: number[] }[], baked: Float32Array, scale: number, joints: Record<string, number[]>, residual: Record<string, number>, limbRatio: Record<string, number> }}
  *   positions, normals: the mesh as modelled, in the game's frame and size.
@@ -168,7 +170,7 @@ export function mirrorHalf( { positions, normals, uvs, index, skinIndex, skinWei
  *   left between a pinned joint and its bone (0 by construction).
  *   limbRatio: how much each limb is stretched (1 is none).
  */
-export function fitSkin( { positions, normals = null, skinIndex, skinWeight, joints, bones, eye, map = MESHY_BONES } ) {
+export function fitSkin( { positions, normals = null, skinIndex, skinWeight, joints, bones, eye, palms = {}, restPalms = {}, map = MESHY_BONES } ) {
 
 	const rest = Object.fromEntries( bones.map( ( b ) => [ b.name, b.rest ] ) );
 	const J = {}, order = joints.map( ( j ) => j.name ), parent = Object.fromEntries( joints.map( ( j ) => [ j.name, j.parent ] ) );
@@ -221,8 +223,16 @@ export function fitSkin( { positions, normals = null, skinIndex, skinWeight, joi
 		} else if ( FOLLOWS[ n ] && A[ FOLLOWS[ n ] ] ) {
 
 			// A hand takes the turn of its forearm, without its stretch.
-			const f = FOLLOWS[ n ];
-			A[ n ] = turn( unit( sub( J[ n ], J[ f ] ) ), unit( sub( T[ n ], T[ f ] ) ) );
+			const f = FOLLOWS[ n ], to = unit( sub( T[ n ], T[ f ] ) );
+			A[ n ] = turn( unit( sub( J[ n ], J[ f ] ) ), to );
+			// Then it rolls about the forearm until its palm faces the way the game's palm does.
+			const src = palms[ n.replace( 'Hand', '' ) ], dst = restPalms[ map[ n ] ];
+			if ( src && dst ) {
+
+				const across = ( v ) => unit( sub( v, to.map( ( c ) => c * dot( v, to ) ) ) );
+				A[ n ] = mulM( turn( across( mulV( A[ n ], [ - src[ 0 ], src[ 1 ], - src[ 2 ] ] ) ), across( dst ) ), A[ n ] );
+
+			}
 
 		} else {
 
