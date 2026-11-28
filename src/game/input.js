@@ -6,12 +6,34 @@
 //   vault Space          fire    left mouse  wipe the visor  V
 //   sight along the marker  right mouse (hold), or G
 //   new round  R         settings  Tab
+// The mouse is captured (pointer lock) on the first click. Some windows
+// refuse that: an embedded browser pane, a sandboxed frame. The game then
+// plays with a free mouse: moving it over the view turns the head, and
+// holding it near an edge of the view keeps turning. `onLockRefused` is
+// called once so the HUD can say so.
 // Event bus: emits nothing. main.js reads `state` and the edge flags.
 
-export function createInput( { element, sensitivity = 0.0022 } ) {
+// Free mouse: share of the view on each side that keeps the head turning,
+// and the turn rates at the very edge, rad/s.
+const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
+
+export function createInput( { element, sensitivity = 0.0022, onLockRefused = null } ) {
 
 	const keys = new Set(), pressed = new Set();
-	const s = { yaw: 0, pitch: 0, fire: false, aim: false, locked: false, sensitivity, zoom: 1 };
+	const s = { yaw: 0, pitch: 0, fire: false, aim: false, locked: false, free: false, sensitivity, zoom: 1 };
+	// Free mouse only: how far into the edge bands the cursor is, -1..1.
+	const edge = { x: 0, y: 0, t: 0 };
+	const live = () => s.locked || s.free;
+	const refused = () => { if ( s.free || s.locked ) return; s.free = true; onLockRefused?.(); };
+	// requestPointerLock answers by a promise, by an event, or by throwing,
+	// depending on the browser. A refusal must never reach the page as an error.
+	function requestLock() {
+
+		if ( ! element.requestPointerLock ) return refused();
+		try { element.requestPointerLock()?.catch?.( refused ); } catch { refused(); }
+
+	}
+
 	const onKey = ( e, down ) => {
 
 		if ( [ 'Tab', 'Space', 'AltLeft', 'AltRight' ].includes( e.code ) ) e.preventDefault();
@@ -22,31 +44,48 @@ export function createInput( { element, sensitivity = 0.0022 } ) {
 	const kd = ( e ) => onKey( e, true ), ku = ( e ) => onKey( e, false );
 	const mm = ( e ) => {
 
-		if ( ! s.locked ) return;
+		if ( ! live() ) return;
 		// `zoom` under 1 slows the hand while sighting, like the narrower view.
 		s.yaw -= e.movementX * s.sensitivity * s.zoom;
 		s.pitch = Math.max( - 1.45, Math.min( 1.45, s.pitch - e.movementY * s.sensitivity * s.zoom ) );
+		if ( ! s.free ) return;
+		const r = element.getBoundingClientRect(), u = ( e.clientX - r.left ) / r.width, v = ( e.clientY - r.top ) / r.height;
+		const into = ( t ) => t < EDGE.band ? t / EDGE.band - 1 : t > 1 - EDGE.band ? ( t - 1 ) / EDGE.band + 1 : 0;
+		const inside = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+		edge.x = inside ? into( u ) : 0; edge.y = inside ? into( v ) : 0;
 
 	};
 	const md = ( e ) => {
 
-		if ( ! s.locked ) { element.requestPointerLock?.(); return; }
+		if ( ! live() ) { requestLock(); return; }
 		if ( e.button === 0 ) s.fire = true;
 		if ( e.button === 2 ) s.aim = true;
 
 	};
 	const mu = ( e ) => { if ( e.button === 0 ) s.fire = false; if ( e.button === 2 ) s.aim = false; };
 	const cm = ( e ) => e.preventDefault();
-	const lock = () => { s.locked = document.pointerLockElement === element; if ( ! s.locked ) { keys.clear(); s.fire = false; s.aim = false; } };
+	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; s.aim = false; } };
+	const still = () => { edge.x = edge.y = 0; };
 	addEventListener( 'keydown', kd ); addEventListener( 'keyup', ku ); addEventListener( 'mousemove', mm );
 	element.addEventListener( 'mousedown', md ); addEventListener( 'mouseup', mu ); element.addEventListener( 'contextmenu', cm );
-	document.addEventListener( 'pointerlockchange', lock );
+	document.addEventListener( 'pointerlockchange', lock ); document.addEventListener( 'pointerlockerror', refused );
+	element.addEventListener( 'mouseleave', still ); addEventListener( 'blur', still );
 
 	const has = ( ...codes ) => codes.some( ( c ) => keys.has( c ) );
 	const hit = ( ...codes ) => codes.some( ( c ) => pressed.has( c ) );
 
 	// Call once per frame. Edge flags are true for that frame only.
 	function read() {
+
+		// Free mouse: the cursor held near an edge keeps the head turning.
+		const now = performance.now(), dt = Math.min( 0.05, ( now - edge.t ) / 1000 );
+		edge.t = now;
+		if ( s.free && ( edge.x || edge.y ) ) {
+
+			s.yaw -= edge.x * Math.abs( edge.x ) * EDGE.yawRate * s.zoom * dt;
+			s.pitch = Math.max( - 1.45, Math.min( 1.45, s.pitch - edge.y * Math.abs( edge.y ) * EDGE.pitchRate * s.zoom * dt ) );
+
+		}
 
 		const move = {
 			moveX: ( has( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( has( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ),
@@ -69,7 +108,8 @@ export function createInput( { element, sensitivity = 0.0022 } ) {
 
 		removeEventListener( 'keydown', kd ); removeEventListener( 'keyup', ku ); removeEventListener( 'mousemove', mm );
 		element.removeEventListener( 'mousedown', md ); removeEventListener( 'mouseup', mu ); element.removeEventListener( 'contextmenu', cm );
-		document.removeEventListener( 'pointerlockchange', lock );
+		document.removeEventListener( 'pointerlockchange', lock ); document.removeEventListener( 'pointerlockerror', refused );
+		element.removeEventListener( 'mouseleave', still ); removeEventListener( 'blur', still );
 
 	} };
 

@@ -130,7 +130,8 @@ async function start() {
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ) } );
-	const input = createInput( { element: renderer.domElement } );
+	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
+	const input = createInput( { element: renderer.domElement, onLockRefused: () => hud.setNotice( 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' ) } );
 	const ear = new THREE.Vector3();
 	const audio = createAudio( {
 		bus, localPlayerId: you.id,

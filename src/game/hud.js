@@ -15,6 +15,7 @@ export function createHud( { bus, localId, names = {} } ) {
 		<div class="dot"></div>
 		<div class="banner"></div>
 		<div class="stats"></div>
+		<div class="notice" style="display:none;position:absolute;left:50%;top:56px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.6);color:#f4e8c8;font:13px/1.4 system-ui,sans-serif;text-align:center"></div>
 		<div class="start"><b>RocketSplatter</b><span>Click to play</span>
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse sight along the marker<br>V wipe the visor, R new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
@@ -63,6 +64,8 @@ export function createHud( { bus, localId, names = {} } ) {
 		setStarted( on ) { start.style.display = on ? 'none' : 'flex'; },
 		setStats( text ) { stats.textContent = text; },
 		setTop( text ) { top.textContent = text; },
+		// A standing message under the top line, or none.
+		setNotice( text ) { const n = q( '.notice' ); n.textContent = text ?? ''; n.style.display = text ? 'block' : 'none'; },
 		setDot( on ) { q( '.dot' ).style.display = on ? 'block' : 'none'; },
 		// x, y in 0..1 of the screen: where the bore points.
 		setDotAt( x, y ) { const d = q( '.dot' ); d.style.left = `${ x * 100 }%`; d.style.top = `${ y * 100 }%`; },
