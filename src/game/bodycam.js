@@ -16,8 +16,9 @@
 // (land), shotFired, playerEliminated for the local player.
 
 import * as THREE from 'three/webgpu';
+import { createAimModel } from './aimModel.js';
 
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28 };
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
 export function createBodycam( { camera, bus, playerId, world, settings = {} } ) {
 
@@ -27,16 +28,16 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0;
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
-	const sway = { x: 0, y: 0, lastYaw: 0, lastPitch: 0 };
+	const aim = createAimModel();
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0 };
-	let sight = 0;
+	let sight = 0, ready = 0;
 
 	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
 	const offs = [
-		bus.on( 'paintballPassed', ( ev ) => { if ( ev.listenerId === playerId ) kick( ( Math.random() - 0.3 ) * 0.9, ( Math.random() - 0.5 ) * 1.4, ( Math.random() - 0.5 ) * 0.8 ); } ),
-		bus.on( 'footstep', ( ev ) => { if ( ev.playerId === playerId && ev.kind === 'land' ) kick( - 1.1, 0, 0, 0.9 ); } ),
-		bus.on( 'shotFired', ( ev ) => { if ( ev.shooterId === playerId ) { recoil = 0.022; kick( 0.12, ( Math.random() - 0.5 ) * 0.1, 0 ); } } ),
+		bus.on( 'paintballPassed', ( ev ) => { if ( ev.listenerId === playerId ) { kick( ( Math.random() - 0.3 ) * 0.9, ( Math.random() - 0.5 ) * 1.4, ( Math.random() - 0.5 ) * 0.8 ); aim.kick( ( Math.random() - 0.5 ) * 1.6, ( Math.random() - 0.5 ) * 1.6 ); } } ),
+		bus.on( 'footstep', ( ev ) => { if ( ev.playerId === playerId && ev.kind === 'land' ) { kick( - 1.1, 0, 0, 0.9 ); aim.kick( ( Math.random() - 0.5 ) * 0.8, - 2.4 ); } } ),
+		bus.on( 'shotFired', ( ev ) => { if ( ev.shooterId === playerId ) { recoil = 0.022; kick( 0.12, ( Math.random() - 0.5 ) * 0.1, 0 ); aim.kick( ( Math.random() - 0.5 ) * 0.22, 0.34 ); } } ),
 		bus.on( 'playerEliminated', ( ev ) => { if ( ev.playerId === playerId ) kick( - 1.6, 0.8, 1.2, 0.5 ); } ),
 	];
 
@@ -44,11 +45,6 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	// aiming: the player holds the sight button.
 	function markerState( dt, state, aimYaw, aimPitch, aiming = false ) {
 
-		const dy = wrap( aimYaw - sway.lastYaw ), dp = aimPitch - sway.lastPitch;
-		sway.lastYaw = aimYaw; sway.lastPitch = aimPitch;
-		// The marker trails a turn, then catches up.
-		sway.x += ( - dy * 0.5 - sway.x * 9 * dt ); sway.y += ( - dp * 0.5 - sway.y * 9 * dt );
-		sway.x = THREE.MathUtils.clamp( sway.x, - 0.14, 0.14 ); sway.y = THREE.MathUtils.clamp( sway.y, - 0.1, 0.1 );
 		recoil *= Math.exp( - dt * 16 );
 		// Cover close ahead: draw the marker back so the barrel stays out of it.
 		const ex = state.pos.x, ey = state.pos.y + state.eyeHeight - 0.08, ez = state.pos.z;
@@ -63,7 +59,16 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		const canSight = aiming && ! sprinting && state.mode !== 'vault' && wantPull < 0.2;
 		sight += ( ( canSight ? 1 : 0 ) - sight ) * Math.min( 1, dt * 9 );
 		const loose = 1 - 0.75 * sight;
-		marker.pull = pull * loose; marker.lower = lower * loose; marker.swayX = sway.x * loose; marker.swayY = sway.y * loose; marker.recoil = recoil; marker.sight = sight;
+		// The bore's error comes from the aim model: inertia, stance, breath, gait.
+		const A = aim.update( dt, state, aimYaw, aimPitch, sight );
+		// How high the marker is carried. Fully up on the sight; part of the
+		// way at the ready, so the hands and the marker stay in view; almost
+		// fully up when prone, where a marker held at the shoulder would put
+		// a forearm across the eyes.
+		const prone = state.mode === 'ground' && state.posture === 'prone';
+		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
+		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
+		marker.pull = pull * loose; marker.lower = lower * loose; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
 	}
@@ -103,9 +108,11 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		breath += dt * ( 0.24 + 0.75 * state.exertion ) * Math.PI * 2;
 		const stride = state.stride, gait = grounded ? run : 0;
 		const ax = THREE.MathUtils.clamp( state.accel?.x ?? 0, - 8, 8 ), az = THREE.MathUtils.clamp( state.accel?.z ?? 0, - 8, 8 );
-		const pitch = aimPitch
+		// On the sight the cheek rides the marker: the view takes a share of its sway.
+		const weld = 0.3 * sight;
+		const pitch = aimPitch + aim.out.swayY * weld
 			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast + rot.x * 0.02 );
-		const yaw = aimYaw + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast + rot.y * 0.02 );
+		const yaw = aimYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast + rot.y * 0.02 );
 		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast + rot.z * 0.02 );
 
 		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 ), z: 0 } );
@@ -148,8 +155,16 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 
 	}
 
-	return { settings: S, markerState, update, kick, get sight() { return sight; }, dispose: () => offs.forEach( ( o ) => o() ) };
+	// Unit direction of the bore for the last frame: the line of sight, plus
+	// the aim model's error, minus the drop of a lowered marker.
+	function boreDirection( aimYaw, aimPitch, target ) {
+
+		const y = aimYaw + marker.swayX, p = aimPitch + marker.swayY - marker.lower;
+		return target.set( - Math.sin( y ) * Math.cos( p ), Math.sin( p ), - Math.cos( y ) * Math.cos( p ) );
+
+	}
+
+	return { settings: S, markerState, update, kick, aim, boreDirection, get sight() { return sight; }, dispose: () => offs.forEach( ( o ) => o() ) };
 
 }
 
-const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );

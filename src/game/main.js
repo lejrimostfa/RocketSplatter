@@ -37,6 +37,7 @@ import { createPost } from './post.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
+import { turnBody } from './aimModel.js';
 
 const PAINT = { home: 0xffd400, away: 0xff2a86 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
@@ -115,6 +116,8 @@ async function start() {
 		for ( const d of props.deformers ) d.reset();
 		for ( const p of players ) p.respawn();
 		input.state.yaw = you.aim.yaw; input.state.pitch = 0;
+		you.bodyYaw = you.aim.yaw;
+		bodycam.aim.reset();
 		rules.startRound();
 
 	}
@@ -128,8 +131,9 @@ async function start() {
 		let dir = dirOverride;
 		if ( ! dir ) {
 
-			// The barrel converges on what the eye aims at, 30 m out.
-			fwd.set( - Math.sin( p.aim.yaw ) * Math.cos( p.aim.pitch ), Math.sin( p.aim.pitch ), - Math.cos( p.aim.yaw ) * Math.cos( p.aim.pitch ) );
+			// The ball leaves along the bore, not along the eye: the bore carries
+			// the marker's lag, the breath, the step. It is zeroed at 30 m.
+			bodycam.boreDirection( p.aim.yaw, p.aim.pitch, fwd );
 			dir = tmp.copy( p.eye ).addScaledVector( fwd, 30 ).sub( p.muzzle );
 
 		}
@@ -153,11 +157,29 @@ async function start() {
 		if ( edges.restart ) newRound();
 		if ( edges.wipe ) visor.wipe();
 		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
+		// The hips trail the view and limit it: a prone body pivots slowly and
+		// cannot look far behind or straight up.
+		if ( ! demo ) {
+
+			const st = you.mover.state, prone = st.mode === 'ground' && st.posture === 'prone';
+			const tb = turnBody( dt, st, you.bodyYaw ?? move.yaw, move.yaw, bodycam.sight );
+			you.bodyYaw = tb.bodyYaw;
+			const pitch = prone ? Math.max( - 0.45, Math.min( 0.75, move.pitch ) ) : move.pitch;
+			input.state.yaw = tb.aimYaw; input.state.pitch = pitch;
+			move = { ...move, yaw: tb.aimYaw, pitch };
+			you.aim.yaw = tb.aimYaw; you.aim.pitch = pitch;
+
+		} else you.bodyYaw = you.aim.yaw;
+
 		// Sighting: a careful walk, no sprint, a slower hand.
 		const aiming = !! edges.aim && you.alive;
 		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
 		input.state.zoom = 1 - 0.45 * bodycam.sight;
 		hud.setDot( settings.dot || bodycam.sight > 0.6 );
+		// The dot shows where the bore points 20 m out, so it wanders with the hands.
+		bodycam.boreDirection( you.aim.yaw, you.aim.pitch, fwd );
+		sunNdc.copy( camera.position ).addScaledVector( fwd, 20 ).project( camera );
+		hud.setDotAt( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 );
 		// The eye focuses past the hopper when sighting: it thins out.
 		const hopper = you.mannequin.markerModel?.hopper;
 		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
@@ -183,7 +205,7 @@ async function start() {
 		for ( const p of players ) {
 
 			p.cooldown = Math.max( 0, p.cooldown - dt );
-			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, alive: p.alive, firstPerson: p.local, marker: p.local ? markerState : undefined } );
+			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: p.local ? markerState : undefined } );
 			p.mannequin.eyeWorld( p.eye );
 			world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
 			ballistics.setListener( p.id, p.eye );
@@ -242,7 +264,7 @@ async function start() {
 
 		const s = you.mover.state, ps = painter.stats();
 		if ( rules.state === 'countdown' ) hud.setTop( `Round starts in ${ Math.ceil( rules.countdownLeft ) }` );
-		hud.setStats( settings.stats ? `${ stage.backend } ${ renderer.domElement.width }x${ renderer.domElement.height } ${ fps.toFixed( 0 ) } fps  exposure ${ post.exposure.toFixed( 2 ) }\n${ s.mode } ${ s.posture } ${ s.speed.toFixed( 1 ) } m/s on ${ s.surface }  exertion ${ s.exertion.toFixed( 2 ) }  fog ${ visor.state.fog.toFixed( 2 ) }\npaint ${ ( ps.bytes / 1048576 ).toFixed( 0 ) } MB in ${ ps.layers } layers  stamps ${ ps.stamps }  queued ${ ps.queued }  drips ${ ps.drips }\nsplats ${ marks.stats.splats }  prints ${ marks.stats.prints }  furrows ${ marks.stats.furrows }  transfers ${ marks.stats.transfers }` : '' );
+		hud.setStats( settings.stats ? `${ stage.backend } ${ renderer.domElement.width }x${ renderer.domElement.height } ${ fps.toFixed( 0 ) } fps  exposure ${ post.exposure.toFixed( 2 ) }\n${ s.mode } ${ s.posture } ${ s.speed.toFixed( 1 ) } m/s on ${ s.surface }  exertion ${ s.exertion.toFixed( 2 ) }  fog ${ visor.state.fog.toFixed( 2 ) }  bore off ${ ( bodycam.aim.out.error * 57.3 ).toFixed( 1 ) } deg, stance x${ bodycam.aim.out.stability.toFixed( 2 ) }\npaint ${ ( ps.bytes / 1048576 ).toFixed( 0 ) } MB in ${ ps.layers } layers  stamps ${ ps.stamps }  queued ${ ps.queued }  drips ${ ps.drips }\nsplats ${ marks.stats.splats }  prints ${ marks.stats.prints }  furrows ${ marks.stats.furrows }  transfers ${ marks.stats.transfers }` : '' );
 
 	}
 
@@ -254,6 +276,7 @@ async function start() {
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
 	fCam.add( bodycam.settings, 'fov', 55, 95, 1 );
 	fCam.add( bodycam.settings, 'aimFov', 30, 70, 1 ).name( 'fov when sighting' );
+	fCam.add( bodycam.settings, 'ready', 0, 0.8, 0.01 ).name( 'marker held up (ready)' );
 	fCam.add( post.settings, 'distortion', 0, 0.3, 0.01 ).name( 'lens distortion' );
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
@@ -307,6 +330,8 @@ async function start() {
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
+		// Any input script with the shape of demo.js: ( player, dt ) -> { move, edges, done }.
+		script( fn ) { demo = fn; },
 		// The scene pass is drawn once per three.js frame, and three only
 		// counts frames in its own loop, so the driver counts them here.
 		advance( seconds = 1, dt = 1 / 60 ) { stepped = true; for ( let t = 0; t < seconds - 1e-9; t += dt ) { renderer._nodes?.nodeFrame?.update(); frame( dt ); } },

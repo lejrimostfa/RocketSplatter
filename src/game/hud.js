@@ -64,6 +64,8 @@ export function createHud( { bus, localId, names = {} } ) {
 		setStats( text ) { stats.textContent = text; },
 		setTop( text ) { top.textContent = text; },
 		setDot( on ) { q( '.dot' ).style.display = on ? 'block' : 'none'; },
+		// x, y in 0..1 of the screen: where the bore points.
+		setDotAt( x, y ) { const d = q( '.dot' ); d.style.left = `${ x * 100 }%`; d.style.top = `${ y * 100 }%`; },
 		dispose() { offs.forEach( ( o ) => o() ); root.remove(); },
 	};
 

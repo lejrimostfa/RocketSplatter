@@ -16,7 +16,9 @@ const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' 
 
 // Slides in the mover's table run long (9 m in mud). A body in pads on a
 // real field stops in 3 to 5 m: more drag, same ordering between surfaces.
-export const MOVER_PARAMS = { slideMuScale: 2.1 };
+// Prone is propped on the elbows, eye at 0.42 m: lower, the forearms lie
+// across the view.
+export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 } };
 
 // body: { createMannequin, createMarkerModel }, the real one or the stub.
 export function createPlayer( { id, team, name, local = false, spawn, scene, painter, bus, world, seed = 1, body } ) {

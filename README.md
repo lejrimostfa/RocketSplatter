@@ -113,6 +113,20 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
 - Bodycam driven by the body, with stabilization and intensity settings. Marker lag, sprint carry, recoil, pull-back near cover. The lens stays out of cover.
 - Sighting: the marker comes up under the eye, canted so the hopper clears the view, the field of view narrows and the hand slows.
+- Weight of the marker and of the body (`src/game/aimModel.js`, unit tested). The ball leaves along the bore, and the bore is off the line of sight by the marker's lag behind a turn, the breath, the steps, a tremor, arm fatigue on the sight and knocks. Posture sets the size of all of it. The hips trail the view and limit it: a prone body pivots slowly. Measured in the game, as the RMS error of the bore and what it means at 20 m (the marker's own dispersion is 0.2 degrees, 7 cm):
+
+| Stance | Bore error | At 20 m |
+|---|---|---|
+| prone, on the sight | 0.05 deg | 2 cm |
+| crouched, on the sight | 0.11 deg | 4 cm |
+| standing, on the sight | 0.15 deg | 5 cm |
+| leaning, on the sight | 0.22 deg | 8 cm |
+| standing, marker at the ready | 0.32 deg | 11 cm |
+| walking, on the sight | 0.40 deg | 14 cm |
+| out of breath, standing, on the sight | 0.79 deg | 28 cm |
+| jogging, marker at the ready | 1.06 deg | 37 cm |
+
+  A turn of 170 degrees per second leaves the marker 10.6 degrees behind at the ready and 3.7 on the sight.
 - Mask: frame, lens distortion, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
 - Elimination banner and a minimal HUD.

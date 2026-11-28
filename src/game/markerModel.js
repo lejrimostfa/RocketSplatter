@@ -79,7 +79,7 @@ const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_
  */
 export function createMarkerHold( model, arms ) {
 
-	const butt = model.butt.position.clone(), wrist = {}, rel = {}, _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+	const butt = model.butt.position.clone(), wrist = {}, rel = {}, _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qo = new THREE.Quaternion();
 	const _v = new THREE.Vector3();
 	for ( const k of [ 'L', 'R' ] ) {
 
@@ -107,19 +107,23 @@ export function createMarkerHold( model, arms ) {
 			M.pos.lerp( _v.copy( UP_AT ).applyQuaternion( o.chestQ ).add( o.shoulder ), o.out );
 			M.q.slerp( eulerQuat( 60 * DEG, 0.25 + o.twist, 0, _q2 ), o.out );
 			const f = o.offsets ?? {};
+			// Where the bore points away from the line of sight: sway and lag
+			// (aimModel.js), minus the drop of a lowered marker.
+			eulerQuat( ( f.swayY || 0 ) - ( f.lower || 0 ), f.swayX || 0, 0, _qo );
+			M.q.multiply( _qo );
 			// Sighting: the marker comes up under the eye and is canted to the
 			// right, as players do, so the hopper leaves the line of sight and
-			// the eye looks along the top of the barrel.
+			// the eye looks along the top of the barrel. The same offsets apply
+			// before the cant, so the bore errs the same way in both holds.
 			if ( f.sight > 0 && o.eye ) {
 
 				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
 				_v.copy( SIGHT_AT ).applyQuaternion( _q2 ).add( o.eye );
-				M.q.slerp( _q2.multiply( _q.setFromAxisAngle( Z_AXIS, SIGHT_CANT ) ), f.sight );
+				M.q.slerp( _q2.multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, SIGHT_CANT ) ), f.sight );
 				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.sight );
 
 			}
 
-			M.q.multiply( eulerQuat( ( f.swayY || 0 ) - ( f.lower || 0 ), f.swayX || 0, 0, _q ) );
 			M.pos.add( _v.set( 0, 0, ( f.pull || 0 ) + ( f.recoil || 0 ) ).applyQuaternion( M.q ) );
 			return M;
 

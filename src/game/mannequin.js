@@ -191,7 +191,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		if ( mode === 'vault' && v?.from && v?.to && Math.hypot( v.to.x - v.from.x, v.to.z - v.from.z ) > 1e-4 ) mem.travelYaw = Math.atan2( v.from.x - v.to.x, v.from.z - v.to.z );
 		mem.dead += ( ( alive ? 0 : 1 ) - mem.dead ) * k;
 		mem.travel += ( ( alive && ( sliding || mode === 'vault' ) ? 1 : 0 ) - mem.travel ) * k;
-		const bodyYaw = aimYaw + mem.travel * wrapAngle( mem.travelYaw - aimYaw );
+		// opts.bodyYaw: the hips may trail the view (aimModel.js turnBody). The chest and head make up the twist.
+		const baseYaw = opts.bodyYaw ?? aimYaw;
+		const bodyYaw = baseYaw + mem.travel * wrapAngle( mem.travelYaw - baseYaw );
 		yawRel = wrapAngle( aimYaw - bodyYaw );
 
 		// Velocity in the body frame: right = (cos, 0, -sin), forward = (-sin, 0, -cos).
