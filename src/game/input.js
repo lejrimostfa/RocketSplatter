@@ -1,11 +1,14 @@
 // Keyboard and mouse to one MoveInput per frame.
 // Keys are read by physical position (event.code), so the same hand shape
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
-//   move  W A S D        sprint  Shift       crouch  C or Ctrl (hold)
-//   prone X (hold)       lean    Q, E        slide   Alt or F (while running)
+//   move  W A S D        sprint  Shift       crouch  C or Ctrl (press)
+//   prone X (press)      lean    Q, E        slide   Alt or F (while running)
 //   vault Space          fire    left mouse  wipe the visor  V
-//   sight along the marker  right mouse (hold), or G
+//   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
+// Crouch, prone and the sight are switches: one press sets them, they stay
+// until the same key is pressed again or the player runs (Shift while
+// moving). Crouch and prone replace each other.
 // The mouse is captured (pointer lock) on the first click. Some windows
 // refuse that: an embedded browser pane, a sandboxed frame. The game then
 // plays with a free mouse: moving it over the view turns the head, and
@@ -17,10 +20,29 @@
 // and the turn rates at the very edge, rad/s.
 const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
 
+/** The three switches. `press` flips one, `run` clears them all. */
+export function createToggles() {
+
+	const t = { aim: false, crouch: false, prone: false };
+	return {
+		state: t,
+		press( name ) {
+
+			t[ name ] = ! t[ name ];
+			if ( name === 'crouch' && t.crouch ) t.prone = false;
+			if ( name === 'prone' && t.prone ) t.crouch = false;
+
+		},
+		run() { t.aim = t.crouch = t.prone = false; },
+	};
+
+}
+
 export function createInput( { element, sensitivity = 0.0022, onLockRefused = null } ) {
 
 	const keys = new Set(), pressed = new Set();
-	const s = { yaw: 0, pitch: 0, fire: false, aim: false, locked: false, free: false, sensitivity, zoom: 1 };
+	const s = { yaw: 0, pitch: 0, fire: false, locked: false, free: false, sensitivity, zoom: 1 };
+	const toggles = createToggles(), tg = toggles.state;
 	// Free mouse only: how far into the edge bands the cursor is, -1..1.
 	const edge = { x: 0, y: 0, t: 0 };
 	const live = () => s.locked || s.free;
@@ -59,12 +81,12 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 
 		if ( ! live() ) { requestLock(); return; }
 		if ( e.button === 0 ) s.fire = true;
-		if ( e.button === 2 ) s.aim = true;
+		if ( e.button === 2 ) toggles.press( 'aim' );
 
 	};
-	const mu = ( e ) => { if ( e.button === 0 ) s.fire = false; if ( e.button === 2 ) s.aim = false; };
+	const mu = ( e ) => { if ( e.button === 0 ) s.fire = false; };
 	const cm = ( e ) => e.preventDefault();
-	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; s.aim = false; } };
+	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; toggles.run(); } };
 	const still = () => { edge.x = edge.y = 0; };
 	addEventListener( 'keydown', kd ); addEventListener( 'keyup', ku ); addEventListener( 'mousemove', mm );
 	element.addEventListener( 'mousedown', md ); addEventListener( 'mouseup', mu ); element.addEventListener( 'contextmenu', cm );
@@ -87,24 +109,29 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 
 		}
 
+		if ( hit( 'KeyG' ) ) toggles.press( 'aim' );
+		if ( hit( 'KeyC', 'ControlLeft' ) ) toggles.press( 'crouch' );
+		if ( hit( 'KeyX' ) ) toggles.press( 'prone' );
+		const sprint = has( 'ShiftLeft', 'ShiftRight' );
 		const move = {
 			moveX: ( has( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( has( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ),
 			moveZ: ( has( 'KeyW', 'ArrowUp' ) ? 1 : 0 ) - ( has( 'KeyS', 'ArrowDown' ) ? 1 : 0 ),
 			yaw: s.yaw, pitch: s.pitch,
-			sprint: has( 'ShiftLeft', 'ShiftRight' ),
-			crouch: has( 'KeyC', 'ControlLeft' ),
-			prone: has( 'KeyX' ),
+			sprint, crouch: false, prone: false,
 			lean: ( has( 'KeyE' ) ? 1 : 0 ) - ( has( 'KeyQ' ) ? 1 : 0 ),
 			slide: hit( 'AltLeft', 'KeyF' ),
 			vault: hit( 'Space' ),
 		};
-		const edges = { wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: s.aim || has( 'KeyG' ) };
+		// Running stands the player up and takes the marker off the sight.
+		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
+		move.crouch = tg.crouch; move.prone = tg.prone;
+		const edges = { wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
 		pressed.clear();
 		return { move, edges };
 
 	}
 
-	return { state: s, read, dispose() {
+	return { state: s, toggles: tg, read, reset: toggles.run, dispose() {
 
 		removeEventListener( 'keydown', kd ); removeEventListener( 'keyup', ku ); removeEventListener( 'mousemove', mm );
 		element.removeEventListener( 'mousedown', md ); removeEventListener( 'mouseup', mu ); element.removeEventListener( 'contextmenu', cm );

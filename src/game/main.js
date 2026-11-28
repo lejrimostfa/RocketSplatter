@@ -173,7 +173,7 @@ async function start() {
 		ballistics.clear();
 		for ( const d of props.deformers ) d.reset();
 		for ( const p of players ) { p.respawn(); p.ammo.refill(); }
-		input.state.yaw = you.aim.yaw; input.state.pitch = 0;
+		input.state.yaw = you.aim.yaw; input.state.pitch = 0; input.reset();
 		you.bodyYaw = you.aim.yaw;
 		bodycam.aim.reset();
 		rules.startRound();
@@ -470,7 +470,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
+		bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
