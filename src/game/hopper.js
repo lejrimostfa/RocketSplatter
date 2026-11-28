@@ -25,7 +25,7 @@ const POUR_SPEED = 1.1, POUR_SPREAD = 0.25, LITTER_TIME = 8; // m/s into the she
  * @param {object} o
  * @param {object} o.model     the marker model (markerModel.js): hopperModel and pod
  * @param {number} o.capacity  balls of a full hopper
- * @param {number} o.ballColor
+ * @param {number | number[]} o.ballColor  the team's paints
  * @param {THREE.Object3D} o.scene   where a dropped pod lies
  * @param {() => number} o.floorY    height of the ground under the player
  */
@@ -112,7 +112,7 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 
 			view.group.matrixWorld.decompose( pose.position, pose.quaternion, scale );
 			sim.step( dt, pose );
-			view.writeBalls( sim.positions, sim.occlusion, sim.count );
+			view.writeBalls( sim.positions, sim.occlusion, sim.count, sim.ids );
 			sinceRattle += dt;
 			if ( sim.stats.knock > RATTLE.knock && sinceRattle > RATTLE.gap && sim.count > 0 ) {
 

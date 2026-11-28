@@ -1,30 +1,43 @@
 import { describe, it, expect } from 'vitest';
-import { ballHalfAngle, ballWidthScale, pixelsPerRadian, BASE, KNEE_ANGLE, MIN_PIXELS } from '../../src/game/ballSize.js';
+import { ballHalfAngle, ballWidthScale, pixelsPerRadian, BASE, MIN_PIXELS, FAR, NEAR_GAIN } from '../../src/game/ballSize.js';
 
-const r = 0.0085, ppr = pixelsPerRadian( 72, 1080 );
-const pixels = ( d ) => 2 * ballHalfAngle( d, r, ppr ) * ppr;
+const r = 0.0085, ppr = pixelsPerRadian( 72, 1350 );
+const pixels = ( d, k = ppr ) => 2 * ballHalfAngle( d, r, k ) * k;
 
 describe( 'drawn size of a ball in flight', () => {
 
 	it( 'follows true perspective up close', () => {
 
-		expect( ballWidthScale( 1, r, ppr ) ).toBeCloseTo( BASE, 6 );
-		expect( ballHalfAngle( 1, r, ppr ) ).toBeCloseTo( BASE * r, 6 );
+		expect( ballWidthScale( 0.5, r, ppr ) ).toBeCloseTo( BASE, 6 );
+		expect( ballHalfAngle( 0.5, r, ppr ) ).toBeCloseTo( BASE * r / 0.5, 6 );
 
 	} );
 
-	it( 'has no jump at the knee', () => {
+	it( 'falls back to true perspective without a view', () => {
 
-		const knee = BASE * r / KNEE_ANGLE;
-		expect( ballHalfAngle( knee * 0.999, r, ppr ) ).toBeCloseTo( ballHalfAngle( knee * 1.001, r, ppr ), 4 );
+		expect( ballWidthScale( 30, r, 0 ) ).toBeCloseTo( BASE, 6 );
 
 	} );
 
-	it( 'gets smaller on screen as it flies away, until the floor', () => {
+	it( 'gets smaller on screen as it flies away', () => {
 
-		const sizes = [ 2, 4, 6, 8, 12, 16 ].map( pixels );
-		for ( let i = 1; i < sizes.length; i ++ ) expect( sizes[ i ], `step ${ i }` ).toBeLessThan( sizes[ i - 1 ] * 0.95 );
-		expect( pixels( 12 ) / pixels( 3.2 ) ).toBeLessThan( 0.6 );
+		const sizes = [ 5, 8, 12, 18, 27, 40 ].map( ( d ) => pixels( d ) );
+		for ( let i = 1; i < sizes.length; i ++ ) expect( sizes[ i ], `step ${ i }` ).toBeLessThan( sizes[ i - 1 ] * 0.92 );
+		expect( pixels( FAR ) / pixels( 5 ) ).toBeCloseTo( 1 / NEAR_GAIN, 6 );
+
+	} );
+
+	it( 'never grows with distance, and has no jump', () => {
+
+		let last = pixels( 0.2 );
+		for ( let d = 0.2 * 1.01; d < 120; d *= 1.01 ) {
+
+			const now = pixels( d );
+			expect( now, `at ${ d.toFixed( 2 ) } m` ).toBeLessThanOrEqual( last + 1e-9 );
+			expect( now / last, `at ${ d.toFixed( 2 ) } m` ).toBeGreaterThan( 0.98 );
+			last = now;
+
+		}
 
 	} );
 
@@ -43,9 +56,9 @@ describe( 'drawn size of a ball in flight', () => {
 
 	it( 'keeps the floor in pixels when the view zooms or shrinks', () => {
 
-		const zoom = pixelsPerRadian( 48, 1080 ), small = pixelsPerRadian( 72, 480 );
-		expect( 2 * ballHalfAngle( 150, r, zoom ) * zoom ).toBeCloseTo( MIN_PIXELS, 6 );
-		expect( 2 * ballHalfAngle( 150, r, small ) * small ).toBeCloseTo( MIN_PIXELS, 6 );
+		const zoom = pixelsPerRadian( 48, 1350 ), small = pixelsPerRadian( 72, 600 );
+		expect( pixels( 150, zoom ) ).toBeCloseTo( MIN_PIXELS, 6 );
+		expect( pixels( 150, small ) ).toBeCloseTo( MIN_PIXELS, 6 );
 
 	} );
 

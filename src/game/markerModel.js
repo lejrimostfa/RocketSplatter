@@ -17,7 +17,7 @@ import { createHopperModel, createPodModel, HOPPER, SHELL, POD } from './hopperM
 
 const BARREL = 0.36;
 
-/** @param {{ ballColor?: number }} [o]  the colour of the paint in the hopper. */
+/** @param {{ ballColor?: number | number[] }} [o]  the colour, or colours, of the paint in the hopper. */
 export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 
 	const object = new THREE.Group();

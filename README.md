@@ -11,7 +11,7 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 268 unit tests: simulation, bots, audio mix, body, stamps, field, range
+npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, field, range
 ```
 
 | Page | What it is |
@@ -108,7 +108,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 
 **Working, checked in the browser**
 - Paint persistence on rigid and deformable cover, the ground and the visor. Reset per round.
-- Finite-speed paintballs with drag, gravity, shot-to-shot variation and wind, drawn as shutter streaks. Break or bounce from normal speed and surface. Calibration sliders in the settings.
+- Finite-speed paintballs with drag, gravity, shot-to-shot variation and wind, drawn as shutter streaks. A ball is drawn wider than its 17 mm so it stays readable, and that width shrinks with distance: 12 render pixels at 5 m, 6 at 40 m and beyond (`src/game/ballSize.js`, unit tested). The shell is elastic (`src/game/ballShape.js`, unit tested): it leaves the barrel stretched by 30 % and rings at constant volume, a bounce sends it off flattened by up to half, and a ball that breaks flattens on the surface for 60 ms before only the mark is left. Break or bounce from normal speed and surface. Calibration sliders in the settings.
 - Rules: valid hits, bounces, mask and marker options, elimination, round start, end and reset. One authority, deterministic for a given event stream (unit tested, every reason).
 - Movement with momentum: walk, jog, sprint, crouch, prone, lean, hip slide and knee slide with cooldown, speed vault. Friction per surface (unit tested).
 - Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
@@ -151,12 +151,19 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - The marker (`src/game/markerModel.js`) carries its load: 105 balls settled in the lower part of the smoked hopper, in the team's colour. They are glossy shells, and each is shaded by its neighbours, dark where it touches the heap and lit where it faces the open. A ball in flight is glossy too, shaded by hand so that full sun does not burn its colour to white.
 - Paint carried (`src/game/ammo.js`, unit tested): a hopper of 200 balls and three pods of 140. A shot takes one ball. An empty hopper only clicks. R pours a pod in 3.2 s: the marker is down, it cannot fire or come on the sight, and a sprint, a slide or a vault cuts the reload short. The heap in the hopper goes down with the load. The rivals carry the same paint and reload when empty. On the range the pods never run out. Checked by script: 10 balls left gave 10 shots then clicks, a reload gave 140 balls and left 2 pods, a rival emptied by hand reloaded on its own.
 - The view tilts 54 degrees down at most. Further down, the camera was inside the collar of the player's own body.
-- Each team fires its own colour, green for the green team and red for the red one, and a ball in flight is drawn in that colour.
+- Each team fires its own family of colours (`src/game/teams.js`, unit tested): green, turquoise, blue, violet and lime for the green team, red, orange, yellow, pink and coral for the red one. Each ball takes one of them, in flight, in its mark and in the hopper.
 - The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.
 - Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.
 
 **Approximations**
-- The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
+- The body is a generated character (`assets/generated/paintballer`, Meshy: 35 credits and one OpenAI image) drawn on the game's own 18 bones (`src/game/paintballer.js`, `src/game/skinFit.js`, unit tested). The poser and the two-bone IK still make every pose: no animation clip is played. Each of the character's 24 joints rides the logical bone it stands for, with its fit as bind matrix, so the skin goes in one step from its modelled pose to the pose of the frame. `?mannequin` brings back the tubes.
+  - Meshy modelled the right arm pointing forward and its rig lost it. The loader keeps the left half and copies it across the spine. So the body is exactly symmetric, and the two halves show the same texels of the colour texture.
+  - The game's skeleton has longer limbs than the character. The fit stretches the upper arm by 25 %, the thigh by 16 %, the forearm by 8 %, the shin by 5 %, and shortens the spine by 4 % and the collar bone by 17 %.
+  - The rig has no finger bones and the hands were modelled open. The loader curls the fingers once, along an arc toward the palm, and rolls each hand so its palm faces the grip (`src/game/skinHands.js`, unit tested). So the hands are closed on the grips, and they stay closed: a hand planted on a wall is a fist, and the trigger finger does not move.
+  - The hit capsules are still those of the mannequin. They were not refitted to the new surface.
+  - Paint and mud land on it: a hit on the posed body finds its place on the modelled surface through a BVH. Checked on one rival: five balls, marks on the torso, the knee and the arm.
+  - The red team's jersey is the green one with red and green swapped where green leads.
+  - Not used: the Walk and Run clips that come with the rig, and the free clip library.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
 - The footprint of the body is a row of circles along the line of the hips. The head of a crouched body leaning sideways reaches 9 cm past it.
 - A marker kept out of cover at close range ends up near vertical, stock up beside the head. It stays on the right side of the cover, the pose is stiff.

@@ -1,0 +1,25 @@
+{
+ "id": "01a22426-e3e2-722b-9306-d9dcb0e60b1c",
+ "type": "rig",
+ "name": "",
+ "status": "SUCCEEDED",
+ "created_at": 1795902862245,
+ "progress": 100,
+ "started_at": 1795902862259,
+ "finished_at": 1795902874174,
+ "expires_at": 1796162074174,
+ "task_error": null,
+ "result": {
+  "rigged_character_fbx_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Character_output.fbx",
+  "rigged_character_glb_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Character_output.glb",
+  "basic_animations": {
+   "walking_glb_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Walking_withSkin.glb",
+   "walking_fbx_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Walking_withSkin.fbx",
+   "walking_armature_glb_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Walking_withSkin_armature.glb",
+   "running_glb_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Running_withSkin.glb",
+   "running_fbx_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Running_withSkin.fbx",
+   "running_armature_glb_url": "https://assets.meshy.ai/account/tasks/01a22426-e3e2-722b-9306-d9dcb0e60b1c/output/Animation_Running_withSkin_armature.glb"
+  }
+ },
+ "consumed_credits": 5
+}

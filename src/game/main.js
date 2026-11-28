@@ -48,7 +48,7 @@ import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit } from './markerClearance.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
-import { PAINT } from './teams.js';
+import { paintFor, PAINTS } from './teams.js';
 import { createAmmo } from './ammo.js';
 import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
@@ -122,7 +122,9 @@ async function start() {
 	// The body is loaded by name so that ?stub can swap in the stand-in.
 	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
 	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
-	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body } );
+	// The generated body (paintballer.js) is drawn on the mannequin's bones. ?mannequin keeps the tubes, and so does a failed load.
+	const skin = query.has( 'stub' ) || query.has( 'mannequin' ) ? null : await ( await from( 'paintballer' ) ).loadPaintballer().catch( ( e ) => { console.warn( 'Generated body not loaded, the mannequin stands in.', e ); return null; } );
+	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = mode === 'range' ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
@@ -135,7 +137,7 @@ async function start() {
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
-	const balls = createBalls( { scene, ballistics, sunDir: daylight.uniforms.sunDir } );
+	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height } );
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
@@ -160,7 +162,7 @@ async function start() {
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
-	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINT[ p.team ], scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS[ p.team ], scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
@@ -221,7 +223,7 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin, dir, color: PAINT[ p.team ], t: time } );
+		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( p.team, ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
 		p.ammo.spend();
 		p.cooldown = FIRE_INTERVAL;
 		return true;
@@ -368,7 +370,7 @@ async function start() {
 		painter.update( dt );
 		paintClock.now.value = painter.time;
 		grass?.update( time );
-		balls.update( camera );
+		balls.update( camera, dt );
 		visor.update( dt, you.mover.state );
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
@@ -474,7 +476,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals,
+		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },

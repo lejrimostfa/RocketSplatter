@@ -127,20 +127,146 @@
    },
    "files": [],
    "at": "2026-11-28 22:48:25"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a22422-b88e-7142-8137-cf68d81941e9",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "paintballer",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a22422-b88e-7142-8137-cf68d81941e9.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a22422-b88e-7142-8137-cf68d81941e9.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a22422-b88e-7142-8137-cf68d81941e9.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a22422-b88e-7142-8137-cf68d81941e9.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-11-28 22:52:18"
+  },
+  {
+   "step": "06_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 5.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "rig",
+     "~/RocketSplatter/assets/generated/paintballer",
+     "--task",
+     "01a22422-b88e-7142-8137-cf68d81941e9",
+     "--height",
+     "1.78"
+    ],
+    "output": [
+     "rig: {\"animation_type\": \"biped\", \"height_meters\": 1.78, \"input_task_id\": \"01a22422-b88e-7142-8137-cf68d81941e9\"}",
+     "cost ~5 credits, balance 1139",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-28 22:54:10"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a22426-e3e2-722b-9306-d9dcb0e60b1c",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.78,
+    "input_task_id": "01a22422-b88e-7142-8137-cf68d81941e9"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-11-28 22:54:44"
+  },
+  {
+   "step": "08_export",
+   "kind": "export",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {},
+   "files": [
+    "export/paintballer.glb"
+   ],
+   "at": "2026-11-28 23:05:01"
   }
  ],
  "pipeline": {
   "kind": "asset",
   "request": "Rigged paintball player for RocketSplatter: replaces the procedural mannequin of the player and the two rivals, animated",
   "created": "2026-11-28 22:44:51",
-  "iteration": 1,
+  "iteration": 2,
   "stages": {
    "concept": {
     "status": "pass",
     "at": "2026-11-28 22:48:23",
     "last_check": "review/01/report.json"
+   },
+   "generate": {
+    "status": "pass",
+    "at": "2026-11-28 22:54:10",
+    "last_check": "review/02/compare.png",
+    "defects": [
+     "right arm modelled pointing forward"
+    ]
+   },
+   "rig": {
+    "status": "pass",
+    "at": "2026-11-28 23:05:01",
+    "last_check": "build/check_fit.mjs"
    }
   },
-  "decisions": []
+  "decisions": [
+   {
+    "at": "2026-11-28 22:54:10",
+    "stage": "generate",
+    "choice": "repair artifact",
+    "why": "Meshy modelled the right arm pointing forward, the left arm in A-pose. The game binds the skin joint by joint to its own skeleton and holds a marker with both arms forward, so the modelled pose of an arm does not reach the screen. Rig it and judge the joints. Regenerate from front and back views only if the rig misplaces the arm."
+   },
+   {
+    "at": "2026-11-28 23:05:01",
+    "stage": "rig",
+    "choice": "repair artifact",
+    "why": "The Meshy rig lost the right arm that was modelled pointing forward: forearm 8 cm, hand joint at the elbow. The left side is sound. The game loader keeps the left half and copies it across the spine, geometry, weights and joints (src/game/skinFit.js mirrorHalf). No regeneration, no extra credit."
+   }
+  ]
  }
 }

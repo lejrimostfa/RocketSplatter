@@ -15,7 +15,7 @@
 // Event bus: none. hopper.js moves the lid and writes the balls.
 
 import * as THREE from 'three/webgpu';
-import { attribute, normalLocal, color, dot, float, mix } from 'three/tsl';
+import { attribute, normalLocal, dot, float, mix } from 'three/tsl';
 
 export const BALL = 0.00865; // m, radius of a .68 calibre ball
 // The shell: centre in the marker frame and half sizes, metres.
@@ -37,15 +37,21 @@ export const SHELL = {
 
 export const POD = { radius: 0.038, length: 0.23, balls: 140 };
 
-/** A gelatin shell: smooth, glossy, a clear coat over the pigment. */
-function ballMaterial( ballColor, shaded ) {
+// One colour a ball, drawn from the team's paints by the ball's identity,
+// so a ball keeps its colour wherever the heap takes it.
+const paints = ( ballColor ) => [].concat( ballColor ).map( ( c ) => new THREE.Color( c ) );
+const paintOf = ( list, id ) => list[ Math.floor( Math.abs( Math.sin( id * 12.9898 ) * 43758.5453 ) ) % list.length ];
+
+/** A gelatin shell: smooth, glossy, a clear coat over the pigment. Colour from the attribute aTint. */
+function ballMaterial( shaded ) {
 
 	const mat = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 } );
-	if ( ! shaded ) { mat.colorNode = color( ballColor ).mul( 0.8 ); return mat; }
+	const tint = attribute( 'aTint', 'vec3' );
+	if ( ! shaded ) { mat.colorNode = tint.mul( 0.8 ); return mat; }
 	const o = attribute( 'aOcc', 'vec4' );
 	const facing = dot( normalLocal.normalize(), o.xyz ).mul( 0.5 ).add( 0.5 ); // 1 toward the open, 0 toward the heap
 	const ao = float( 1 ).sub( o.w.mul( mix( float( 0.9 ), float( 0.12 ), facing ) ) ).clamp( 0.06, 1 );
-	mat.colorNode = color( ballColor ).mul( mix( float( 0.3 ), float( 1 ), ao ) );
+	mat.colorNode = tint.mul( mix( float( 0.3 ), float( 1 ), ao ) );
 	mat.aoNode = ao;
 	return mat;
 
@@ -54,7 +60,7 @@ function ballMaterial( ballColor, shaded ) {
 const smoked = () => new THREE.MeshStandardNodeMaterial( { color: 0x3a4654, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false } );
 const darkPlastic = () => new THREE.MeshStandardNodeMaterial( { color: 0x15171b, metalness: 0.2, roughness: 0.8 } );
 
-/** @param {{ ballColor?: number, capacity?: number }} [o] */
+/** @param {{ ballColor?: number | number[], capacity?: number }} [o]  the colour, or colours, of the paint. */
 export function createHopperModel( { ballColor = 0x55e62e, capacity = 200 } = {} ) {
 
 	const group = new THREE.Group();
@@ -72,7 +78,10 @@ export function createHopperModel( { ballColor = 0x55e62e, capacity = 200 } = {}
 	const occ = new THREE.InstancedBufferAttribute( new Float32Array( capacity * 4 ), 4 );
 	occ.setUsage( THREE.DynamicDrawUsage );
 	geo.setAttribute( 'aOcc', occ );
-	const balls = new THREE.InstancedMesh( geo, ballMaterial( ballColor, true ), capacity );
+	const tint = new THREE.InstancedBufferAttribute( new Float32Array( capacity * 3 ), 3 ), list = paints( ballColor );
+	tint.setUsage( THREE.DynamicDrawUsage );
+	geo.setAttribute( 'aTint', tint );
+	const balls = new THREE.InstancedMesh( geo, ballMaterial( true ), capacity );
 	balls.instanceMatrix.setUsage( THREE.DynamicDrawUsage );
 	const m = balls.instanceMatrix.array;
 	for ( let i = 0; i < capacity; i ++ ) m[ i * 16 ] = m[ i * 16 + 5 ] = m[ i * 16 + 10 ] = m[ i * 16 + 15 ] = 1;
@@ -102,13 +111,22 @@ export function createHopperModel( { ballColor = 0x55e62e, capacity = 200 } = {}
 		group, shell, balls, capacity,
 		/** open: 0 shut, 1 thrown back to the right. */
 		setLid( open ) { hinge.rotation.z = - 1.9 * open; },
-		/** Draws `count` balls at `positions` (shell frame, xyz each), shaded by `occlusion` (xyzw each). */
-		writeBalls( positions, occlusion, count ) {
+		/**
+		 * Draws `count` balls at `positions` (shell frame, xyz each), shaded by
+		 * `occlusion` (xyzw each). ids[ i ]: which ball is at index i, for its colour.
+		 */
+		writeBalls( positions, occlusion, count, ids ) {
 
-			for ( let i = 0, j = 12; i < count; i ++, j += 16 ) { m[ j ] = positions[ i * 3 ]; m[ j + 1 ] = positions[ i * 3 + 1 ]; m[ j + 2 ] = positions[ i * 3 + 2 ]; }
+			for ( let i = 0, j = 12; i < count; i ++, j += 16 ) {
+
+				m[ j ] = positions[ i * 3 ]; m[ j + 1 ] = positions[ i * 3 + 1 ]; m[ j + 2 ] = positions[ i * 3 + 2 ];
+				paintOf( list, ids ? ids[ i ] : i ).toArray( tint.array, i * 3 );
+
+			}
+
 			occ.array.set( occlusion.subarray( 0, count * 4 ) );
 			balls.count = count;
-			balls.instanceMatrix.needsUpdate = true; occ.needsUpdate = true;
+			balls.instanceMatrix.needsUpdate = true; occ.needsUpdate = true; tint.needsUpdate = true;
 
 		},
 	};
@@ -139,7 +157,7 @@ export function podStack( n = POD.balls ) {
 
 }
 
-/** @param {{ ballColor?: number }} [o] */
+/** @param {{ ballColor?: number | number[] }} [o] */
 export function createPodModel( { ballColor = 0x55e62e } = {} ) {
 
 	const object = new THREE.Group();
@@ -155,9 +173,11 @@ export function createPodModel( { ballColor = 0x55e62e } = {} ) {
 	rim.position.y = POD.length / 2;
 	base.castShadow = rim.castShadow = true;
 	const pts = podStack();
-	const balls = new THREE.InstancedMesh( new THREE.SphereGeometry( BALL, 10, 6 ), ballMaterial( ballColor, false ), pts.length );
+	const geo = new THREE.SphereGeometry( BALL, 10, 6 ), tint = new Float32Array( pts.length * 3 ), list = paints( ballColor );
+	geo.setAttribute( 'aTint', new THREE.InstancedBufferAttribute( tint, 3 ) );
+	const balls = new THREE.InstancedMesh( geo, ballMaterial( false ), pts.length );
 	const mtx = new THREE.Matrix4();
-	pts.forEach( ( p, i ) => balls.setMatrixAt( i, mtx.makeTranslation( p[ 0 ], p[ 1 ], p[ 2 ] ) ) );
+	pts.forEach( ( p, i ) => { balls.setMatrixAt( i, mtx.makeTranslation( p[ 0 ], p[ 1 ], p[ 2 ] ) ); paintOf( list, i + 977 ).toArray( tint, i * 3 ); } );
 	balls.frustumCulled = false;
 	object.add( balls, tube, base, rim );
 	object.visible = false;

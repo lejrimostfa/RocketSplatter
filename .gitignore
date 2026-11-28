@@ -7,3 +7,11 @@ out
 docs/reference/
 # Downloaded source assets (Poly Haven and others). Large, fetched by tools/fetchPolyhaven.py.
 assets/source/
+
+# Meshy also sends the same model as FBX, USDZ, OBJ and STL. They stay on
+# disk (paid) but are not tracked: Blender rebuilds them from the GLB for free.
+assets/generated/**/meshy/**/*.fbx
+assets/generated/**/meshy/**/*.usdz
+assets/generated/**/meshy/**/*.obj
+assets/generated/**/meshy/**/*.stl
+assets/generated/**/meshy/**/*.mtl
