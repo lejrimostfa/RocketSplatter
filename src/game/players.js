@@ -21,10 +21,12 @@ const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' 
 export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 } };
 
 // body: { createMannequin, createMarkerModel }, the real one or the stub.
-export function createPlayer( { id, team, name, local = false, spawn, scene, painter, bus, world, seed = 1, body } ) {
+// hideHead: the local player's head is left out, the camera sits there.
+// An outside camera wants it back (?head in the URL).
+export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body } ) {
 
 	const mover = createMover( { id, bus, world, params: MOVER_PARAMS, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
-	const mannequin = body.createMannequin( { hideHead: local, markerModel: body.createMarkerModel() } );
+	const mannequin = body.createMannequin( { hideHead, markerModel: body.createMarkerModel() } );
 	const size = atlasSize( mannequin.atlasMetres, 0.004, 1024 );
 	const layer = painter.createLayer( { name: `uniform_${ id }`, geometry: mannequin.geometry, ...size } );
 	const coords = () => uv().mul( vec2( mannequin.atlasMetres[ 0 ], mannequin.atlasMetres[ 1 ] ) );

@@ -82,7 +82,7 @@ async function start() {
 	// The body is loaded by name so that ?stub can swap in the stand-in.
 	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
 	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
-	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, spawn, scene, painter, bus, world, seed, body } );
+	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
