@@ -22,7 +22,7 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	const S = { ...BODYCAM_DEFAULTS, ...settings };
 	// Springs: angle (x pitch, y yaw, z roll) and a vertical dip.
 	const rot = new THREE.Vector3(), rotVel = new THREE.Vector3();
-	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0;
+	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0;
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const sway = { x: 0, y: 0, lastYaw: 0, lastPitch: 0 };
@@ -68,6 +68,10 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		// Anchor: the simulation's eye height and lean, always trusted.
 		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
 		base.set( state.pos.x + rx * state.lean * S.leanShift, state.pos.y + state.eyeHeight, state.pos.z + rz * state.lean * S.leanShift );
+		// Over a barrier the simulation only lifts the feet. The body's own
+		// arc is the truth there, so the camera rides the posed head.
+		vaulting += ( ( state.mode === 'vault' && bodyEye ? 1 : 0 ) - vaulting ) * Math.min( 1, dt * 12 );
+		if ( bodyEye && vaulting > 0.001 ) base.lerp( bodyEye, vaulting );
 		// Body motion on top: how far the posed head is from that anchor.
 		if ( bodyEye ) {
 
@@ -96,9 +100,41 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast + rot.z * 0.02 );
 
 		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 ), z: 0 } );
+		keepOut( camera.position );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
 		if ( camera.fov !== S.fov ) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
 		camera.updateMatrixWorld();
+
+	}
+
+	// The lens never enters cover: a head pressed on a bunker stops at its
+	// skin. Cover is the simulation's own shapes, padded by the lens.
+	function keepOut( p ) {
+
+		const pad = 0.16;
+		for ( const c of world.colliders ) {
+
+			if ( c.surface === 'net' ) continue;
+			if ( c.type === 'cyl' ) {
+
+				if ( p.y > c.center.y + c.height + pad ) continue;
+				const dx = p.x - c.center.x, dz = p.z - c.center.z, d = Math.hypot( dx, dz ), min = c.radius + pad;
+				if ( d < min && d > 1e-4 ) { p.x = c.center.x + dx / d * min; p.z = c.center.z + dz / d * min; }
+
+			} else {
+
+				if ( p.y > c.center.y + c.half.y + pad ) continue;
+				const cs = Math.cos( c.yaw ), sn = Math.sin( c.yaw );
+				const dx = p.x - c.center.x, dz = p.z - c.center.z;
+				let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+				const hx = c.half.x + pad, hz = c.half.z + pad;
+				if ( Math.abs( lx ) >= hx || Math.abs( lz ) >= hz ) continue;
+				if ( hx - Math.abs( lx ) < hz - Math.abs( lz ) ) lx = Math.sign( lx || 1 ) * hx; else lz = Math.sign( lz || 1 ) * hz;
+				p.x = c.center.x + lx * cs + lz * sn; p.z = c.center.z - lx * sn + lz * cs;
+
+			}
+
+		}
 
 	}
 

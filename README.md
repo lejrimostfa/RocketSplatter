@@ -2,7 +2,7 @@
 
 A first-person paintball simulator. Three.js r187 on WebGPU, Infinitex materials, and an arena that keeps what happens to it: paint on cover, muddy footprints, slide furrows, mud carried on a uniform.
 
-Status: the mandatory paint persistence proof is done and measured. The outdoor vertical slice is assembled. The indoor arena and multiplayer are not started. See "What works, what is approximate, what is missing".
+Status: the mandatory paint persistence proof is done and measured. The outdoor vertical slice runs and its acceptance scenario was played by script. The indoor arena and multiplayer are not started. See "What works, what is approximate, what is missing".
 
 ## Run
 
@@ -11,14 +11,14 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 135 unit tests of the simulation, the bots, the audio mix
+npm test           # 169 unit tests: simulation, bots, audio mix, body, stamps, field
 ```
 
 | Page | What it is |
 |---|---|
-| `/` | The outdoor slice. Click to play. |
+| `/` | The outdoor slice. Click to play. `?stub` swaps the body for a capsule. |
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
-| `/field.html` | A free camera over the field, no players. |
+| `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
 Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, mouse fire, V wipe the visor, R new round, Tab settings.
 
@@ -95,8 +95,46 @@ The layer's cost is inside the noise of the measurement (about 0.5 ms, more on t
 | Player uniform, each of 3 | up to 1024 x 1024 | 4 mm | 4 to 16 MB |
 | Visor | 512 x 512 | | 4 MB |
 
-Fixed for the match: about 110 MB in the current slice, set once at load. Partitioning is by object: each cover and each player has its own atlas, the ground has one map. Cleanup is the round reset. Distance detail is the mip chain. When the stamp queue is full, drip steps are dropped first; impacts, prints and furrows are kept.
+Fixed for the match: 120 MB in the current slice (14 layers), set once at load. Partitioning is by object: each cover and each player has its own atlas, the ground has one map. Cleanup is the round reset. Distance detail is the mip chain. When the stamp queue is full, drip steps are dropped first; impacts, prints and furrows are kept.
+
+## The outdoor slice, measured
+
+Same machine, 1280x960, WebGPU, the view after the vault: 3.1 ms per frame for simulation, three bodies, paint, post and the mask (2.8 ms for the scene alone, 0.2 ms for the grass, about 0.2 ms for the lens and the visor). The three movers cost 0.02 ms. Memory: 120 MB of paint layers, 184 MB of textures in all, 65 shader programs. One view was measured, not a whole match. A close look at Infinitex vinyl cost 11 ms in the proof at 1536x1152: expect the same here with the face against a bunker.
+
+The scripted acceptance run (`play the acceptance run` in the settings, or `game.demo()`) was played headless with fixed steps and checked by events and screenshots: sprint down the lane, hip slide of 2.5 m in the mud that stops behind the bunker, shoulder pressed into it (pressure 0.55, the bunker dents and recovers), 8 balls lobbed down the field, run to the low wall, vault. After it: 16 furrow segments, 30 footprints, 19 mud transfers (thigh, hip, shin of the slider, then the bunker it leaned on), visible from an outside camera. Rivals then eliminated the player with a valid hit and the round ended for their team.
 
 ## What works, what is approximate, what is missing
 
-See the end of the session report for the state at hand-over. This section is updated when a feature is verified in the browser.
+**Working, checked in the browser**
+- Paint persistence on rigid and deformable cover, the ground and the visor. Reset per round.
+- Finite-speed paintballs with drag, gravity, shot-to-shot variation and wind, drawn as shutter streaks. Break or bounce from normal speed and surface. Calibration sliders in the settings.
+- Rules: valid hits, bounces, mask and marker options, elimination, round start, end and reset. One authority, deterministic for a given event stream (unit tested, every reason).
+- Movement with momentum: walk, jog, sprint, crouch, prone, lean, hip slide and knee slide with cooldown, speed vault. Friction per surface (unit tested).
+- Footprints pressed into soft ground, slide furrows with real depth in the lane, grass laid down, mud carried by soles and by the uniform, weaker marks left on cover.
+- Bodycam driven by the body, with stabilization and intensity settings. Marker lag, sprint carry, recoil, pull-back near cover. The lens stays out of cover.
+- Mask: frame, lens distortion, auto exposure, sun flare when the sun is in view and unblocked, scratches and dust lit by the sun, fog from exertion, paint on the visor, wiping.
+- Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error.
+- Elimination banner and a minimal HUD.
+
+**Approximations**
+- The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
+- The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
+- The ground layer is 1.8 cm per texel: a footprint reads as a sole-sized print without tread.
+- Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
+- Trees, nets and grass are simple geometry, not Infinitex.
+- Exposure adapts from 64 points of the frame. The grade is the tone curve alone, no LUT.
+
+**Not verified**
+- Sound: unit tested and rendered offline by its author, never heard by a person in the game. Two reels were left in the session scratchpad.
+- Play by a human with mouse and keyboard: every check above was scripted. Feel, bot difficulty and motion comfort are untuned.
+- Poses seen only in a few screenshots: prone, crawl, knee slide, the hands on the grips.
+- WebGL2 fallback (`?webgl`), other GPUs, other browsers.
+- Wet to dry over minutes, and long matches.
+
+**Not done**
+- Indoor arena, reverberant acoustics in use, exposure transitions between spaces.
+- Multiplayer. The pieces meant for it exist (rules as one authority, seeded splats, a small event stream), nothing is networked.
+- Motion blur, compression artifacts, rain on the visor, insects, pollen, dust from dry ground, wildlife, hanging nets that flex.
+- Knee and elbow folds, cloth secondary motion.
+
+**Files over 200 lines, to split next**: `src/game/main.js`, `mannequinGeometry.js`, `mannequinPose.js`, `mannequin.js`, `moveCollide.js`, `sim/rules.js`, `audio/engine.js`.

@@ -1,0 +1,280 @@
+// The player body: one SkinnedMesh of rigid segments, a plain THREE.Skeleton
+// bound in the rest pose, a marker in the hands, and the solver that sets
+// every bone from a MoverState and the aim (FK down the spine, two bone IK
+// for legs and arms, a fit that puts the eye at state.eyeHeight). pose()
+// ends with root.updateMatrixWorld(true), so eyeWorld, muzzleWorld,
+// hitCapsules and restFromWorld read exactly what is drawn.
+// Event bus: none. The owner calls pose() each frame, puts its camera at
+// eyeWorld(), gives hitCapsules() to world.setPlayerShape, and maps paint
+// hits with restFromWorld() before stamping the rest geometry.
+
+import * as THREE from 'three/webgpu';
+import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
+import { buildMannequinGeometry, BONES, REST, LEN, ARMS, EYE, CAPSULES, SEGMENTS } from './mannequinGeometry.js';
+import { createPoser, vaultEye, O } from './mannequinPose.js';
+import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, closestOnTube, secant } from './mannequinIK.js';
+import { createMarkerModel, createMarkerHold } from './markerModel.js';
+
+const TWIST = 70 * Math.PI / 180;
+const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
+const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
+const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
+const sub = ( a, b ) => REST[ a ].clone().sub( REST[ b ] );
+const LEG_AXES = { L: [ sub( 'shinL', 'thighL' ), sub( 'footL', 'shinL' ) ], R: [ sub( 'shinR', 'thighR' ), sub( 'footR', 'shinR' ) ] };
+const EYE_LOCAL = EYE.clone().sub( REST.head );
+
+/**
+ * @param {{ hideHead?: boolean, markerModel?: ReturnType<typeof createMarkerModel>, params?: object }} [o]
+ *   params: the mover's params (step length, speeds), MOVEMENT_DEFAULTS by default.
+ */
+export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS } = {} ) {
+
+	const { geometry, atlasMetres, segments, anchors } = buildMannequinGeometry( { hideHead } );
+	const root = new THREE.Group(), bones = {}, list = [], P = {}, Q = {}, OFF = {};
+	root.name = 'mannequin';
+	for ( const [ name, parent, rest ] of BONES ) {
+
+		const b = new THREE.Bone();
+		b.name = name;
+		b.position.copy( rest ).sub( parent ? REST[ parent ] : V() );
+		( parent ? bones[ parent ] : root ).add( b );
+		bones[ name ] = b; list.push( b );
+		P[ name ] = V(); Q[ name ] = new THREE.Quaternion(); OFF[ name ] = b.position.clone();
+
+	}
+
+	const mesh = new THREE.SkinnedMesh( geometry, new THREE.MeshStandardNodeMaterial( { color: 0x4d5b6b, roughness: 0.85 } ) );
+	mesh.castShadow = mesh.receiveShadow = true;
+	mesh.frustumCulled = false;
+	root.add( mesh );
+	root.updateMatrixWorld( true );
+	const skeleton = new THREE.Skeleton( list );
+	mesh.bind( skeleton );
+	const restWorld = skeleton.boneInverses.map( ( m ) => m.clone().invert() ), boneIdx = Object.fromEntries( list.map( ( b, i ) => [ b.name, i ] ) );
+	const marker = markerModel.object, hold = createMarkerHold( markerModel, ARMS );
+	bones.handR.add( marker );
+
+	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, a: V(), b: V(), r, surface } } ) );
+	caps.push( { bone: null, la: hold.butt.clone(), lb: markerModel.muzzle.position.clone(), cap: { part: 'marker', a: V(), b: V(), r: 0.045, surface: 'plastic' } } );
+	const hitList = caps.map( ( c ) => c.cap ), partSegs = {};
+	for ( const s of SEGMENTS ) ( partSegs[ s.part ] ??= [] ).push( s );
+
+	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0 };
+	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V(), m: new THREE.Matrix4() };
+	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V() };
+	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null };
+	let ctx = null, spec = null, wC = 0, ff = 0, yawRel = 0, aimPitch = 0;
+	const reachErr = { L: 0, R: 0 };
+
+	const place = ( n, parent ) => P[ n ].copy( OFF[ n ] ).applyQuaternion( Q[ parent ] ).add( P[ parent ] );
+	const euler = ( k, out ) => eulerQuat( spec[ O[ k ] ], spec[ O[ k ] + 1 ], spec[ O[ k ] + 2 ], out );
+	const vec = ( k, out ) => out.set( spec[ O[ k ] ], spec[ O[ k ] + 1 ], spec[ O[ k ] + 2 ] );
+	const yawQ = ( a, out ) => out.setFromAxisAngle( Y_AXIS, a );
+
+	/** Two bone chain a, b, c: IK, floor, then both rotations from the bend actually used. */
+	function chain( a, b, c, lens, target, pole, floor, axes, side, q1, q2 ) {
+
+		solveTwoBone( a, target, lens[ 0 ], lens[ 1 ], pole, b, c );
+		if ( lens === LEG_LENS ) reachErr[ a === P.thighL ? 'L' : 'R' ] = c.distanceTo( target );
+		const bend = floorMid( a, c, b, floor ) ? tmp.e.addVectors( a, c ).multiplyScalar( - 0.5 ).add( b ) : pole;
+		aimQuaternion( axes[ 0 ], side, tmp.d.subVectors( b, a ), bend, q1 );
+		aimQuaternion( axes[ 1 ], side, tmp.d.subVectors( c, b ), bend, q2 );
+
+	}
+
+	const arm = ( k, target ) => chain( P[ 'upperArm' + k ], P[ 'lowerArm' + k ], P[ 'hand' + k ], ARM_LENS, target,
+		vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest ), 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+
+	/** FK and IK in body space, pelvis raised by kp, chest pitched by kc. Returns the eye height. */
+	function solve( kp, kc ) {
+
+		const twist = clamp( yawRel, - TWIST, TWIST ), body = twist + spec[ O.extra ];
+		P.pelvis.set( spec[ O.pelvis ], spec[ O.pelvis + 1 ] + kp, spec[ O.pelvis + 2 ] );
+		euler( 'pelvisRot', Q.pelvis );
+		place( 'belly', 'pelvis' );
+		Q.belly.multiplyQuaternions( Q.pelvis, euler( 'belly', t.q ) ).premultiply( yawQ( body * 0.4, t.q2 ) );
+		place( 'chest', 'belly' ).add( vec( 'chestShift', t.v ) );
+		Q.chest.multiplyQuaternions( Q.belly, euler( 'chest', t.q ) ).premultiply( yawQ( body * 0.6, t.q2 ) );
+		Q.chest.multiply( t.q.setFromAxisAngle( X_AXIS, clamp( kc, - 1.2, 1.2 ) + aimPitch * 0.2 ) );
+		place( 'neck', 'chest' );
+		eulerQuat( clamp( aimPitch, - 1.3, 1.3 ) * 0.65, clamp( yawRel, - 1.6, 1.6 ), 0, Q.head ).multiply( euler( 'head', t.q ) );
+		Q.neck.slerpQuaternions( Q.chest, Q.head, 0.35 );
+		place( 'head', 'neck' );
+		place( 'pack', 'pelvis' ); Q.pack.copy( Q.pelvis );
+		for ( const k of [ 'L', 'R' ] ) {
+
+			const th = 'thigh' + k, ft = 'foot' + k, fr = O[ 'footRot' + k ];
+			place( th, 'pelvis' );
+			vec( ft, tmp.w ).y += kp * ff;
+			chain( P[ th ], P[ 'shin' + k ], P[ ft ], LEG_LENS, tmp.w, vec( 'pole' + k, tmp.pole ), 0.06, LEG_AXES[ k ], FRONT, Q[ th ], Q[ 'shin' + k ] );
+			eulerQuat( spec[ fr ], spec[ fr + 1 ] + spec[ O.pelvisRot + 1 ] * 0.5, spec[ fr + 2 ], Q[ ft ] );
+			place( 'upperArm' + k, 'chest' );
+
+		}
+
+		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
+		const plant = spec[ O.misc + 1 ];
+		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ] } );
+		const w = hold.wrist( 'R', hold.place( M, ho ), tmp.w );
+		arm( 'R', w );
+		M.pos.add( t.v.subVectors( P.handR, w ) );
+		hold.handQ( 'R', M, 0, Q.handR );
+		hold.wrist( 'L', M, tmp.w );
+		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
+		arm( 'L', tmp.w );
+		hold.handQ( 'L', M, plant, Q.handL );
+		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
+
+	}
+
+	/**
+	 * Puts the eye at the target height. The knob is the pelvis height for the
+	 * upright families and the chest pitch for prone and slide (blended by wC).
+	 * When the legs run out of reach, the chest pitch takes the rest.
+	 */
+	function fitEye( target ) {
+
+		const dp = 1 - wC, dc = 3 * wC, reach = ( LEN.thigh + LEN.shin ) * 0.998, lift = dp * ( 1 - ff );
+		solve( 0, 0 );
+		let uMax = Infinity;
+		if ( lift > 0.01 ) for ( const k of [ 'L', 'R' ] ) {
+
+			const h = P[ 'thigh' + k ], f = vec( 'foot' + k, t.v ), dxz2 = ( h.x - f.x ) ** 2 + ( h.z - f.z ) ** 2;
+			if ( dxz2 < reach * reach ) uMax = Math.min( uMax, ( f.y - h.y + Math.sqrt( reach * reach - dxz2 ) ) / lift );
+
+		}
+
+		const a = secant( ( u ) => solve( u * dp, u * dc ) - target, uMax );
+		let kc = a.u * dc;
+		if ( Math.abs( a.e ) > 0.004 ) kc += clamp( secant( ( u ) => solve( a.u * dp, kc + u ) - target, Infinity ).u, - 0.5, 0.5 );
+		solve( a.u * dp, kc );
+
+	}
+
+	function writeBones( st, bodyYaw ) {
+
+		root.position.set( st.pos.x, st.pos.y, st.pos.z );
+		yawQ( bodyYaw, root.quaternion );
+		for ( const [ name, parent ] of BONES ) {
+
+			const b = bones[ name ];
+			if ( ! parent ) { b.position.copy( P[ name ] ); b.quaternion.copy( Q[ name ] ); continue; }
+			t.q.copy( Q[ parent ] ).invert();
+			b.position.subVectors( P[ name ], P[ parent ] ).applyQuaternion( t.q );
+			b.quaternion.multiplyQuaternions( t.q, Q[ name ] );
+
+		}
+
+		t.q.copy( Q.handR ).invert();
+		marker.position.subVectors( M.pos, P.handR ).applyQuaternion( t.q );
+		marker.quaternion.multiplyQuaternions( t.q, M.q );
+		root.updateMatrixWorld( true );
+
+	}
+
+	/** World point into the body frame (feet origin, turned by bodyYaw). */
+	const toBody = ( w, bodyYaw, st, out ) => out.set( w.x - st.pos.x, w.y - st.pos.y, w.z - st.pos.z ).applyAxisAngle( Y_AXIS, - bodyYaw );
+
+	/**
+	 * Sets every bone from the mover state. opts: { aimYaw, aimPitch, alive,
+	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc }.
+	 * vaultArc = false keeps the eye on the mover's vault arc.
+	 */
+	function pose( st, dt = 0, opts = {} ) {
+
+		const alive = opts.alive ?? true, aimYaw = opts.aimYaw ?? st.yaw ?? 0, p = params, mode = st.mode, v = st.vault;
+		aimPitch = opts.aimPitch ?? st.pitch ?? 0;
+		ho.offsets = opts.marker ?? null;
+		const k = mem.first ? 1 : follow( 0.07, dt ), sliding = mode === 'slide' || mode === 'kneeSlide';
+		mem.first = false;
+		if ( sliding && st.slide?.dir ) mem.travelYaw = Math.atan2( - st.slide.dir.x, - st.slide.dir.z );
+		if ( mode === 'vault' && v?.from && v?.to && Math.hypot( v.to.x - v.from.x, v.to.z - v.from.z ) > 1e-4 ) mem.travelYaw = Math.atan2( v.from.x - v.to.x, v.from.z - v.to.z );
+		mem.dead += ( ( alive ? 0 : 1 ) - mem.dead ) * k;
+		mem.travel += ( ( alive && ( sliding || mode === 'vault' ) ? 1 : 0 ) - mem.travel ) * k;
+		const bodyYaw = aimYaw + mem.travel * wrapAngle( mem.travelYaw - aimYaw );
+		yawRel = wrapAngle( aimYaw - bodyYaw );
+
+		// Velocity in the body frame: right = (cos, 0, -sin), forward = (-sin, 0, -cos).
+		const sy = Math.sin( bodyYaw ), cy = Math.cos( bodyYaw ), vx = st.vel?.x ?? 0, vz = st.vel?.z ?? 0;
+		const vr = vx * cy - vz * sy, vf = - vx * sy - vz * cy, vl = Math.hypot( vr, vf ), speed = st.speed ?? vl;
+		const sprint = alive && mode === 'ground' && st.posture === 'stand' ? smooth( p.jog + 0.3, p.sprint - 0.5, speed ) : 0;
+		const c = st.contact, contact = { x: 0, z: 0, roll: 0 };
+		if ( alive && c?.colliderId && c.pressure > 0 && mode === 'ground' ) {
+
+			const b = toBody( c.point, bodyYaw, st, tmp.d ), l = Math.hypot( b.x, b.z ) || 1, pr = clamp( c.pressure, 0, 1 );
+			Object.assign( contact, { x: b.x / l * 0.035 * pr, z: b.z / l * 0.035 * pr, roll: - Math.sign( b.x ) * 0.08 * pr } );
+
+		}
+
+		ctx = {
+			alive, amp: smooth( 0.05, 0.6, speed ), phase: st.stride ?? 0, speed, run: clamp( speed / p.sprint, 0, 1 ),
+			dirX: vl > 1e-3 ? vr / vl : 0, dirZ: vl > 1e-3 ? vf / vl : 1, lean: alive ? st.lean ?? 0 : 0,
+			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( sprint, mem.dead ), contact,
+			vaultT: v?.t ?? 0, plantPoint: v?.handPoint ? toBody( v.handPoint, bodyYaw, st, tmp.plant ) : null,
+			vaultEye: mode === 'vault' && opts.vaultArc !== false ? vaultEye( st, params ) : 0,
+		};
+		spec = poser.update( st, dt, ctx );
+		wC = clamp( spec[ O.misc + 2 ], 0, 1 );
+		ff = mode === 'vault' ? 1 : spec[ O.extra + 2 ];
+		fitEye( ( st.eyeHeight ?? p.eye.stand ) + spec[ O.eye ] + ctx.vaultEye );
+		writeBones( st, bodyYaw );
+
+	}
+
+	/** HitCapsule list in world space for the last pose. Same objects every call. */
+	function hitCapsules() {
+
+		for ( const { bone, la, lb, cap } of caps ) {
+
+			const m = bone ? bones[ bone ].matrixWorld : marker.matrixWorld;
+			cap.a.copy( la ).applyMatrix4( m ); cap.b.copy( lb ).applyMatrix4( m );
+
+		}
+
+		return hitList;
+
+	}
+
+	/**
+	 * Maps a hit on the posed body to the rest geometry. Among the segments of
+	 * that hit part, the one whose surface is nearest to the point (in its own
+	 * bone's rest frame) wins. Returns { point, normal, dir } in rest space,
+	 * the point on the rest surface, or null for 'marker' or an unknown part.
+	 */
+	function restFromWorld( part, worldPoint, worldDir ) {
+
+		const cand = partSegs[ part ];
+		if ( ! cand ) return null;
+		const point = V(), normal = V();
+		let best = Infinity, bone = null;
+		for ( const s of cand ) {
+
+			t.m.copy( bones[ s.bone ].matrixWorld ).invert().premultiply( restWorld[ boneIdx[ s.bone ] ] );
+			const d = closestOnTube( s, s.frame, t.v.copy( worldPoint ).applyMatrix4( t.m ), tmp.p, tmp.n );
+			if ( d < best ) { best = d; bone = s.bone; point.copy( tmp.p ); normal.copy( tmp.n ); }
+
+		}
+
+		t.m.copy( bones[ bone ].matrixWorld ).invert().premultiply( restWorld[ boneIdx[ bone ] ] );
+		return { point, normal, dir: worldDir ? V().copy( worldDir ).transformDirection( t.m ) : null };
+
+	}
+
+	return {
+		root, mesh, geometry, atlasMetres, segments, anchors, skeleton, bones, marker, markerModel,
+		setMaterial( material ) { mesh.material = material; },
+		pose, hitCapsules, restFromWorld,
+		eyeWorld: ( target = V() ) => target.copy( EYE_LOCAL ).applyMatrix4( bones.head.matrixWorld ),
+		headQuaternion: ( target = new THREE.Quaternion() ) => bones.head.getWorldQuaternion( target ),
+		muzzleWorld( outPos = V(), outDir = V() ) {
+
+			markerModel.muzzle.getWorldPosition( outPos );
+			outDir.setFromMatrixColumn( marker.matrixWorld, 2 ).negate().normalize();
+			return outPos;
+
+		},
+		/** Family weights, body space eye and leg IK misses of the last pose, for a debug panel. */
+		debug: () => ( { weights: { ...poser.weights }, eyeBody: eye.clone(), legReachError: { ...reachErr } } ),
+	};
+
+}

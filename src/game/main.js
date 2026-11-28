@@ -100,7 +100,7 @@ async function start() {
 	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) byId[ e.playerId ].alive = false; } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
-	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0;
+	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
 	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3();
 	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
 
@@ -202,6 +202,8 @@ async function start() {
 		balls.update();
 		visor.update( dt, you.mover.state );
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
+		// A fixed outside camera, for checking bodies and marks (game.spectate).
+		if ( spectate ) { camera.position.fromArray( spectate.pos ); camera.lookAt( ...spectate.target ); camera.updateMatrixWorld(); }
 		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ) );
 
 		// The sun through the visor: where it is on screen, and whether cover hides it.
@@ -275,13 +277,18 @@ async function start() {
 	} );
 
 	const clock = new THREE.Clock();
-	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( ! stepped ) frame( dt ); } );
+	// Under a headless driver the display loop only shows the current state
+	// again: the driver owns the clock (game.advance).
+	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
 		bus, world, rules, ballistics, painter, marks, players, you, props, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
-		advance( seconds = 1, dt = 1 / 60 ) { stepped = true; for ( let t = 0; t < seconds - 1e-9; t += dt ) frame( dt ); },
+		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
+		// The scene pass is drawn once per three.js frame, and three only
+		// counts frames in its own loop, so the driver counts them here.
+		advance( seconds = 1, dt = 1 / 60 ) { stepped = true; for ( let t = 0; t < seconds - 1e-9; t += dt ) { renderer._nodes?.nodeFrame?.update(); frame( dt ); } },
 		measure: ( o ) => measureFrame( renderer, () => post.pipeline.render(), o ),
 		get time() { return time; },
 		ready: true,

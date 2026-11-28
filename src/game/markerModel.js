@@ -1,0 +1,123 @@
+// Procedural paintball marker: receiver, 0.36 m barrel, smoky hopper on top,
+// air tank at the back as the stock, grip frame, trigger and foregrip.
+// Local frame: barrel along -Z, up +Y, origin at the trigger grip.
+// Child markers: muzzle (barrel tip), gripR (trigger grip), gripL (foregrip
+// under the barrel start), butt (back of the tank, against the shoulder).
+// createMarkerHold() says how a body holds it: stock at the right shoulder,
+// barrel on the aim, or carried low across the chest, or raised when out.
+// Event bus: none. The mannequin parents `object` to the right hand.
+
+import * as THREE from 'three/webgpu';
+import { aimQuaternion, eulerQuat } from './mannequinIK.js';
+
+const BARREL = 0.36;
+
+export function createMarkerModel() {
+
+	const object = new THREE.Group();
+	object.name = 'marker';
+	const mat = ( color, metalness, roughness, extra = {} ) => new THREE.MeshStandardNodeMaterial( { color, metalness, roughness, ...extra } );
+	const body = mat( 0x262b33, 0.6, 0.35 ), dark = mat( 0x15171b, 0.2, 0.8 ), tank = mat( 0x3b424c, 0.85, 0.28 );
+	const hopperMat = mat( 0x3a4654, 0, 0.12, { transparent: true, opacity: 0.45, depthWrite: false } );
+	const add = ( geo, material, x, y, z, rx = 0 ) => {
+
+		const m = new THREE.Mesh( geo, material );
+		m.position.set( x, y, z );
+		m.rotation.x = rx;
+		m.castShadow = true;
+		object.add( m );
+		return m;
+
+	};
+
+	add( new THREE.BoxGeometry( 0.034, 0.07, 0.24 ), body, 0, 0.065, - 0.05 );
+	add( new THREE.CylinderGeometry( 0.014, 0.015, BARREL, 14 ), body, 0, 0.075, - 0.17 - BARREL / 2, Math.PI / 2 );
+	add( new THREE.CylinderGeometry( 0.042, 0.042, 0.24, 16 ), tank, 0, 0.045, 0.19, Math.PI / 2 );
+	add( new THREE.SphereGeometry( 0.042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), tank, 0, 0.045, 0.31, Math.PI / 2 );
+	add( new THREE.BoxGeometry( 0.03, 0.11, 0.045 ), dark, 0, - 0.02, 0.01, - 0.2 );
+	add( new THREE.BoxGeometry( 0.006, 0.03, 0.008 ), body, 0, 0.005, - 0.035, 0.3 );
+	add( new THREE.BoxGeometry( 0.004, 0.006, 0.06 ), body, 0, - 0.012, - 0.035 );
+	add( new THREE.BoxGeometry( 0.03, 0.08, 0.035 ), dark, 0, - 0.005, - 0.15 );
+	add( new THREE.CylinderGeometry( 0.018, 0.022, 0.03, 12 ), dark, 0, 0.11, - 0.04 );
+	const hopper = add( new THREE.SphereGeometry( 1, 18, 12 ), hopperMat, 0, 0.165, - 0.04 );
+	hopper.scale.set( 0.055, 0.06, 0.095 );
+	hopper.castShadow = false;
+
+	const point = ( name, x, y, z ) => {
+
+		const o = new THREE.Object3D();
+		o.name = name;
+		o.position.set( x, y, z );
+		object.add( o );
+		return o;
+
+	};
+
+	const muzzle = point( 'muzzle', 0, 0.075, - 0.17 - BARREL );
+	const gripR = point( 'gripR', 0, 0, 0 );
+	const gripL = point( 'gripL', 0, - 0.01, - 0.15 );
+	const butt = point( 'butt', 0, 0.045, 0.352 );
+	return { object, muzzle, gripR, gripL, butt, length: butt.position.z - muzzle.position.z };
+
+}
+
+const V = ( x, y, z ) => new THREE.Vector3( x, y, z );
+const DEG = Math.PI / 180, Z_AXIS = V( 0, 0, 1 );
+// Chest frame offsets: shoulder pocket for the butt, carry and "out" grips.
+const POCKET = V( - 0.07, 0.05, - 0.05 ), CARRY = V( 0.16, - 0.12, - 0.24 ), UP_AT = V( - 0.05, - 0.05, - 0.3 );
+// Wrist to knuckles direction of each hand in the marker frame, and on a planted palm.
+const HAND_AXIS = { R: V( 0, - 0.35, - 1 ).normalize(), L: V( 0, - 0.5, - 0.85 ).normalize() };
+const PLANT_AXIS = V( 0, - 0.25, - 1 ).normalize();
+
+/**
+ * Holding rules for a body whose rest hands are `arms[k] = { d, palm }`
+ * (wrist to fingers axis, palm normal). All maths in the body frame.
+ */
+export function createMarkerHold( model, arms ) {
+
+	const butt = model.butt.position.clone(), wrist = {}, rel = {}, _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+	const _v = new THREE.Vector3();
+	for ( const k of [ 'L', 'R' ] ) {
+
+		const palm = V( k === 'R' ? - 1 : 1, 0, 0 ), grip = ( k === 'R' ? model.gripR : model.gripL ).position;
+		wrist[ k ] = grip.clone().addScaledVector( palm, - 0.03 ).addScaledVector( HAND_AXIS[ k ], - 0.08 );
+		rel[ k ] = aimQuaternion( arms[ k ].d, arms[ k ].palm, HAND_AXIS[ k ], palm );
+
+	}
+
+	const plantQ = aimQuaternion( arms.L.d, arms.L.palm, PLANT_AXIS, V( 0, - 1, 0 ) );
+	return {
+		butt,
+		/**
+		 * Marker pose M = { pos, q } from the aim and the chest. o: { shoulder,
+		 * chestP, chestQ, aimPitch, yawRel, twist, carry, out, roll, offsets }.
+		 * offsets = { pull, lower, swayX, swayY, recoil } in the marker frame.
+		 */
+		place( M, o ) {
+
+			eulerQuat( o.aimPitch, o.yawRel, 0, M.q ).multiply( _q.setFromAxisAngle( Z_AXIS, o.roll ) );
+			M.pos.copy( butt ).applyQuaternion( M.q ).negate().add( _v.copy( POCKET ).applyQuaternion( o.chestQ ).add( o.shoulder ) );
+			M.pos.lerp( _v.copy( CARRY ).applyQuaternion( o.chestQ ).add( o.chestP ), o.carry );
+			M.q.slerp( eulerQuat( - 0.75, o.twist + 0.55, 0, _q2 ), o.carry );
+			M.pos.lerp( _v.copy( UP_AT ).applyQuaternion( o.chestQ ).add( o.shoulder ), o.out );
+			M.q.slerp( eulerQuat( 60 * DEG, 0.25 + o.twist, 0, _q2 ), o.out );
+			const f = o.offsets ?? {};
+			M.q.multiply( eulerQuat( ( f.swayY || 0 ) - ( f.lower || 0 ), f.swayX || 0, 0, _q ) );
+			M.pos.add( _v.set( 0, 0, ( f.pull || 0 ) + ( f.recoil || 0 ) ).applyQuaternion( M.q ) );
+			return M;
+
+		},
+		/** Wrist target of hand k for marker pose M. */
+		wrist: ( k, M, out ) => out.copy( wrist[ k ] ).applyQuaternion( M.q ).add( M.pos ),
+		/** Wrist target of a left palm planted on `point`. */
+		plantWrist: ( point, out ) => out.copy( PLANT_AXIS ).multiplyScalar( - 0.08 ).add( point ).add( _v.set( 0, 0.028, 0 ) ),
+		/** Hand rotation on the marker, blended toward a planted palm by `plant`. */
+		handQ: ( k, M, plant, out ) => {
+
+			out.multiplyQuaternions( M.q, rel[ k ] );
+			return plant > 0 ? out.slerp( plantQ, plant ) : out;
+
+		},
+	};
+
+}
