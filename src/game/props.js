@@ -4,23 +4,26 @@
 //   wall    low plywood barrier to vault: Infinitex plywood, PaintLayer
 //   panel   plywood barricade on posts: same
 //   net     safety netting on poles: a procedural mesh pattern, no paint
+//   target  white board on a post, rings every 5 cm, its own PaintLayer
 // Every painted prop takes mud too (applyPaint mud: true), so a muddy
 // shoulder or hand leaves a mark on it.
 // Returns `paintables`, keyed by collider id, for game/marks.js.
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, fract, abs, min, smoothstep, positionWorld } from 'three/tsl';
+import { uv, vec2, vec3, float, fract, abs, min, max, mix, length, smoothstep, fwidth, positionWorld, positionLocal } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
 import { createBunkerGeometry, createDeformer } from '../geo/bunker.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
-import { FIELD, groundHeight } from './field.js';
+import { FIELD, TARGET, groundHeight } from './field.js';
+import { BULL } from './range.js';
 import { mulberry } from '../paint/stamp.js';
 import { wearOutdoors, aboveGround } from './wear.js';
 
 const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6 };
+const BOARD = { family: 'plastic', intent: 'white corrugated plastic board of a shooting target', color: '#e9e7df', roughness: 0.55, orange_peel: 0.2, scratches: 0.3, scuffs: 0.3, dust: 0.3, swirl: 0.1 };
 const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin of an inflatable paintball bunker', color, roughness: 0.3, orange_peel: 0.5, scratches: 0.4, scuffs: 0.45, dust: 0.3, swirl: 0.2, seed } );
 
 // Resolution of the layers: metres per texel wanted for each kind of cover.
@@ -80,6 +83,33 @@ export function createProps( { scene, painter, colliders } ) {
 
 			paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: 'plywood' } );
 
+		} else if ( c.kind === 'target' ) {
+
+			// A board of the range: white, so paint of any colour reads on it,
+			// with a ring every 5 cm and a black centre the size of a ball's splat.
+			const [ w, h, d ] = c.size;
+			const box = createAtlasBox( w, h, d );
+			const size = atlasSize( box.metres, TEXEL.wood, 1024 );
+			const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
+			const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+			const ix = createMaterial( { ...BOARD, seed: seed ++ }, { coords: coords() } );
+			const r = length( positionLocal.xy ), px = fwidth( r ).add( 1e-4 );
+			const onRing = abs( fract( r.div( TARGET.ring ).add( 0.5 ) ).sub( 0.5 ) ).mul( TARGET.ring );
+			const rings = smoothstep( float( 0.002 ), px.mul( 1.5 ).add( 0.002 ), onRing ).oneMinus().mul( smoothstep( w / 2, w / 2 + 0.01, r ).oneMinus() ).mul( smoothstep( 0.03, 0.04, r ) );
+			const ink = max( rings, smoothstep( float( BULL ).sub( px ), float( BULL ).add( px ), r ).oneMinus() );
+			ix.material.colorNode = mix( ix.material.colorNode, vec3( 0.02, 0.02, 0.025 ), ink.mul( 0.92 ) );
+			applyPaint( ix, layer, { coords: coords(), profile: 'plastic' } );
+			const mesh = new THREE.Mesh( box.geometry, ix.material );
+			mesh.position.set( c.center.x, c.center.y, c.center.z );
+			mesh.rotation.y = c.yaw;
+			mesh.castShadow = mesh.receiveShadow = true;
+			scene.add( mesh );
+			const post = new THREE.Mesh( new THREE.BoxGeometry( 0.05, c.lift + h + 0.3, 0.05 ), postMat );
+			post.position.set( 0, - ( c.lift + 0.3 ) / 2, - d / 2 - 0.03 );
+			post.castShadow = post.receiveShadow = true;
+			mesh.add( post );
+			paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: 'plastic' } );
+
 		}
 
 	}
@@ -93,18 +123,25 @@ export function createProps( { scene, painter, colliders } ) {
 }
 
 // Netting: a knotless diamond mesh drawn as a pattern on four sheets, on
-// wooden poles. Alpha tested, so it costs one draw.
+// wooden poles. The mesh is 4.5 cm wide, so past a few metres it is finer
+// than a pixel. A pattern cut by an alpha test then beats against the pixel
+// grid as moire. So the lines are widened by the size of a pixel, and where
+// a pixel covers most of a cell the pattern gives way to its mean cover: up
+// close a net, far away a veil. That needs blending, not an alpha test.
 function createNets() {
 
 	const { halfX: X, halfZ: Z } = FIELD, H = 3.4;
 	const group = new THREE.Group();
-	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5, transparent: false } );
-	const cell = 0.045;
+	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, transparent: true, depthWrite: false } );
+	const cell = 0.045, THREAD = 0.05, COVER = 0.19; // half width of a thread in cells, and the share of a cell the threads cover
 	const g = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ).div( cell );
-	const d1 = abs( fract( g.x.add( g.y ) ).sub( 0.5 ) ), d2 = abs( fract( g.x.sub( g.y ) ).sub( 0.5 ) );
-	const line = smoothstep( 0.07, 0.03, min( d1, d2 ) );
+	const a = g.x.add( g.y ), b = g.x.sub( g.y );
+	const d1 = abs( fract( a ).sub( 0.5 ) ), d2 = abs( fract( b ).sub( 0.5 ) );
+	const px = max( fwidth( a ), fwidth( b ) ); // cells under one pixel
+	const soft = px.mul( 0.75 ).add( 0.02 );
+	const line = smoothstep( float( THREAD ).sub( soft ), float( THREAD ).add( soft ), min( d1, d2 ) ).oneMinus();
 	mat.colorNode = vec3( 0.03, 0.05, 0.04 );
-	mat.opacityNode = line;
+	mat.opacityNode = mix( line, float( COVER ), smoothstep( 0.25, 0.7, px ) );
 	const pole = new THREE.MeshStandardNodeMaterial( { color: 0x4a3a2a, roughness: 0.9 } );
 	const side = ( len, x, z, ry ) => {
 

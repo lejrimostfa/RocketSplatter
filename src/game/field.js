@@ -60,13 +60,35 @@ const LAYOUT = [
 	{ id: 'slitR', kind: 'panel', x: SLIT.x + SLIT.gap / 2 + SLIT.w / 2, z: SLIT.z, w: SLIT.w, h: SLIT.h, d: 0.04, yaw: 0 },
 ];
 
-export function buildColliders() {
+// The target range: no rivals, a few pieces of cover to practise on, and
+// boards at known distances from the spawn. Two more boards are placed for
+// the shots that need the body: one seen only through the slit, one seen
+// only by leaning past the right edge of the barricade.
+// `label` is what the score calls the board. `lift` is the height of its
+// lower edge: the centre of every board is 1.3 m up.
+export const TARGET = { w: 0.6, h: 0.6, d: 0.03, lift: 1.0, ring: 0.05 };
+const board = ( id, label, x, z ) => ( { id, kind: 'target', label, x, z, w: TARGET.w, h: TARGET.h, d: TARGET.d, yaw: 0, lift: TARGET.lift } );
+const KEEP = [ 'bunkerA', 'lowWall', 'barricade', 'slitL', 'slitR' ];
+const RANGE_LAYOUT = [
+	...LAYOUT.filter( ( o ) => KEEP.includes( o.id ) ),
+	board( 'target8', '8 m', - 0.5, 4.2 ),
+	board( 'target12', '12 m', 2.0, 0.4 ),
+	board( 'target16', '16 m', - 2.2, - 3.7 ),
+	board( 'target20', '20 m', 1.8, - 7.6 ),
+	board( 'target25', '25 m', 3.6, - 12.4 ),
+	board( 'targetSlit', 'through the slit', SLIT.x, - 5.5 ),
+	board( 'targetEdge', 'past the barricade', 6.2, - 2.0 ),
+];
+
+/** @param {'match'|'range'} [mode] */
+export function buildColliders( mode = 'match' ) {
 
 	const out = [];
-	for ( const o of LAYOUT ) {
+	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) {
 
 		const y = groundHeight( o.x, o.z );
-		if ( o.kind === 'bunker' ) out.push( { id: o.id, kind: o.kind, type: 'cyl', center: { x: o.x, y: y - 0.03, z: o.z }, radius: o.radius, height: o.height, surface: 'vinyl', soft: true, color: o.color } );
+		if ( o.kind === 'target' ) out.push( { id: o.id, kind: o.kind, label: o.label, type: 'box', center: { x: o.x, y: y + o.lift + o.h / 2, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plastic', vaultable: false, size: [ o.w, o.h, o.d ], lift: o.lift } );
+		else if ( o.kind === 'bunker' ) out.push( { id: o.id, kind: o.kind, type: 'cyl', center: { x: o.x, y: y - 0.03, z: o.z }, radius: o.radius, height: o.height, surface: 'vinyl', soft: true, color: o.color } );
 		else out.push( { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: y + o.h / 2 - 0.02, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plywood', vaultable: !! o.vaultable, size: [ o.w, o.h, o.d ] } );
 
 	}

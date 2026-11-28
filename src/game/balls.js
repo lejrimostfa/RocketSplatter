@@ -19,6 +19,10 @@ export function createBalls( { scene, ballistics } ) {
 	mesh.castShadow = false;
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3(), z = new THREE.Vector3( 0, 0, 1 ), c = new THREE.Color();
 	const hide = new THREE.Matrix4().makeScale( 0, 0, 0 );
+	// The colour buffer must exist before the shaders are compiled, which is
+	// before the first ball flies. Without it the material is built with no
+	// instance colour and every ball is drawn white.
+	for ( let i = 0; i < pool.length; i ++ ) { mesh.setMatrixAt( i, hide ); mesh.setColorAt( i, c.set( 0xffffff ) ); }
 	scene.add( mesh );
 
 	function update( camera ) {

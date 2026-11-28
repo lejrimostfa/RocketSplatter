@@ -46,8 +46,12 @@ import { createDemo } from './demo.js';
 import { turnBody } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit } from './markerClearance.js';
+import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
+import { createRange } from './range.js';
+import { BOT_DEFAULTS } from '../ai/botParams.js';
 
-const PAINT = { home: 0xffd400, away: 0xff2a86 };
+// Each team fires paint of its own colour: the green team green, the red team red.
+const PAINT = { home: 0x55e62e, away: 0xff2a1a };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 
 try { await start(); } catch ( e ) {
@@ -75,7 +79,9 @@ async function start() {
 	if ( query.get( 'sky' ) !== 'off' ) await loadPhotoSky( 'meadow_2' ).then( ( p ) => { daylight.usePhoto( p ); daylight.set( { azimuth: 25 } ); }, ( e ) => console.warn( 'Photo sky not loaded, the analytic sky stays.', e ) );
 
 	// Simulation.
-	const colliders = buildColliders();
+	// ?range: the target range. Same field, a few pieces of cover, boards, no rivals.
+	const mode = query.has( 'range' ) ? 'range' : 'match';
+	const colliders = buildColliders( mode );
 	const world = createWorld( { groundAt, colliders } );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
 	const rules = createRules( { bus } );
@@ -114,11 +120,15 @@ async function start() {
 	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
 	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
-	const players = [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
+	const players = mode === 'range' ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
 	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
+	// On the range nobody is left to beat. A side that never loses and no
+	// clock keep the round live, so the marker fires as in a match.
+	if ( mode === 'range' ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
+	const range = mode === 'range' ? createRange( { bus, colliders, localId: you.id } ) : null;
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
-	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
+	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
 	const balls = createBalls( { scene, ballistics } );
 
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
@@ -129,7 +139,7 @@ async function start() {
 	const stockLength = ( p ) => p.mannequin.markerModel?.butt?.position.z ?? 0.35;
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
-	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ) } );
+	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), mode } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onLockRefused: () => hud.setNotice( 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' ) } );
 	const ear = new THREE.Vector3();
@@ -364,7 +374,7 @@ async function start() {
 	}
 
 	// Settings: camera comfort, calibration of the paintball, rules.
-	const settings = { stats: true, dot: false, sun: daylight.state.elevation };
+	const settings = { stats: true, dot: false, sun: daylight.state.elevation, rivals: DEFAULT_SKILL };
 	const gui = new GUI( { title: 'Settings (Tab)' } );
 	const fCam = gui.addFolder( 'Camera' );
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
@@ -395,6 +405,9 @@ async function start() {
 	fBall.add( bp, 'mass', 0.0025, 0.004, 0.0001 ).name( 'mass kg' );
 	fBall.add( bp.wind, 'x', - 8, 8, 0.1 ).name( 'wind across m/s' );
 	fBall.add( bp.wind, 'z', - 8, 8, 0.1 ).name( 'wind along m/s' );
+	// The level takes effect at once: the bots read their limits every frame.
+	const setRivals = ( v ) => { settings.rivals = v; for ( const { brain } of bots ) Object.assign( brain.params, BOT_DEFAULTS, BOT_SKILL[ v ] ); };
+	gui.add( settings, 'rivals', Object.keys( BOT_SKILL ) ).name( 'rivals' ).onChange( setRivals ).listen();
 	const fRules = gui.addFolder( 'Rules' );
 	fRules.add( rules.config, 'maskHitEliminates' ).name( 'mask hit eliminates' );
 	fRules.add( rules.config, 'markerHitCounts' ).name( 'marker hit counts' );
@@ -428,7 +441,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
+		bus, world, rules, ballistics, painter, marks, players, you, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },

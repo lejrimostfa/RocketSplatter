@@ -5,7 +5,14 @@
 //   playerEliminated   a full-width banner for the local player, a short
 //                      line for the others
 
-export function createHud( { bus, localId, names = {} } ) {
+export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
+
+	// The other mode is one click away. The page reloads: the field is built at load.
+	const other = new URLSearchParams( location.search );
+	if ( mode === 'range' ) other.delete( 'range' ); else other.set( 'range', '' );
+	const href = location.pathname + ( [ ...other ].length ? '?' + other.toString().replace( /=(&|$)/g, '$1' ) : '' );
+	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">${ mode === 'range' ? 'Back to the match against the rivals' : 'Target range: boards at 8 to 25 m, no rivals' }</a>`;
+	const cm = ( m ) => ( m * 100 ).toFixed( m < 0.1 ? 1 : 0 ) + ' cm';
 
 	const root = document.createElement( 'div' );
 	root.id = 'hud';
@@ -16,7 +23,9 @@ export function createHud( { bus, localId, names = {} } ) {
 		<div class="banner"></div>
 		<div class="stats"></div>
 		<div class="notice" style="display:none;position:absolute;left:50%;top:56px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.6);color:#f4e8c8;font:13px/1.4 system-ui,sans-serif;text-align:center"></div>
-		<div class="start"><b>RocketSplatter</b><span>Click to play</span>
+		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
+		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Hold right mouse or G: sight along the marker. Q E: lean (A E on AZERTY). C: crouch. R: ${ mode === 'range' ? 'clear the boards' : 'new round' }</div>
+		<div class="start"><b>RocketSplatter</b><span>${ mode === 'range' ? 'Target range. Click to start' : 'Click to play' }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse sight along the marker<br>V wipe the visor, R new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
@@ -35,7 +44,11 @@ export function createHud( { bus, localId, names = {} } ) {
 
 	}
 
+	const score = q( '.score' );
 	const offs = [
+		// The target range (range.js): one line per hit, and the running score.
+		bus.on( 'targetHit', ( e ) => line( `${ e.bull ? 'Centre' : cm( e.offset ) + ' off' }, ${ e.label }, from ${ e.distance.toFixed( 1 ) } m`, e.bull ? 'good' : '' ) ),
+		bus.on( 'rangeScoreChanged', ( e ) => { score.textContent = e.shots ? `${ e.shots } shots, ${ e.hits } on a board (${ Math.round( 100 * e.hits / e.shots ) } %)` + ( e.hits ? `, mean ${ cm( e.meanOffset ) } off centre, best ${ cm( e.bestOffset ) }, ${ e.bulls } in the centre` : '' ) : 'Boards at 8, 12, 16, 20 and 25 m. One through the slit on the left, one past the barricade on the right.'; } ),
 		bus.on( 'roundStarting', ( e ) => { top.textContent = `Round starts in ${ Math.ceil( e.countdown ) }`; banner.className = 'banner'; } ),
 		bus.on( 'roundStarted', () => { top.textContent = 'Game on'; setTimeout( () => { if ( top.textContent === 'Game on' ) top.textContent = ''; }, 1800 ); } ),
 		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. R for a new round' : `Round over: ${ e.winner } wins. R for a new round`; } ),
