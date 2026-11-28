@@ -23,13 +23,54 @@ const sub = ( a, b ) => REST[ a ].clone().sub( REST[ b ] );
 const LEG_AXES = { L: [ sub( 'shinL', 'thighL' ), sub( 'footL', 'shinL' ) ], R: [ sub( 'shinR', 'thighR' ), sub( 'footR', 'shinR' ) ] };
 const EYE_LOCAL = EYE.clone().sub( REST.head ), _eyeBody = new THREE.Vector3();
 
-/**
- * @param {{ hideHead?: boolean, markerModel?: ReturnType<typeof createMarkerModel>, params?: object }} [o]
- *   params: the mover's params (step length, speeds), MOVEMENT_DEFAULTS by default.
- */
-export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS } = {} ) {
+// Normal of triangle `face` of an indexed geometry.
+function faceNormal( g, face, out ) {
 
-	const { geometry, atlasMetres, segments, anchors } = buildMannequinGeometry( { hideHead } );
+	const i = g.index.array, p = g.attributes.position, a = V().fromBufferAttribute( p, i[ face * 3 ] ), b = V().fromBufferAttribute( p, i[ face * 3 + 1 ] ), c = V().fromBufferAttribute( p, i[ face * 3 + 2 ] );
+	return out.subVectors( b, a ).cross( c.sub( a ) ).normalize();
+
+}
+
+// The contact points of the tubes (seat, knees, shoulders), found again on a
+// skin. A point of the game's rest pose is taken through the inverse fit of
+// every joint. The joint that lands it nearest to the modelled surface is
+// the one it belongs to, and the point is put on that surface.
+function skinAnchors( skin, anchors ) {
+
+	const out = {}, m = new THREE.Matrix4(), p = V(), hit = {};
+	const inv = skin.fit.map( ( j ) => { const a = j.matrix; return new THREE.Matrix4().set( a[ 0 ], a[ 1 ], a[ 2 ], a[ 3 ], a[ 4 ], a[ 5 ], a[ 6 ], a[ 7 ], a[ 8 ], a[ 9 ], a[ 10 ], a[ 11 ], 0, 0, 0, 1 ).invert(); } );
+	for ( const [ name, at ] of Object.entries( anchors ) ) {
+
+		let best = Infinity, point = null, face = - 1;
+		for ( const k of inv ) { const h = skin.bvh.closestPointToPoint( p.copy( at.point ).applyMatrix4( k ), hit ); if ( h && h.distance < best ) { best = h.distance; point = h.point.clone(); face = h.faceIndex; } }
+		out[ name ] = point ? { ...at, point, normal: faceNormal( skin.geometry, face, V() ) } : at;
+
+	}
+
+	return out;
+
+}
+
+/**
+ * @param {{ hideHead?: boolean, markerModel?: ReturnType<typeof createMarkerModel>, params?: object, skin?: object }} [o]
+ *   params: the mover's params (step length, speeds), MOVEMENT_DEFAULTS by default.
+ *   skin: a generated body (paintballer.js). It is drawn in place of the
+ *   tubes, on the same bones. Each of its joints rides the logical bone it
+ *   stands for, with its fit as bind matrix.
+ */
+export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS, skin = null } = {} ) {
+
+	const tubes = buildMannequinGeometry( { hideHead } ), { segments } = tubes;
+	let { geometry, atlasMetres, anchors } = tubes;
+	if ( skin ) {
+
+		// First person: the same surface without the head's triangles.
+		geometry = skin.geometry;
+		if ( hideHead ) { geometry = skin.geometry.clone(); geometry.setIndex( new THREE.BufferAttribute( skin.headlessIndex, 1 ) ); }
+		atlasMetres = skin.atlasMetres;
+
+	}
+
 	const root = new THREE.Group(), bones = {}, list = [], P = {}, Q = {}, OFF = {};
 	root.name = 'mannequin';
 	for ( const [ name, parent, rest ] of BONES ) {
@@ -49,8 +90,12 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	root.add( mesh );
 	root.updateMatrixWorld( true );
 	const skeleton = new THREE.Skeleton( list );
-	mesh.bind( skeleton );
 	const restWorld = skeleton.boneInverses.map( ( m ) => m.clone().invert() ), boneIdx = Object.fromEntries( list.map( ( b, i ) => [ b.name, i ] ) );
+	// Bind matrices of the skin: the fit of a joint, then into its bone's rest frame.
+	const skinInv = skin ? skin.fit.map( ( j ) => { const a = j.matrix; return new THREE.Matrix4().set( a[ 0 ], a[ 1 ], a[ 2 ], a[ 3 ], a[ 4 ], a[ 5 ], a[ 6 ], a[ 7 ], a[ 8 ], a[ 9 ], a[ 10 ], a[ 11 ], 0, 0, 0, 1 ).premultiply( skeleton.boneInverses[ boneIdx[ j.bone ] ] ); } ) : null;
+	if ( skin ) mesh.bind( new THREE.Skeleton( skin.fit.map( ( j ) => bones[ j.bone ] ), skinInv ), new THREE.Matrix4() );
+	else mesh.bind( skeleton );
+	if ( skin ) anchors = skinAnchors( skin, anchors );
 	const marker = markerModel.object, hold = createMarkerHold( markerModel, ARMS );
 	bones.handR.add( marker );
 
@@ -245,6 +290,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	 */
 	function restFromWorld( part, worldPoint, worldDir ) {
 
+		if ( skin ) return skinFromWorld( part, worldPoint, worldDir );
 		const cand = partSegs[ part ];
 		if ( ! cand ) return null;
 		const point = V(), normal = V();
@@ -259,6 +305,31 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		t.m.copy( bones[ bone ].matrixWorld ).invert().premultiply( restWorld[ boneIdx[ bone ] ] );
 		return { point, normal, dir: worldDir ? V().copy( worldDir ).transformDirection( t.m ) : null };
+
+	}
+
+	// The skin's version: the hit is taken back to the modelled pose through
+	// each joint of the part that was hit, and the joint that lands nearest
+	// to the modelled surface wins. The point is then put on that surface.
+	const partBones = {}, hitTarget = {};
+	for ( const [ part, bone ] of CAPSULES ) ( partBones[ part ] ??= new Set() ).add( bone );
+	function skinFromWorld( part, worldPoint, worldDir ) {
+
+		const set = partBones[ part ];
+		if ( ! set ) return null;
+		let best = Infinity, point = null, face = - 1, joint = - 1;
+		for ( let j = 0; j < skin.fit.length; j ++ ) {
+
+			if ( ! set.has( skin.fit[ j ].bone ) ) continue;
+			t.m.multiplyMatrices( bones[ skin.fit[ j ].bone ].matrixWorld, skinInv[ j ] ).invert();
+			const h = skin.bvh.closestPointToPoint( t.v.copy( worldPoint ).applyMatrix4( t.m ), hitTarget );
+			if ( h && h.distance < best ) { best = h.distance; point = h.point.clone(); face = h.faceIndex; joint = j; }
+
+		}
+
+		if ( ! point ) return null;
+		t.m.multiplyMatrices( bones[ skin.fit[ joint ].bone ].matrixWorld, skinInv[ joint ] ).invert();
+		return { point, normal: faceNormal( skin.geometry, face, V() ), dir: worldDir ? V().copy( worldDir ).transformDirection( t.m ) : null };
 
 	}
 

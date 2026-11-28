@@ -1,0 +1,171 @@
+{
+ "eye": [
+  0,
+  1.725,
+  -0.1
+ ],
+ "bones": [
+  {
+   "name": "pelvis",
+   "parent": null,
+   "rest": [
+    0,
+    1.04,
+    0
+   ]
+  },
+  {
+   "name": "belly",
+   "parent": "pelvis",
+   "rest": [
+    0,
+    1.13,
+    0
+   ]
+  },
+  {
+   "name": "chest",
+   "parent": "belly",
+   "rest": [
+    0,
+    1.28,
+    0
+   ]
+  },
+  {
+   "name": "neck",
+   "parent": "chest",
+   "rest": [
+    0,
+    1.53,
+    0
+   ]
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "rest": [
+    0,
+    1.62,
+    0
+   ]
+  },
+  {
+   "name": "pack",
+   "parent": "pelvis",
+   "rest": [
+    0,
+    1.1,
+    0.12
+   ]
+  },
+  {
+   "name": "upperArmL",
+   "parent": "chest",
+   "rest": [
+    -0.215,
+    1.47,
+    0
+   ]
+  },
+  {
+   "name": "lowerArmL",
+   "parent": "upperArmL",
+   "rest": [
+    -0.2670944533000791,
+    1.1745576740963375,
+    0
+   ]
+  },
+  {
+   "name": "handL",
+   "parent": "lowerArmL",
+   "rest": [
+    -0.31397946127015025,
+    0.9086595807830413,
+    0
+   ]
+  },
+  {
+   "name": "thighL",
+   "parent": "pelvis",
+   "rest": [
+    -0.1,
+    1.02,
+    0
+   ]
+  },
+  {
+   "name": "shinL",
+   "parent": "thighL",
+   "rest": [
+    -0.105,
+    0.56,
+    0
+   ]
+  },
+  {
+   "name": "footL",
+   "parent": "shinL",
+   "rest": [
+    -0.11,
+    0.09,
+    0
+   ]
+  },
+  {
+   "name": "upperArmR",
+   "parent": "chest",
+   "rest": [
+    0.215,
+    1.47,
+    0
+   ]
+  },
+  {
+   "name": "lowerArmR",
+   "parent": "upperArmR",
+   "rest": [
+    0.2670944533000791,
+    1.1745576740963375,
+    0
+   ]
+  },
+  {
+   "name": "handR",
+   "parent": "lowerArmR",
+   "rest": [
+    0.31397946127015025,
+    0.9086595807830413,
+    0
+   ]
+  },
+  {
+   "name": "thighR",
+   "parent": "pelvis",
+   "rest": [
+    0.1,
+    1.02,
+    0
+   ]
+  },
+  {
+   "name": "shinR",
+   "parent": "thighR",
+   "rest": [
+    0.105,
+    0.56,
+    0
+   ]
+  },
+  {
+   "name": "footR",
+   "parent": "shinR",
+   "rest": [
+    0.11,
+    0.09,
+    0
+   ]
+  }
+ ]
+}

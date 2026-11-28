@@ -5,7 +5,7 @@
 // Event bus: none here. The mover emits its own events.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2 } from 'three/tsl';
+import { uv, vec2, vec3, float, attribute, texture, mix, max, smoothstep, normalMap } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
 import { PAINT } from './teams.js';
@@ -24,15 +24,34 @@ export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 } };
 // body: { createMannequin, createMarkerModel }, the real one or the stub.
 // hideHead: the local player's head is left out, the camera sits there.
 // An outside camera wants it back (?head in the URL).
-export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body } ) {
+// The generated body brings its own textures. The jersey was made green:
+// the red team gets its colour by swapping the red and green of the texels
+// where green leads, which touches the jersey and nothing else.
+function skinMaterial( skin, team ) {
+
+	const m = new THREE.MeshPhysicalNodeMaterial();
+	const at = attribute( 'uvTex', 'vec2' ), T = skin.textures;
+	const c = texture( T.map, at ).rgb;
+	const lead = smoothstep( 0.04, 0.16, c.g.sub( max( c.r, c.b ) ) );
+	m.colorNode = team === 'away' ? mix( c, vec3( c.g, c.r.mul( 0.55 ), c.b.mul( 0.5 ) ), lead ) : c;
+	const orm = T.roughnessMap ? texture( T.roughnessMap, at ) : null;
+	m.roughnessNode = orm ? orm.g.max( 0.35 ) : float( 0.8 );
+	m.metalnessNode = float( 0 );
+	if ( T.normalMap ) m.normalNode = normalMap( texture( T.normalMap, at ) );
+	return m;
+
+}
+
+// skin: the generated body (paintballer.js), or null for the tubes of the mannequin.
+export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body, skin = null } ) {
 
 	const mover = createMover( { id, bus, world, params: MOVER_PARAMS, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
-	const mannequin = body.createMannequin( { hideHead, markerModel: body.createMarkerModel( { ballColor: PAINT[ team ] ?? PAINT.home } ) } );
+	const mannequin = body.createMannequin( { hideHead, skin, markerModel: body.createMarkerModel( { ballColor: PAINT[ team ] ?? PAINT.home } ) } );
 	const size = atlasSize( mannequin.atlasMetres, 0.004, 1024 );
 	const layer = painter.createLayer( { name: `uniform_${ id }`, geometry: mannequin.geometry, ...size } );
 	const coords = () => uv().mul( vec2( mannequin.atlasMetres[ 0 ], mannequin.atlasMetres[ 1 ] ) );
 	const [ warp, weft ] = UNIFORMS[ team ] ?? UNIFORMS.home;
-	const ix = createMaterial( jersey( warp, weft, seed ), { coords: coords() } );
+	const ix = skin ? { material: skinMaterial( skin, team ) } : createMaterial( jersey( warp, weft, seed ), { coords: coords() } );
 	applyPaint( ix, layer, { coords: coords(), profile: 'fabric', mud: true, mudColor: '#4a3826' } );
 	mannequin.setMaterial( ix.material );
 	scene.add( mannequin.root );
