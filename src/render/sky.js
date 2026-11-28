@@ -2,7 +2,10 @@
 // light (PMREM), and one sun with a shadow map.
 // The sky is a plain gradient with a sun glow, not a scattering model: it
 // only has to light the scene like an ordinary day and stay cheap.
-// Event bus: none. setSun() and setOvercast() are called by the page.
+// usePhoto() swaps it for a photographed sky (photoSky.js): the picture
+// and its light replace the gradient, the sun takes the height it has in
+// the picture, and the picture turns so the two suns agree.
+// Event bus: none. set() and usePhoto() are called by the page.
 
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, vec3, float, mix, max, pow, smoothstep, positionWorldDirection, dot, exp } from 'three/tsl';
@@ -56,6 +59,7 @@ export function createDaylight( { renderer, scene, shadowSize = 2048, shadowRang
 	scene.add( sun, sun.target );
 
 	const state = { elevation: 48, azimuth: 35, overcast: 0, night: 0, focus: new THREE.Vector3() };
+	let photo = null;
 
 	function refreshEnvironment() {
 
@@ -68,6 +72,8 @@ export function createDaylight( { renderer, scene, shadowSize = 2048, shadowRang
 
 	function apply() {
 
+		// A photographed sky fixes the height of the sun. Its azimuth stays free.
+		if ( photo ) { state.elevation = photo.meta.sunElevation; state.overcast = 0; state.night = 0; photo.setAzimuth( state.azimuth ); }
 		const el = THREE.MathUtils.degToRad( state.elevation ), az = THREE.MathUtils.degToRad( state.azimuth );
 		const dir = new THREE.Vector3( Math.cos( el ) * Math.sin( az ), Math.sin( el ), Math.cos( el ) * Math.cos( az ) );
 		u.sunDir.value.copy( dir );
@@ -87,7 +93,17 @@ export function createDaylight( { renderer, scene, shadowSize = 2048, shadowRang
 
 	return {
 		sun, state, uniforms: u, sky,
+		get photo() { return photo; },
 		set( partial ) { Object.assign( state, partial ); apply(); },
+		// p: from loadPhotoSky(). null goes back to the analytic sky.
+		usePhoto( p ) {
+
+			photo = p;
+			scene.backgroundNode = p ? p.skyNode( positionWorldDirection ) : sky( positionWorldDirection );
+			skyScene.backgroundNode = p ? p.envNode( positionWorldDirection ) : sky( positionWorldDirection );
+			apply();
+
+		},
 		// Keeps the shadow box centred on the action without redoing the sky.
 		follow( point ) {
 

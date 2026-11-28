@@ -80,9 +80,11 @@ export function createProps( { scene, painter, colliders } ) {
 
 	}
 
-	scene.add( createNets(), createTrees() );
+	// The stand-in woodland. main.js swaps it for real firs (trees.js).
+	const woodland = createTrees();
+	scene.add( createNets(), woodland );
 	scene.updateMatrixWorld( true );
-	return { paintables, deformers, update( dt ) { for ( const d of deformers ) d.update( dt ); } };
+	return { paintables, deformers, woodland, update( dt ) { for ( const d of deformers ) d.update( dt ); } };
 
 }
 

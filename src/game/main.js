@@ -15,6 +15,7 @@ import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { createBus } from '../core/bus.js';
 import { createStage, measureFrame } from '../render/stage.js';
 import { createDaylight } from '../render/sky.js';
+import { loadPhotoSky } from '../render/photoSky.js';
 import { Painter } from '../paint/paintLayer.js';
 import { paintClock } from '../paint/applyPaint.js';
 import { createWorld } from '../sim/world.js';
@@ -28,6 +29,7 @@ import { buildColliders, groundAt, SPAWNS } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
+import { createFirs } from './trees.js';
 import { createMarks } from './marks.js';
 import { createPlayer } from './players.js';
 import { createBalls } from './balls.js';
@@ -63,6 +65,9 @@ async function start() {
 	const bus = createBus();
 	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048 } );
 	daylight.set( { elevation: 55, azimuth: - 128 } );
+	// A photographed sky when its files are there (tools/bakeSky.py).
+	// ?sky=off keeps the analytic one.
+	if ( query.get( 'sky' ) !== 'off' ) await loadPhotoSky( 'meadow_2' ).then( ( p ) => { daylight.usePhoto( p ); daylight.set( { azimuth: 25 } ); }, ( e ) => console.warn( 'Photo sky not loaded, the analytic sky stays.', e ) );
 
 	// Simulation.
 	const colliders = buildColliders();
@@ -76,6 +81,17 @@ async function start() {
 	const ground = createGround( { scene, painter } );
 	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders } );
 	const props = createProps( { scene, painter, colliders } );
+	// Real firs replace the stand-in woodland when their file is there
+	// (tools/exportTrees.py). ?trees=off keeps the stand-ins.
+	let firs = null;
+	if ( query.get( 'trees' ) !== 'off' ) {
+
+		await step( 'Planting the wood' );
+		firs = await createFirs().catch( ( e ) => { console.warn( 'Firs not loaded, the stand-in trees stay.', e ); return null; } );
+		if ( firs ) { props.woodland.removeFromParent(); scene.add( firs.group ); }
+
+	}
+
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 
 	await step( 'Building the players' );
@@ -281,7 +297,7 @@ async function start() {
 	}
 
 	// Settings: camera comfort, calibration of the paintball, rules.
-	const settings = { stats: true, dot: false, sun: 55 };
+	const settings = { stats: true, dot: false, sun: daylight.state.elevation };
 	const gui = new GUI( { title: 'Settings (Tab)' } );
 	const fCam = gui.addFolder( 'Camera' );
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
@@ -299,7 +315,8 @@ async function start() {
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
-	fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
+	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
+	if ( daylight.photo ) sunHeight.disable(); // the picture of the sky fixes it
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
@@ -344,7 +361,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, props, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
+		bus, world, rules, ballistics, painter, marks, players, you, props, firs, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },

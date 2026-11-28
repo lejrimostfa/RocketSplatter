@@ -5,3 +5,5 @@ out
 *.log
 # Reference screenshots of other games. Local only, never published.
 docs/reference/
+# Downloaded source assets (Poly Haven and others). Large, fetched by tools/fetchPolyhaven.py.
+assets/source/

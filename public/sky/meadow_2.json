@@ -1,0 +1,11 @@
+{
+ "name": "meadow_2",
+ "source": "https://polyhaven.com/a/meadow_2",
+ "licence": "CC0 1.0",
+ "sky": "meadow_2_sky.jpg",
+ "environment": "meadow_2_env.jpg",
+ "sunPhi": 0.63119,
+ "sunElevation": 26.98,
+ "scale": 1.6815,
+ "sunCap": 24.0
+}

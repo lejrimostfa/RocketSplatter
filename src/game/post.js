@@ -191,7 +191,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		}
 
 		// Adapt: the eye of a camera closes fast and opens slowly.
-		const want = S.autoExposure ? THREE.MathUtils.clamp( S.exposureKey / measured, 0.6, 2.2 ) : 1;
+		const want = S.autoExposure ? THREE.MathUtils.clamp( S.exposureKey / measured, 0.6, 3.6 ) : 1;
 		exposure += ( want - exposure ) * Math.min( 1, dt * ( want < exposure ? 2.6 : 0.9 ) );
 		u.exposure.value = exposure;
 

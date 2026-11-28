@@ -139,7 +139,10 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
 - The ground layer is 1.8 cm per texel: a footprint reads as a sole-sized print without tread.
 - Mud lane: Infinitex's mud is a drying, cracked mud. A churned wet lane would need its own mode.
-- Trees, nets and grass are simple geometry, not Infinitex.
+- Sky: a photographed sky (Poly Haven `meadow_2`, CC0) is the picture behind the scene and the light of the scene. `tools/bakeSky.py` turns the HDRI into two JPGs that hold radiance (3 MB and 60 KB) and scales it to the level of the analytic sky. The sun takes its height in the picture, 27 degrees, and the picture turns so the two suns agree. `?sky=off` keeps the analytic sky.
+- Woodland: 56 real firs (Poly Haven `fir_tree_01`, CC0, three scanned trees), exported by `tools/exportTrees.py` into one 15 MB file. The 14 nearest the nets use the 30 to 70 thousand triangle models and cast shadows, the others a decimated copy. 1.36 million triangles in all, about 0.95 ms per frame at 1600x900. `?trees=off` keeps the stand-in trees. Layout unit tested (`src/game/trees.js`).
+- Sources are fetched by `tools/fetchPolyhaven.py` into `assets/source/` (470 MB, not committed).
+- Nets and grass are simple geometry, not Infinitex.
 - Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
 - Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
 - The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
@@ -148,6 +151,8 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Sound: unit tested and rendered offline by its author, never heard by a person in the game. Two reels were left in the session scratchpad.
 - Play by a human with mouse and keyboard: every check above was scripted. Feel, bot difficulty and motion comfort are untuned.
 - Poses seen only in a few screenshots: prone, crawl, knee slide, the hands on the grips.
+- The sun now stands behind the home side (azimuth 25, height 27 degrees). The away side looks toward it. Not play tested for fairness.
+- The firs do not move in the wind, and no one walked close to one: bark and needles were only seen from the field.
 - The look of the lens and the sensor was judged on six stills against two reference frames, never in motion and never by a player. The cost above is from a hidden browser pane with other work on the GPU.
 - WebGL2 fallback (`?webgl`), other GPUs, other browsers.
 - Wet to dry over minutes, and long matches.
