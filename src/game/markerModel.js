@@ -1,89 +1,21 @@
 // Procedural paintball marker: receiver, 0.36 m barrel with a ported tip,
 // a smoked hopper on top with its load of paintballs showing through, air
 // tank at the back as the stock, grip frame, trigger with its guard, and a
-// foregrip. The balls are glossy shells in the team's colour. Each one is
-// shaded by its neighbours: dark where it touches the heap, lit where it
-// faces the open (hopperBalls below).
+// foregrip. The hopper, its lid, its balls and the pod are in hopperModel.js.
 // Local frame: barrel along -Z, up +Y, origin at the trigger grip.
 // Child markers: muzzle (barrel tip), gripR (trigger grip), gripL (foregrip
 // under the barrel start), butt (back of the tank, against the shoulder).
 // createMarkerHold() says how a body holds it: stock at the right shoulder,
 // barrel on the aim, or carried low across the chest, or raised when out.
-// Event bus: none. The mannequin parents `object` to the right hand.
+// It also says where the left hand holds a pod over the hopper (pourGrip).
+// Event bus: none. The mannequin parents `object` to the right hand and
+// `pod.object` to the left.
 
 import * as THREE from 'three/webgpu';
-import { attribute, normalLocal, color, dot, float, mix, vec3 } from 'three/tsl';
 import { aimQuaternion, eulerQuat } from './mannequinIK.js';
+import { createHopperModel, createPodModel, HOPPER, SHELL, POD } from './hopperModel.js';
 
 const BARREL = 0.36;
-// The hopper: an egg lying along the barrel. Centre and half sizes, metres.
-const HOPPER = { x: 0, y: 0.165, z: - 0.04, rx: 0.055, ry: 0.06, rz: 0.095 };
-const BALL = 0.00865; // m, radius of a .68 calibre ball
-
-/**
- * The load of the hopper: balls settled in the lower part of the shell,
- * drawn as one instanced mesh. Positions come from a seeded fill from the
- * bottom up, so every marker carries the same heap.
- * Each ball knows how it is surrounded (attribute aOcc): xyz points to the
- * open side of the heap, w says how buried it is. The shader darkens the
- * side that faces its neighbours. That is the contact shadow of a heap,
- * without any shadow map.
- */
-function hopperBalls( ballColor, fill = 0.62 ) {
-
-	let seed = 0x51f15e;
-	const rnd = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
-	const ix = HOPPER.rx - BALL - 0.004, iy = HOPPER.ry - BALL - 0.004, iz = HOPPER.rz - BALL - 0.004;
-	const top = - iy + 2 * iy * fill;
-	const cand = [];
-	for ( let i = 0; i < 9000; i ++ ) {
-
-		const x = ( rnd() * 2 - 1 ) * ix, y = - iy + rnd() * ( top + iy ), z = ( rnd() * 2 - 1 ) * iz;
-		if ( ( x / ix ) ** 2 + ( y / iy ) ** 2 + ( z / iz ) ** 2 <= 1 ) cand.push( [ x, y, z ] );
-
-	}
-
-	// Lowest first: a ball rests on the shell or on balls already there.
-	cand.sort( ( a, b ) => a[ 1 ] - b[ 1 ] );
-	const pts = [], min2 = ( 2 * BALL * 0.985 ) ** 2;
-	for ( const c of cand ) if ( ! pts.some( ( p ) => ( p[ 0 ] - c[ 0 ] ) ** 2 + ( p[ 1 ] - c[ 1 ] ) ** 2 + ( p[ 2 ] - c[ 2 ] ) ** 2 < min2 ) ) pts.push( c );
-
-	const geo = new THREE.SphereGeometry( BALL, 14, 10 ), occ = new Float32Array( pts.length * 4 ), reach = BALL * 3.4;
-	pts.forEach( ( p, i ) => {
-
-		// Away from the neighbours, and up: the heap is open on top.
-		let ox = 0, oy = 0.35, oz = 0, buried = 0;
-		for ( const q of pts ) {
-
-			if ( q === p ) continue;
-			const dx = p[ 0 ] - q[ 0 ], dy = p[ 1 ] - q[ 1 ], dz = p[ 2 ] - q[ 2 ], d = Math.hypot( dx, dy, dz );
-			if ( d > reach ) continue;
-			const w = 1 - d / reach;
-			ox += dx / d * w; oy += dy / d * w; oz += dz / d * w; buried += w;
-
-		}
-
-		const l = Math.hypot( ox, oy, oz ) || 1;
-		occ.set( [ ox / l, oy / l, oz / l, Math.min( 1, buried / 3.2 ) ], i * 4 );
-
-	} );
-	geo.setAttribute( 'aOcc', new THREE.InstancedBufferAttribute( occ, 4 ) );
-
-	// A gelatin shell: smooth, glossy, a clear coat over the pigment.
-	const mat = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 } );
-	const o = attribute( 'aOcc', 'vec4' );
-	const facing = dot( normalLocal.normalize(), o.xyz ).mul( 0.5 ).add( 0.5 ); // 1 toward the open, 0 toward the heap
-	const ao = float( 1 ).sub( o.w.mul( mix( float( 0.9 ), float( 0.12 ), facing ) ) ).clamp( 0.06, 1 );
-	mat.colorNode = color( ballColor ).mul( mix( float( 0.3 ), float( 1 ), ao ) );
-	mat.aoNode = ao;
-	const mesh = new THREE.InstancedMesh( geo, mat, pts.length );
-	const m = new THREE.Matrix4();
-	pts.forEach( ( p, i ) => mesh.setMatrixAt( i, m.makeTranslation( HOPPER.x + p[ 0 ], HOPPER.y + p[ 1 ], HOPPER.z + p[ 2 ] ) ) );
-	mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = false;
-	mesh.name = 'hopperBalls';
-	return mesh;
-
-}
 
 /** @param {{ ballColor?: number }} [o]  the colour of the paint in the hopper. */
 export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
@@ -92,7 +24,6 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 	object.name = 'marker';
 	const mat = ( color, metalness, roughness, extra = {} ) => new THREE.MeshStandardNodeMaterial( { color, metalness, roughness, ...extra } );
 	const body = mat( 0x262b33, 0.6, 0.35 ), dark = mat( 0x15171b, 0.2, 0.8 ), tank = mat( 0x3b424c, 0.85, 0.28 );
-	const hopperMat = mat( 0x3a4654, 0, 0.1, { transparent: true, opacity: 0.45, depthWrite: false } );
 	const add = ( geo, material, x, y, z, rx = 0 ) => {
 
 		const m = new THREE.Mesh( geo, material );
@@ -118,14 +49,9 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 	add( new THREE.BoxGeometry( 0.004, 0.004, 0.06 ), body, 0, - 0.034, - 0.03 );
 	add( new THREE.BoxGeometry( 0.004, 0.024, 0.004 ), body, 0, - 0.023, - 0.06 );
 	add( new THREE.CylinderGeometry( 0.024, 0.024, 0.012, 14 ), body, 0, 0.106, - 0.04 );
-	const hopper = add( new THREE.SphereGeometry( 1, 24, 16 ), hopperMat, HOPPER.x, HOPPER.y, HOPPER.z );
-	hopper.scale.set( HOPPER.rx, HOPPER.ry, HOPPER.rz );
-	hopper.castShadow = false;
-	hopper.renderOrder = 2; // after the balls it holds
-	// The lid at the back of the shell, and the load.
-	add( new THREE.SphereGeometry( 0.03, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), dark, 0, HOPPER.y + HOPPER.ry * 0.62, HOPPER.z + HOPPER.rz * 0.5 ).scale.set( 1, 0.35, 1 );
-	const balls = hopperBalls( ballColor );
-	object.add( balls );
+	// The hopper with its lid and its load, and the pod the left hand pours.
+	const hopperModel = createHopperModel( { ballColor } ), pod = createPodModel( { ballColor } );
+	object.add( hopperModel.group );
 
 	const point = ( name, x, y, z ) => {
 
@@ -141,7 +67,7 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 	const gripR = point( 'gripR', 0, 0, 0 );
 	const gripL = point( 'gripL', 0, - 0.01, - 0.15 );
 	const butt = point( 'butt', 0, 0.045, 0.352 );
-	return { object, muzzle, gripR, gripL, butt, hopper, balls, length: butt.position.z - muzzle.position.z };
+	return { object, muzzle, gripR, gripL, butt, hopper: hopperModel.shell, balls: hopperModel.balls, hopperModel, pod, length: butt.position.z - muzzle.position.z };
 
 }
 
@@ -156,6 +82,16 @@ const PLANT_AXIS = V( 0, - 0.25, - 1 ).normalize();
 // (aim frame: 12 cm under the line of sight, 27 cm ahead), and the cant.
 // With these the hopper sits low and to the right of the view's centre.
 const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 );
+// Pouring a pod: the opening of the hopper in the marker frame, where the
+// mouth of the pod waits beside it (upright) and where it ends (tipped),
+// and how far the forearm rolls to tip it, radians.
+// Loading: the marker comes off the shoulder and up in front of the chest,
+// so the player sees the hopper and the hand that pours. Where the hopper's
+// centre goes from the eye (aim frame), and how the marker is turned there:
+// nose down, barrel to the left, rolled to the left, lid toward the pod.
+const HOPPER_AT = V( HOPPER.x, HOPPER.y, HOPPER.z ), LOAD_AT = V( 0.06, - 0.18, - 0.4 ), LOAD_Q = eulerQuat( - 0.3, 0.3, 0.25 );
+const OPENING = HOPPER_AT.clone().add( SHELL.lidPoint );
+const POUR = { wait: OPENING.clone().add( V( - 0.075, 0.055, 0 ) ), tip: OPENING.clone().addScaledVector( SHELL.lidNormal, 0.03 ).add( V( - 0.012, 0, 0 ) ), roll: [ 0.15, 2.2 ] };
 
 /**
  * Holding rules for a body whose rest hands are `arms[k] = { d, palm }`
@@ -174,13 +110,34 @@ export function createMarkerHold( model, arms ) {
 	}
 
 	const plantQ = aimQuaternion( arms.L.d, arms.L.palm, PLANT_AXIS, V( 0, - 1, 0 ) );
+	// The pod in the left hand, in the hand bone's frame (origin at the
+	// wrist): against the palm, its mouth on the thumb side. The hand holds
+	// the lower half, so the mouth end shows past the fingers.
+	const podAxis = V( 0, 0, 0 ).crossVectors( arms.L.palm, arms.L.d ).normalize();
+	const pod = { position: arms.L.d.clone().multiplyScalar( 0.085 ).addScaledVector( arms.L.palm, POD.radius + 0.008 ).addScaledVector( podAxis, 0.045 ), quaternion: new THREE.Quaternion().setFromUnitVectors( V( 0, 1, 0 ), podAxis ) };
+	const _a = V( 0, 0, 0 ), _p = V( 0, 0, 0 );
 	return {
-		butt,
+		butt, pod,
+		/**
+		 * Left hand holding the pod over the hopper, for marker pose M. tilt 0:
+		 * the pod waits upright beside the opening. tilt 1: the forearm has
+		 * rolled, the mouth is in the opening. Sets the wrist and the hand
+		 * rotation, body frame.
+		 */
+		pourGrip( M, tilt, outWrist, outQ ) {
+
+			const roll = POUR.roll[ 0 ] + ( POUR.roll[ 1 ] - POUR.roll[ 0 ] ) * tilt, sn = Math.sin( roll ), cs = Math.cos( roll );
+			_a.set( sn, cs, 0 ); // the mouth of the pod, marker frame
+			outWrist.lerpVectors( POUR.wait, POUR.tip, tilt ).addScaledVector( _a, - POD.length / 2 ).applyQuaternion( M.q ).add( M.pos );
+			aimQuaternion( podAxis, arms.L.palm, _a.applyQuaternion( M.q ), _p.set( cs, - sn, 0 ).applyQuaternion( M.q ), outQ );
+			return outWrist.sub( _p.copy( pod.position ).applyQuaternion( outQ ) );
+
+		},
 		/**
 		 * Marker pose M = { pos, q } from the aim and the chest. o: { shoulder,
 		 * chestP, chestQ, aimPitch, yawRel, twist, carry, out, roll, offsets }.
 		 * offsets = { pull, lower, swayX, swayY, recoil } in the marker frame,
-		 * and sight 0..1 (needs o.eye, the eye in the body frame).
+		 * sight 0..1 and load 0..1 (both need o.eye, the eye in the body frame).
 		 */
 		place( M, o ) {
 
@@ -205,6 +162,17 @@ export function createMarkerHold( model, arms ) {
 				_v.copy( SIGHT_AT ).applyQuaternion( _q2 ).add( o.eye );
 				M.q.slerp( _q2.multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, SIGHT_CANT ) ), f.sight );
 				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.sight );
+
+			}
+
+			// Loading a pod: the hopper comes up into view (f.load, 0..1).
+			if ( f.load > 0 && o.eye ) {
+
+				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
+				_v.copy( LOAD_AT ).applyQuaternion( _q2 ).add( o.eye );
+				_v.sub( _s.copy( HOPPER_AT ).applyQuaternion( _q2.multiply( LOAD_Q ) ) );
+				M.q.slerp( _q2, f.load );
+				M.pos.lerp( _v, f.load );
 
 			}
 

@@ -64,8 +64,10 @@ export function voiceFor( type, p, ctx ) {
 		case 'markerEvent': {
 
 			if ( ! mine( p.playerId ) ) return null;
-			const recipe = p.kind === 'dryFire' ? 'dryFire' : 'rattle';
-			return finish( type, PRIORITY.ownMove, [ layer( recipe, 1, { long: p.kind === 'reload' } ) ], own( ctx, 0.3, 9000, 0.1 ) );
+			// The lid of the hopper snaps like the dry click, softer. A knock of the
+			// heap on the shell (hopper.js) is a short rattle, soft when it is light.
+			const click = p.kind === 'dryFire' || p.kind === 'lid';
+			return finish( type, PRIORITY.ownMove, [ layer( click ? 'dryFire' : 'rattle', p.kind === 'lid' ? 0.6 : 1, { long: p.kind === 'reload', soft: !! p.soft } ) ], own( ctx, 0.3, 9000, 0.1 ) );
 
 		}
 

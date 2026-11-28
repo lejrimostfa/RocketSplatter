@@ -169,6 +169,19 @@ describe( 'voiceFor descriptors', () => {
 
 	} );
 
+	it( 'the marker speaks for its owner only: a click for the lid, a rattle for the balls', () => {
+
+		const of = ( kind, extra = {} ) => voiceFor( 'markerEvent', { playerId: 'me', kind, ...extra }, ctx() ).layers[ 0 ];
+		expect( of( 'dryFire' ) ).toMatchObject( { recipe: 'dryFire', gain: 1 } );
+		expect( of( 'lid' ).recipe ).toBe( 'dryFire' );
+		expect( of( 'lid' ).gain ).toBeLessThan( 1 );
+		expect( of( 'reload' ) ).toMatchObject( { recipe: 'rattle', params: { long: true } } );
+		expect( of( 'rattle' ) ).toMatchObject( { recipe: 'rattle', params: { long: false, soft: false } } );
+		expect( of( 'rattle', { soft: true } ).params.soft ).toBe( true );
+		expect( voiceFor( 'markerEvent', { playerId: 'b1', kind: 'rattle' }, ctx() ) ).toBe( null );
+
+	} );
+
 	it( 'own steps are close and duller, others are placed', () => {
 
 		const mine = voiceFor( 'footstep', { ...EVENTS.footstep, playerId: 'me' }, ctx() );

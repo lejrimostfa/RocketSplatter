@@ -50,6 +50,7 @@ import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
 import { PAINT } from './teams.js';
 import { createAmmo } from './ammo.js';
+import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
@@ -157,8 +158,9 @@ async function start() {
 	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) { byId[ e.playerId ].alive = false; byId[ e.playerId ].ammo.cancel(); } } );
 	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out.
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
-	// The heap in a hopper goes down with its load: the balls were laid from the bottom up.
-	bus.on( 'ammoChanged', ( e ) => { const heap = byId[ e.playerId ]?.mannequin.markerModel?.balls; if ( heap ) heap.count = Math.ceil( heap.instanceMatrix.count * e.hopper / e.capacity ); } );
+	// The hopper on each marker follows its load, ball for ball (hopper.js):
+	// a simulated heap, the lid, the pod. The stand-in body has none.
+	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINT[ p.team ], scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
@@ -306,13 +308,13 @@ async function start() {
 			if ( ! p.local ) {
 
 				p.tuck ??= createTuck( { world, id: p.id, length: markerLength( p ), stock: stockLength( p ) } );
-				offsets = p.offsets ??= { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0 };
+				offsets = p.offsets ??= { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0 };
 				if ( p.butt && p.alive ) {
 
 					const T = p.tuck.update( dt, { pos: p.mover.state.pos, aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, eye: p.eye, butt: p.butt, muzzle: p.muzzle, pull: offsets.pull, lower: offsets.lower } );
-					// Loading: the marker comes down, as the player's does.
-					p.loadLower = ( p.loadLower ?? 0 ) + ( ( p.ammo.state.reloading ? 0.75 : 0 ) - ( p.loadLower ?? 0 ) ) * Math.min( 1, dt * 7 );
-					offsets.pull = T.pull; offsets.lower = Math.max( T.lower, p.loadLower );
+					// Loading: the marker comes up in front of the chest, as the player's does.
+					offsets.load += ( ( p.ammo.state.reloading ? 1 : 0 ) - offsets.load ) * Math.min( 1, dt * 6 );
+					offsets.pull = T.pull; offsets.lower = T.lower;
 					// With a target in view the marker comes up on the sight, as the
 					// player's does: that is what carries the bore over low cover.
 					offsets.sight += ( ( p.wantSight && T.canSight && ! p.ammo.state.reloading ? 1 : 0 ) - offsets.sight ) * Math.min( 1, dt * 9 );
@@ -321,7 +323,11 @@ async function start() {
 
 			}
 
-			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets } );
+			// The reload's gestures go into the pose. Then the hopper moves with
+			// the posed marker, and its balls with it.
+			const reload = p.hopper?.before( dt );
+			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload } );
+			p.hopper?.after( dt );
 			p.mannequin.eyeWorld( p.eye );
 			p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
 			// The end of the stock, for the clearance rules. The stand-in body has none.

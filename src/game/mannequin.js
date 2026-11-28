@@ -53,6 +53,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const restWorld = skeleton.boneInverses.map( ( m ) => m.clone().invert() ), boneIdx = Object.fromEntries( list.map( ( b, i ) => [ b.name, i ] ) );
 	const marker = markerModel.object, hold = createMarkerHold( markerModel, ARMS );
 	bones.handR.add( marker );
+	// The pod rides in the left hand. hopper.js shows it during a reload.
+	const podObject = markerModel.pod?.object;
+	if ( podObject ) { bones.handL.add( podObject ); podObject.position.copy( hold.pod.position ); podObject.quaternion.copy( hold.pod.quaternion ); }
 
 	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, a: V(), b: V(), r, surface } } ) );
 	caps.push( { bone: null, la: hold.butt.clone(), lb: markerModel.muzzle.position.clone(), cap: { part: 'marker', a: V(), b: V(), r: 0.045, surface: 'plastic' } } );
@@ -62,6 +65,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0 };
 	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V(), m: new THREE.Matrix4() };
 	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V() };
+	// Loading a pod: where the left hand finds one on the pack (pack frame),
+	// and how far it swings out around the flank on the way to the hopper.
+	const POD_AT = V( - 0.2, 0.02, 0.08 ), SWING = V( - 0.12, 0, - 0.05 ), ld = { pour: V(), pack: V(), q: new THREE.Quaternion() };
 	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null };
 	let ctx = null, spec = null, wC = 0, ff = 0, yawRel = 0, aimPitch = 0;
 	const reachErr = { L: 0, R: 0 };
@@ -121,8 +127,21 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		hold.handQ( 'R', M, 0, Q.handR );
 		hold.wrist( 'L', M, tmp.w );
 		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
+		// Loading (reloadAnim.js): the left hand leaves the marker for the pack
+		// (at 0), then holds the pod over the hopper (at 1) and tips it.
+		const load = ctx.reload?.reach > 0 ? ctx.reload : null;
+		if ( load ) {
+
+			hold.pourGrip( M, load.tilt, ld.pour, ld.q );
+			ld.pack.copy( POD_AT ).applyQuaternion( Q.pack ).add( P.pack ).lerp( ld.pour, load.at );
+			ld.pack.add( t.v.copy( SWING ).applyQuaternion( Q.chest ).multiplyScalar( Math.sin( Math.PI * load.at ) ) );
+			tmp.w.lerp( ld.pack, load.reach );
+
+		}
+
 		arm( 'L', tmp.w );
 		hold.handQ( 'L', M, plant, Q.handL );
+		if ( load ) Q.handL.slerp( t.q.copy( Q.pack ).slerp( ld.q, load.at ), load.reach );
 		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
 
 	}
@@ -177,7 +196,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	/**
 	 * Sets every bone from the mover state. opts: { aimYaw, aimPitch, alive,
-	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc }.
+	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc,
+	 * reload: { reach, at, tilt } while a pod is loaded (reloadAnim.js) }.
 	 * vaultArc = false keeps the eye on the mover's vault arc.
 	 */
 	function pose( st, dt = 0, opts = {} ) {
@@ -211,7 +231,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		ctx = {
 			alive, amp: smooth( 0.05, 0.6, speed ), phase: st.stride ?? 0, speed, run: clamp( speed / p.sprint, 0, 1 ),
 			dirX: vl > 1e-3 ? vr / vl : 0, dirZ: vl > 1e-3 ? vf / vl : 1, lean: alive ? st.lean ?? 0 : 0,
-			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( sprint, mem.dead ), contact,
+			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( sprint, mem.dead ), contact, reload: alive ? opts.reload : null,
 			vaultT: v?.t ?? 0, plantPoint: v?.handPoint ? toBody( v.handPoint, bodyYaw, st, tmp.plant ) : null,
 			vaultEye: mode === 'vault' && opts.vaultArc !== false ? vaultEye( st, params ) : 0,
 		};

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createBus } from '../../src/core/bus.js';
-import { createAmmo, AMMO_DEFAULTS } from '../../src/game/ammo.js';
+import { createAmmo, AMMO_DEFAULTS, RELOAD_PHASES, reloadTime } from '../../src/game/ammo.js';
 
 function setup( params ) {
 
 	const bus = createBus(), log = [];
-	for ( const t of [ 'ammoChanged', 'reloadStarted', 'reloadEnded', 'markerEvent' ] ) bus.on( t, ( e ) => log.push( { type: t, ...e } ) );
+	for ( const t of [ 'ammoChanged', 'reloadStarted', 'reloadPhase', 'reloadEnded', 'markerEvent' ] ) bus.on( t, ( e ) => log.push( { type: t, ...e } ) );
 	const ammo = createAmmo( { bus, playerId: 'you', params } );
 	const run = ( seconds ) => { for ( let i = 0; i < Math.round( seconds * 60 ); i ++ ) ammo.update( 1 / 60 ); };
 	return { ammo, log, run, of: ( type ) => log.filter( ( e ) => e.type === type ) };
@@ -29,7 +29,7 @@ describe( 'ammo', () => {
 		const s = setup();
 		expect( s.ammo.spend() ).toBe( true );
 		expect( s.ammo.state.hopper ).toBe( 199 );
-		expect( s.of( 'ammoChanged' ).pop() ).toMatchObject( { playerId: 'you', hopper: 199, capacity: 200, spare: 420, pods: 3 } );
+		expect( s.of( 'ammoChanged' ).pop() ).toMatchObject( { playerId: 'you', hopper: 199, capacity: 200, spare: 420, pods: 3, cause: 'shot' } );
 
 	} );
 
@@ -55,17 +55,22 @@ describe( 'ammo', () => {
 
 	} );
 
-	it( 'pours one pod in the reload time, and holds fire meanwhile', () => {
+	it( 'a full pod takes 3.2 s, in five phases, and holds fire meanwhile', () => {
 
 		const s = setup();
 		for ( let i = 0; i < 180; i ++ ) s.ammo.spend();
+		expect( reloadTime() ).toBeCloseTo( 3.2, 1 );
 		expect( s.ammo.startReload() ).toBe( true );
-		expect( s.of( 'reloadStarted' )[ 0 ] ).toMatchObject( { playerId: 'you', duration: AMMO_DEFAULTS.reloadTime } );
-		expect( s.of( 'markerEvent' ).some( ( e ) => e.kind === 'reload' ) ).toBe( true );
+		expect( s.of( 'reloadStarted' )[ 0 ] ).toMatchObject( { playerId: 'you', balls: 140 } );
+		expect( s.of( 'reloadStarted' )[ 0 ].duration ).toBeCloseTo( reloadTime( 140 ), 6 );
 		expect( s.ammo.canFire() ).toBe( false );
 		expect( s.ammo.startReload() ).toBe( false );
-		s.run( AMMO_DEFAULTS.reloadTime - 0.2 );
+		// Nothing is in the hopper before the lid is open.
+		s.run( AMMO_DEFAULTS.fetch + AMMO_DEFAULTS.open - 0.05 );
 		expect( s.ammo.state.hopper ).toBe( 20 );
+		s.run( reloadTime() - AMMO_DEFAULTS.fetch - AMMO_DEFAULTS.open - 0.1 );
+		expect( s.ammo.state.hopper ).toBe( 160 );
+		expect( s.ammo.state.reloading ).toBe( true );
 		expect( s.ammo.state.progress ).toBeGreaterThan( 0.9 );
 		s.run( 0.3 );
 		expect( s.ammo.state.hopper ).toBe( 160 );
@@ -73,6 +78,54 @@ describe( 'ammo', () => {
 		expect( s.ammo.pods ).toBe( 2 );
 		expect( s.ammo.canFire() ).toBe( true );
 		expect( s.of( 'reloadEnded' ).pop() ).toMatchObject( { done: true } );
+		expect( s.of( 'reloadPhase' ).map( ( e ) => e.phase ) ).toEqual( RELOAD_PHASES );
+		expect( s.of( 'reloadPhase' ).reduce( ( a, e ) => a + e.duration, 0 ) ).toBeCloseTo( reloadTime( 140 ), 6 );
+
+	} );
+
+	it( 'pours ball by ball: the count rises through the pour, one event per ball', () => {
+
+		const s = setup();
+		for ( let i = 0; i < 200; i ++ ) s.ammo.spend();
+		s.ammo.startReload();
+		s.run( AMMO_DEFAULTS.fetch + AMMO_DEFAULTS.open );
+		const seen = [];
+		for ( let i = 0; i < 8; i ++ ) { s.run( 0.2 ); seen.push( s.ammo.state.hopper ); }
+		for ( let i = 1; i < seen.length; i ++ ) expect( seen[ i ] ).toBeGreaterThanOrEqual( seen[ i - 1 ] );
+		expect( seen[ 0 ] ).toBeGreaterThan( 10 );
+		expect( seen[ 0 ] ).toBeLessThan( 30 );
+		expect( seen[ 3 ] ).toBeGreaterThan( 60 );
+		expect( seen[ 3 ] ).toBeLessThan( 85 );
+		expect( seen[ 7 ] ).toBe( 140 );
+		const pours = s.of( 'ammoChanged' ).filter( ( e ) => e.cause === 'pour' );
+		expect( pours.length ).toBe( 140 );
+		expect( pours.map( ( e ) => e.hopper ) ).toEqual( Array.from( { length: 140 }, ( _, i ) => i + 1 ) );
+		// The balls knock while they run, and the lid clicks twice.
+		s.run( 1 );
+		expect( s.of( 'markerEvent' ).filter( ( e ) => e.kind === 'reload' ).length ).toBeGreaterThanOrEqual( 4 );
+		expect( s.of( 'markerEvent' ).filter( ( e ) => e.kind === 'lid' ).length ).toBe( 2 );
+
+	} );
+
+	it( 'a short pour makes a short reload', () => {
+
+		const s = setup();
+		for ( let i = 0; i < 9; i ++ ) s.ammo.spend();
+		s.ammo.startReload();
+		expect( s.of( 'reloadStarted' )[ 0 ] ).toMatchObject( { balls: 9 } );
+		s.run( reloadTime( 9 ) + 0.05 );
+		expect( s.ammo.state ).toMatchObject( { hopper: 200, spare: 411, reloading: false } );
+
+	} );
+
+	it( 'one long step pours the same as many short ones', () => {
+
+		const s = setup();
+		for ( let i = 0; i < 200; i ++ ) s.ammo.spend();
+		s.ammo.startReload();
+		s.ammo.update( 10 );
+		expect( s.ammo.state ).toMatchObject( { hopper: 140, spare: 280, reloading: false } );
+		expect( s.of( 'reloadPhase' ).map( ( e ) => e.phase ) ).toEqual( RELOAD_PHASES );
 
 	} );
 
@@ -97,17 +150,34 @@ describe( 'ammo', () => {
 
 	} );
 
-	it( 'a reload cut short pours nothing', () => {
+	it( 'a reload cut short before the pour pours nothing', () => {
 
 		const s = setup();
 		for ( let i = 0; i < 100; i ++ ) s.ammo.spend();
-		s.ammo.startReload(); s.run( 1 );
+		s.ammo.startReload(); s.run( 0.7 );
 		expect( s.ammo.cancel() ).toBe( true );
 		expect( s.ammo.state.hopper ).toBe( 100 );
 		expect( s.ammo.state.spare ).toBe( 420 );
 		expect( s.ammo.canFire() ).toBe( true );
 		expect( s.of( 'reloadEnded' ).pop() ).toMatchObject( { done: false } );
 		expect( s.ammo.cancel() ).toBe( false );
+
+	} );
+
+	it( 'a reload cut short in the pour keeps the balls already in', () => {
+
+		const s = setup();
+		for ( let i = 0; i < 200; i ++ ) s.ammo.spend();
+		s.ammo.startReload(); s.run( AMMO_DEFAULTS.fetch + AMMO_DEFAULTS.open + 0.5 );
+		s.ammo.cancel();
+		const got = s.ammo.state.hopper;
+		expect( got ).toBeGreaterThan( 35 );
+		expect( got ).toBeLessThan( 55 );
+		expect( s.ammo.state.spare ).toBe( 420 - got );
+		expect( s.ammo.pods ).toBe( 3 );
+		s.run( 3 );
+		expect( s.ammo.state.hopper ).toBe( got );
+		expect( s.ammo.canFire() ).toBe( true );
 
 	} );
 
@@ -141,6 +211,8 @@ describe( 'ammo', () => {
 		s.ammo.startReload(); s.run( 1 );
 		s.ammo.refill();
 		expect( s.ammo.state ).toMatchObject( { hopper: 200, spare: 420, reloading: false } );
+		expect( s.of( 'reloadEnded' ).pop() ).toMatchObject( { done: false } );
+		expect( s.of( 'ammoChanged' ).pop() ).toMatchObject( { hopper: 200, cause: 'refill' } );
 
 	} );
 
