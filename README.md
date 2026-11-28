@@ -143,13 +143,15 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 | slit, crouched, leaning to it, 1.4 m or 0.5 m back | every ball passes. At 0.5 m the barrel is through the slit |
 | slit, standing on the sight, eye in line | every ball passes: standing, the bore is under the eye |
 
-- Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error. They bring the marker up on the sight when they see a target, and hold fire while their own cover is in front of the muzzle. Over six rounds 1 of 34 of their balls broke on their own cover. Before these rules they fired through their bunkers.
+- The body's footprint follows the posture (`src/sim/moveCollide.js`, unit tested). Standing it is one circle of 30 cm. Crouched it reaches 48 cm ahead of the body axis, for the knees. Prone it runs from 1.03 m behind to 72 cm ahead, along the line of the hips. Pressed into a thin panel, measured on the posed body: crouched, the knees touch the panel and the head, arms and marker stop 2 to 5 cm short. Prone, the arms stop 2 cm short and the head 7 cm. Standing, everything stops 4 cm short or more.
+- Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error. They bring the marker up on the sight when they see a target, and hold fire while their own cover is in front of the muzzle or in the first 1.5 m of the ball's way. Over eight rounds none of their 49 balls broke on their own cover. Before these rules they fired through their bunkers.
 - Elimination banner and a minimal HUD.
 
 **Approximations**
 - The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
-- A crouched body 30 to 40 cm from a thin panel still reaches through it: knees, head, and 1 cm of barrel at 40 cm, 9 cm at 32 cm. The mover keeps the body axis 30 cm from cover and the crouch leans further forward than that. No ball starts on the far side.
+- The footprint of the body is a row of circles along the line of the hips. The head of a crouched body leaning sideways reaches 9 cm past it.
+- A marker kept out of cover at close range ends up near vertical, stock up beside the head. It stays on the right side of the cover, the pose is stiff.
 - The marker is kept out of cover as a line 3 cm thick. The hands and the hopper are not tested: at a 12 cm slit the left hand goes through with the barrel.
 - The lean moves the camera 28 cm. The posed head moves 17 to 28 cm with the posture, and the bots assume 35 cm.
 - A ball that clips the edge of a panel breaks, but its paint mark can be missing: the stamp looks for the surface along the flight line.

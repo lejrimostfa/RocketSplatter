@@ -161,6 +161,17 @@ async function start() {
 	// Cover between a player's body and the muzzle, or null (markerClearance.js).
 	const barrelCut = ( p ) => p.butt ? barrelHit( world, p.id, axis.set( p.mover.state.pos.x, p.butt.y, p.mover.state.pos.z ), p.butt, p.muzzle ) : null;
 
+	// Cover close ahead of the muzzle along `dir`, for a ball of real size.
+	const BALL = { ignorePlayerId: null, radius: 0.0087 };
+	function pathCut( p, dir ) {
+
+		BALL.ignorePlayerId = p.id;
+		const l = Math.hypot( dir.x, dir.y, dir.z ) || 1;
+		const h = world.segmentCast( p.muzzle, tmp.set( dir.x, dir.y, dir.z ).multiplyScalar( 1.5 / l ).add( p.muzzle ), BALL );
+		return !! h && ! h.playerId;
+
+	}
+
 	function tryFire( p, dirOverride = null ) {
 
 		const s = p.mover.state;
@@ -214,7 +225,7 @@ async function start() {
 			you.bodyYaw = tb.bodyYaw;
 			const pitch = prone ? Math.max( - 0.45, Math.min( 0.75, move.pitch ) ) : move.pitch;
 			input.state.yaw = tb.aimYaw; input.state.pitch = pitch;
-			move = { ...move, yaw: tb.aimYaw, pitch };
+			move = { ...move, yaw: tb.aimYaw, pitch, bodyYaw: tb.bodyYaw };
 			you.aim.yaw = tb.aimYaw; you.aim.pitch = pitch;
 
 		} else you.bodyYaw = you.aim.yaw;
@@ -286,8 +297,9 @@ async function start() {
 
 		// Fire.
 		if ( edges.fire ) tryFire( you );
-		// A bot holds its fire while its own cover stands in front of the muzzle.
-		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) ) tryFire( p, p.wantFire.dir );
+		// A bot holds its fire while its own cover stands in front of the muzzle,
+		// or in the first metre and a half of the ball's way.
+		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) && ! pathCut( p, p.wantFire.dir ) ) tryFire( p, p.wantFire.dir );
 
 		ballistics.step( dt, time );
 		rules.update( dt );

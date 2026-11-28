@@ -81,6 +81,7 @@
  * @property {'stand'|'crouch'|'prone'} posture
  * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'} mode
  * @property {number} lean       smoothed -1..1
+ * @property {number} bodyYaw    where the hips face: the yaw unless the input gives its own
  * @property {number} eyeHeight  smoothed, above the feet
  * @property {number} speed      horizontal
  * @property {number} exertion   0 rested .. 1 out of breath

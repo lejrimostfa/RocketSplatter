@@ -27,7 +27,7 @@ export function createMover( { id, bus, world, params, start } ) {
 		stepImpulse: 0,
 		accel: { x: 0, y: 0, z: 0 },
 	};
-	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false };
+	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false, front: 0, back: 0 };
 	const ctx = {
 		id, world, p, state, mem,
 		emit: ( type, payload ) => bus?.emit( type, payload ),
@@ -97,6 +97,11 @@ export function createMover( { id, bus, world, params, start } ) {
 
 		const s = state;
 		if ( Number.isFinite( input.yaw ) ) s.yaw = input.yaw;
+		// The hips can trail the view (aimModel.js turnBody). The footprint follows the hips.
+		s.bodyYaw = Number.isFinite( input.bodyYaw ) ? input.bodyYaw : s.yaw;
+		const reach = s.mode === 'ground' ? p.reach[ s.posture ] : null, kr = ease( p.reachRate, h );
+		mem.front += ( ( reach ? reach[ 0 ] : 0 ) - mem.front ) * kr;
+		mem.back += ( ( reach ? reach[ 1 ] : 0 ) - mem.back ) * kr;
 		if ( Number.isFinite( input.pitch ) ) s.pitch = input.pitch;
 		if ( ! s.slide.active ) s.slide.cooldown = Math.max( 0, s.slide.cooldown - h );
 		mem.recover = Math.max( 0, mem.recover - h );
@@ -158,7 +163,8 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.mode = state.grounded ? 'ground' : 'air';
 			mem.airPeak = state.pos.y;
 			state.vel.x = state.vel.y = state.vel.z = 0;
-			state.yaw = yaw; state.speed = 0;
+			state.yaw = state.bodyYaw = yaw; state.speed = 0;
+			mem.front = mem.back = 0;
 			state.slide.active = false; state.vault.active = false;
 			state.surface = g.surface;
 			clearContact( state );

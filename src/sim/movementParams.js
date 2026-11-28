@@ -9,6 +9,12 @@ export const MOVEMENT_DEFAULTS = {
 	gravity: 9.81,
 	substep: 1 / 120,
 	radius: 0.3,
+	// How far the body reaches along its facing line, ahead of and behind its
+	// axis, beyond that radius: a crouch puts the knees forward, a prone body
+	// is long, with elbows ahead of the head. Measured on the posed body.
+	// Standing fits in the circle.
+	reach: { stand: [ 0, 0 ], crouch: [ 0.18, 0 ], prone: [ 0.42, 0.73 ] },
+	reachRate: 6, // 1/s, how fast the footprint follows a change of posture
 	// Capsule height above the feet per body shape.
 	height: { stand: 1.8, crouch: 1.2, prone: 0.5, slide: 0.8, kneeSlide: 1.1 },
 	// Colliders whose top is below feet + stepClear are ignored.
