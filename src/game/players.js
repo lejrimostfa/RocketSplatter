@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import { uv, vec2, vec3, float, attribute, texture, mix, max, smoothstep, normalMap } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
-import { PAINT } from './teams.js';
+import { PAINTS } from './teams.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { atlasSize } from '../geo/atlasBox.js';
 
@@ -46,7 +46,7 @@ function skinMaterial( skin, team ) {
 export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body, skin = null } ) {
 
 	const mover = createMover( { id, bus, world, params: MOVER_PARAMS, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
-	const mannequin = body.createMannequin( { hideHead, skin, markerModel: body.createMarkerModel( { ballColor: PAINT[ team ] ?? PAINT.home } ) } );
+	const mannequin = body.createMannequin( { hideHead, skin, markerModel: body.createMarkerModel( { ballColor: PAINTS[ team ] ?? PAINTS.home } ) } );
 	const size = atlasSize( mannequin.atlasMetres, 0.004, 1024 );
 	const layer = painter.createLayer( { name: `uniform_${ id }`, geometry: mannequin.geometry, ...size } );
 	const coords = () => uv().mul( vec2( mannequin.atlasMetres[ 0 ], mannequin.atlasMetres[ 1 ] ) );

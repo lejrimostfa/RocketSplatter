@@ -12,7 +12,7 @@
 // Event bus: none. The mannequin parents `object` to the right hand.
 
 import * as THREE from 'three/webgpu';
-import { attribute, normalLocal, color, dot, float, mix, vec3 } from 'three/tsl';
+import { attribute, normalLocal, dot, float, mix, vec3 } from 'three/tsl';
 import { aimQuaternion, eulerQuat } from './mannequinIK.js';
 
 const BARREL = 0.36;
@@ -74,7 +74,12 @@ function hopperBalls( ballColor, fill = 0.62 ) {
 	const o = attribute( 'aOcc', 'vec4' );
 	const facing = dot( normalLocal.normalize(), o.xyz ).mul( 0.5 ).add( 0.5 ); // 1 toward the open, 0 toward the heap
 	const ao = float( 1 ).sub( o.w.mul( mix( float( 0.9 ), float( 0.12 ), facing ) ) ).clamp( 0.06, 1 );
-	mat.colorNode = color( ballColor ).mul( mix( float( 0.3 ), float( 1 ), ao ) );
+	// One colour a ball, drawn from the team's paints. The attribute exists
+	// before the shaders compile.
+	const list = [].concat( ballColor ), tint = new Float32Array( pts.length * 3 ), c = new THREE.Color();
+	pts.forEach( ( p, i ) => c.set( list[ Math.floor( Math.abs( Math.sin( i * 12.9898 ) * 43758.5453 ) ) % list.length ] ).toArray( tint, i * 3 ) );
+	geo.setAttribute( 'aTint', new THREE.InstancedBufferAttribute( tint, 3 ) );
+	mat.colorNode = attribute( 'aTint', 'vec3' ).mul( mix( float( 0.3 ), float( 1 ), ao ) );
 	mat.aoNode = ao;
 	const mesh = new THREE.InstancedMesh( geo, mat, pts.length );
 	const m = new THREE.Matrix4();
@@ -85,7 +90,7 @@ function hopperBalls( ballColor, fill = 0.62 ) {
 
 }
 
-/** @param {{ ballColor?: number }} [o]  the colour of the paint in the hopper. */
+/** @param {{ ballColor?: number | number[] }} [o]  the colour, or colours, of the paint in the hopper. */
 export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 
 	const object = new THREE.Group();

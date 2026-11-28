@@ -48,7 +48,7 @@ import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit } from './markerClearance.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
-import { PAINT } from './teams.js';
+import { paintFor } from './teams.js';
 import { createAmmo } from './ammo.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 
@@ -221,7 +221,7 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin, dir, color: PAINT[ p.team ], t: time } );
+		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( p.team, ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
 		p.ammo.spend();
 		p.cooldown = FIRE_INTERVAL;
 		return true;
