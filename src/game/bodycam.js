@@ -47,17 +47,19 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	// Before the body is posed: what the marker should do this frame.
 	// aiming: the player holds the sight button. body: { eye,
 	// butt, muzzle } of the last pose in world space, or null before it.
-	function markerState( dt, state, aimYaw, aimPitch, aiming = false, body = null ) {
+	// loading: a pod is being poured into the hopper.
+	function markerState( dt, state, aimYaw, aimPitch, aiming = false, body = null, loading = false ) {
 
 		recoil *= Math.exp( - dt * 16 );
 		// Cover in the marker's way: draw it back, then lower it.
 		const T = body ? tuck.update( dt, { pos: state.pos, aimYaw, aimPitch, eye: body.eye, butt: body.butt, muzzle: body.muzzle, pull: marker.pull, lower: marker.lower } ) : tuck.out;
 		pull = T.pull;
 		const sprinting = state.mode === 'ground' && state.speed > 5.2 && state.posture === 'stand';
-		lower += ( ( sprinting ? 0.6 : 0 ) - lower ) * Math.min( 1, dt * 7 );
+		// It comes down at a sprint, and further while a pod is poured into the hopper.
+		lower += ( ( loading ? 0.75 : sprinting ? 0.6 : 0 ) - lower ) * Math.min( 1, dt * 7 );
 		// Sighting needs both hands and a steady body: not at a sprint, not in a
 		// vault, and not with cover where the marker would be.
-		const canSight = aiming && ! sprinting && state.mode !== 'vault' && T.canSight;
+		const canSight = aiming && ! sprinting && ! loading && state.mode !== 'vault' && T.canSight;
 		sight += ( ( canSight ? 1 : 0 ) - sight ) * Math.min( 1, dt * 9 );
 		const loose = 1 - 0.75 * sight;
 		// The bore's error comes from the aim model: inertia, stance, breath, gait.
@@ -69,7 +71,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		const prone = state.mode === 'ground' && state.posture === 'prone';
 		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
 		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
-		marker.pull = pull; marker.lower = Math.max( lower * loose, T.lower ); marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
+		marker.pull = pull; marker.lower = Math.max( lower * ( loading ? 1 : loose ), T.lower ); marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
 	}

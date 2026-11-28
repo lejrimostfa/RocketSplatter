@@ -5,7 +5,7 @@
 //   prone X (hold)       lean    Q, E        slide   Alt or F (while running)
 //   vault Space          fire    left mouse  wipe the visor  V
 //   sight along the marker  right mouse (hold), or G
-//   new round  R         settings  Tab
+//   reload  R            new round  N         settings  Tab
 // The mouse is captured (pointer lock) on the first click. Some windows
 // refuse that: an embedded browser pane, a sandboxed frame. The game then
 // plays with a free mouse: moving it over the view turns the head, and
@@ -98,7 +98,7 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 			slide: hit( 'AltLeft', 'KeyF' ),
 			vault: hit( 'Space' ),
 		};
-		const edges = { wipe: hit( 'KeyV' ), restart: hit( 'KeyR' ), settings: hit( 'Tab' ), fire: s.fire, aim: s.aim || has( 'KeyG' ) };
+		const edges = { wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: s.aim || has( 'KeyG' ) };
 		pressed.clear();
 		return { move, edges };
 

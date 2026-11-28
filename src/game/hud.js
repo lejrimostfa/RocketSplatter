@@ -24,9 +24,10 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="stats"></div>
 		<div class="notice" style="display:none;position:absolute;left:50%;top:56px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.6);color:#f4e8c8;font:13px/1.4 system-ui,sans-serif;text-align:center"></div>
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
-		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Hold right mouse or G: sight along the marker. Q E: lean (A E on AZERTY). C: crouch. R: ${ mode === 'range' ? 'clear the boards' : 'new round' }</div>
+		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Hold right mouse or G: sight along the marker. Q E: lean (A E on AZERTY). C: crouch. R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
+		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ mode === 'range' ? 'Target range. Click to start' : 'Click to play' }</span>${ link }
-			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse sight along the marker<br>V wipe the visor, R new round, Tab settings</small></div>`;
+			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone, Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );
@@ -44,14 +45,28 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 	}
 
-	const score = q( '.score' );
+	const score = q( '.score' ), ammo = q( '.ammo' );
+	// The paint carried (ammo.js): the hopper's load, the pods, and the reload.
+	let load = null, loading = false;
+	const showAmmo = () => {
+
+		if ( ! load ) return;
+		const pods = Number.isFinite( load.pods ) ? `${ load.pods } pod${ load.pods === 1 ? '' : 's' }` : 'pods without end';
+		const empty = load.hopper === 0;
+		ammo.style.color = empty ? '#ff7a66' : load.hopper <= 20 ? '#ffe36a' : '';
+		ammo.innerHTML = `<b style="font-size:26px">${ load.hopper }</b> / ${ load.capacity }<br><span style="font-size:12px;opacity:.85">${ loading ? 'Loading a pod' : empty ? ( load.spare > 0 ? 'Empty. R to reload' : 'Out of paint' ) : pods }</span>`;
+
+	};
 	const offs = [
+		bus.on( 'ammoChanged', ( e ) => { if ( e.playerId === localId ) { load = e; showAmmo(); } } ),
+		bus.on( 'reloadStarted', ( e ) => { if ( e.playerId === localId ) { loading = true; showAmmo(); } } ),
+		bus.on( 'reloadEnded', ( e ) => { if ( e.playerId === localId ) { loading = false; showAmmo(); } } ),
 		// The target range (range.js): one line per hit, and the running score.
 		bus.on( 'targetHit', ( e ) => line( `${ e.bull ? 'Centre' : cm( e.offset ) + ' off' }, ${ e.label }, from ${ e.distance.toFixed( 1 ) } m`, e.bull ? 'good' : '' ) ),
 		bus.on( 'rangeScoreChanged', ( e ) => { score.textContent = e.shots ? `Boards down: ${ e.down }. Shots: ${ e.shots } (${ Math.round( 100 * e.hits / e.shots ) } % on a board)` + ( e.hits ? `, mean ${ cm( e.meanOffset ) } off centre, best ${ cm( e.bestOffset ) }, ${ e.bulls } in the centre` : '' ) : 'A board falls when you hit it and another rises. Two slide on a rail. One is seen through the slit on the left, one past the barricade on the right.'; } ),
 		bus.on( 'roundStarting', ( e ) => { top.textContent = `Round starts in ${ Math.ceil( e.countdown ) }`; banner.className = 'banner'; } ),
 		bus.on( 'roundStarted', () => { top.textContent = 'Game on'; setTimeout( () => { if ( top.textContent === 'Game on' ) top.textContent = ''; }, 1800 ); } ),
-		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. R for a new round' : `Round over: ${ e.winner } wins. R for a new round`; } ),
+		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. N for a new round' : `Round over: ${ e.winner } wins. N for a new round`; } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {
 

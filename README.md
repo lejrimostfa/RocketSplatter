@@ -11,7 +11,7 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 257 unit tests: simulation, bots, audio mix, body, stamps, field, range
+npm test           # 268 unit tests: simulation, bots, audio mix, body, stamps, field, range
 ```
 
 | Page | What it is |
@@ -21,7 +21,7 @@ npm test           # 257 unit tests: simulation, bots, audio mix, body, stamps, 
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
-Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, left mouse fire, right mouse (or G) sight along the marker, V wipe the visor, R new round, Tab settings.
+Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, left mouse fire, right mouse (or G) sight along the marker, R reload, N new round, V wipe the visor, R new round, Tab settings.
 
 ## What was verified in Infinitex
 
@@ -149,6 +149,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Three levels for the rivals (`src/game/botSkill.js`, `rivals` in the settings): `hard` is the bots' own limits, `normal` (the default) reacts in 0.7 to 1.4 s instead of 0.25 to 0.55 and aims 2.5 times wider, `easy` is slower and wider again. Against a player standing still in the open, over four rounds each: 9 s to be eliminated on `hard`, 19 s or more on `normal` with one round of four survived. Too few rounds to tell `easy` from `normal` by that measure.
 - Target range (`src/game/range.js`, unit tested): white boards with a ring every 5 cm. A board that is hit falls on its back and is out of play. Seven places at 6 to 25 m from the spawn hold four standing boards: when one falls, another rises at a free place. Two boards slide on a rail, at 7 m and at 17 m, and come back after a fall. One board is seen only through the slit, one only by leaning past the barricade. Each ball of the player that lands on a standing board is scored: distance of the shot, and how far from the centre it landed. A board rises clean. R starts over. Fired by script, crouched on the sight: a board at 8 m and the mover at 7 m, led by its speed, each fell to the first ball, 8 and 6 cm off centre.
 - The marker (`src/game/markerModel.js`) carries its load: 105 balls settled in the lower part of the smoked hopper, in the team's colour. They are glossy shells, and each is shaded by its neighbours, dark where it touches the heap and lit where it faces the open. A ball in flight is glossy too, shaded by hand so that full sun does not burn its colour to white.
+- Paint carried (`src/game/ammo.js`, unit tested): a hopper of 200 balls and three pods of 140. A shot takes one ball. An empty hopper only clicks. R pours a pod in 3.2 s: the marker is down, it cannot fire or come on the sight, and a sprint, a slide or a vault cuts the reload short. The heap in the hopper goes down with the load. The rivals carry the same paint and reload when empty. On the range the pods never run out. Checked by script: 10 balls left gave 10 shots then clicks, a reload gave 140 balls and left 2 pods, a rival emptied by hand reloaded on its own.
 - The view tilts 54 degrees down at most. Further down, the camera was inside the collar of the player's own body.
 - Each team fires its own colour, green for the green team and red for the red one, and a ball in flight is drawn in that colour.
 - The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.

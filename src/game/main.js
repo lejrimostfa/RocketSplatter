@@ -49,6 +49,7 @@ import { createTuck, barrelHit } from './markerClearance.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
 import { PAINT } from './teams.js';
+import { createAmmo } from './ammo.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
@@ -153,7 +154,11 @@ async function start() {
 		occlusion: ( p ) => { const h = world.segmentCast( ear, p, { ignorePlayerId: you.id } ); return h && ! h.playerId && h.t < 0.97 ? 0.8 : 0; },
 	} );
 
-	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) byId[ e.playerId ].alive = false; } );
+	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) { byId[ e.playerId ].alive = false; byId[ e.playerId ].ammo.cancel(); } } );
+	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out.
+	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
+	// The heap in a hopper goes down with its load: the balls were laid from the bottom up.
+	bus.on( 'ammoChanged', ( e ) => { const heap = byId[ e.playerId ]?.mannequin.markerModel?.balls; if ( heap ) heap.count = Math.ceil( heap.instanceMatrix.count * e.hopper / e.capacity ); } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
@@ -165,7 +170,7 @@ async function start() {
 		rules.reset();
 		ballistics.clear();
 		for ( const d of props.deformers ) d.reset();
-		for ( const p of players ) p.respawn();
+		for ( const p of players ) { p.respawn(); p.ammo.refill(); }
 		input.state.yaw = you.aim.yaw; input.state.pitch = 0;
 		you.bodyYaw = you.aim.yaw;
 		bodycam.aim.reset();
@@ -192,6 +197,8 @@ async function start() {
 		const s = p.mover.state;
 		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' ) return false;
 		if ( s.mode === 'ground' && s.speed > 5.2 && s.posture === 'stand' ) return false; // marker is down while sprinting
+		// No ball, no shot: an empty hopper clicks, a marker being loaded does nothing.
+		if ( ! p.ammo.canFire() ) { p.ammo.dry(); return false; }
 		let dir = dirOverride, origin = p.muzzle;
 		if ( ! dir ) {
 
@@ -213,6 +220,7 @@ async function start() {
 		}
 
 		ballistics.fire( { shooterId: p.id, origin, dir, color: PAINT[ p.team ], t: time } );
+		p.ammo.spend();
 		p.cooldown = FIRE_INTERVAL;
 		return true;
 
@@ -229,6 +237,18 @@ async function start() {
 		let move = read.move, edges = read.edges;
 		if ( demo ) { const d = demo( you, dt ); move = d.move; edges = { ...edges, fire: d.edges.fire, aim: d.edges.aim }; if ( d.done ) demo = null; } else { you.aim.yaw = move.yaw; you.aim.pitch = move.pitch; }
 		if ( edges.restart ) newRound();
+		if ( edges.reload && you.alive && live ) you.ammo.startReload();
+		// Loading takes both hands and a body that is not thrown about. A bot
+		// loads as soon as it is empty.
+		for ( const p of players ) {
+
+			const st = p.mover.state, steady = st.mode === 'ground' && ! ( st.speed > 5.2 && st.posture === 'stand' );
+			if ( ! steady ) p.ammo.cancel();
+			else if ( ! p.local && p.alive && live && p.ammo.state.hopper === 0 ) p.ammo.startReload();
+			p.ammo.update( dt );
+
+		}
+
 		if ( edges.wipe ) visor.wipe();
 		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
 		// The hips trail the view and limit it: a prone body pivots slowly and
@@ -277,7 +297,7 @@ async function start() {
 		}
 
 		// Bodies, hit shapes, eyes.
-		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch, aiming, you.butt && you.alive ? you : null );
+		const markerState = bodycam.markerState( dt, you.mover.state, you.aim.yaw, you.aim.pitch, aiming, you.butt && you.alive ? you : null, you.ammo.state.reloading );
 		for ( const p of players ) {
 
 			p.cooldown = Math.max( 0, p.cooldown - dt );
@@ -290,10 +310,12 @@ async function start() {
 				if ( p.butt && p.alive ) {
 
 					const T = p.tuck.update( dt, { pos: p.mover.state.pos, aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, eye: p.eye, butt: p.butt, muzzle: p.muzzle, pull: offsets.pull, lower: offsets.lower } );
-					offsets.pull = T.pull; offsets.lower = T.lower;
+					// Loading: the marker comes down, as the player's does.
+					p.loadLower = ( p.loadLower ?? 0 ) + ( ( p.ammo.state.reloading ? 0.75 : 0 ) - ( p.loadLower ?? 0 ) ) * Math.min( 1, dt * 7 );
+					offsets.pull = T.pull; offsets.lower = Math.max( T.lower, p.loadLower );
 					// With a target in view the marker comes up on the sight, as the
 					// player's does: that is what carries the bore over low cover.
-					offsets.sight += ( ( p.wantSight && T.canSight ? 1 : 0 ) - offsets.sight ) * Math.min( 1, dt * 9 );
+					offsets.sight += ( ( p.wantSight && T.canSight && ! p.ammo.state.reloading ? 1 : 0 ) - offsets.sight ) * Math.min( 1, dt * 9 );
 
 				}
 
@@ -418,7 +440,7 @@ async function start() {
 	fRules.add( rules.config, 'markerHitCounts' ).name( 'marker hit counts' );
 	fRules.add( rules.config, 'friendlyFire' ).name( 'friendly fire' );
 	gui.add( { f: () => { newRound(); demo = createDemo( { colliders } ); } }, 'f' ).name( 'play the acceptance run' );
-	gui.add( { f: newRound }, 'f' ).name( 'new round (R)' );
+	gui.add( { f: newRound }, 'f' ).name( 'new round (N)' );
 	gui.close();
 	hud.setDot( false );
 
