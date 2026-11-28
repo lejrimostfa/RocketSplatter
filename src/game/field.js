@@ -38,6 +38,8 @@ export function groundAt( x, z ) {
 
 }
 
+export const SLIT = { x: - 3.9, z: 1.8, gap: 0.12, w: 1.0, h: 1.9 };
+
 // Obstacles. `kind` tells the renderer what to build; the rest is the
 // Collider of sim/contracts.js. Heights are set on the ground below.
 const LAYOUT = [
@@ -51,6 +53,11 @@ const LAYOUT = [
 	{ id: 'barricadeB', kind: 'panel', x: - 5.2, z: 6.2, w: 2.0, h: 1.5, d: 0.04, yaw: - 0.35 },
 	{ id: 'barricadeC', kind: 'panel', x: - 3.6, z: - 9.6, w: 2.4, h: 1.5, d: 0.04, yaw: 0.15 },
 	{ id: 'barricadeD', kind: 'panel', x: 5.4, z: - 10.4, w: 2.0, h: 1.5, d: 0.04, yaw: - 0.2 },
+	// A firing slit: two tall panels 12 cm apart, left of the lane. A ball is
+	// 17 mm wide and the bore sits beside the eye, so the shot through it is
+	// made leaning, with the marker on the sight.
+	{ id: 'slitL', kind: 'panel', x: SLIT.x - SLIT.gap / 2 - SLIT.w / 2, z: SLIT.z, w: SLIT.w, h: SLIT.h, d: 0.04, yaw: 0 },
+	{ id: 'slitR', kind: 'panel', x: SLIT.x + SLIT.gap / 2 + SLIT.w / 2, z: SLIT.z, w: SLIT.w, h: SLIT.h, d: 0.04, yaw: 0 },
 ];
 
 export function buildColliders() {

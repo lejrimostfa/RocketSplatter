@@ -7,6 +7,12 @@ import { castBox, castCyl, castCapsule, castNormal } from './world-shapes.js';
 
 const D = { x: 0, y: 0, z: 0 };
 const P = { x: 0, y: 0, z: 0 };
+// Shapes grown by the radius of the thing cast (a ball): sweeping a sphere
+// along a segment is casting its centre against the grown shapes. Corners
+// come out square instead of round, an error under the radius itself.
+const FAT_BOX = { center: null, half: { x: 0, y: 0, z: 0 }, yaw: 0 };
+const FAT_CYL = { center: { x: 0, y: 0, z: 0 }, radius: 0, height: 0 };
+const FAT_CAP = { a: null, b: null, r: 0 };
 
 /**
  * @param {{ groundAt: (x:number,z:number)=>import('./contracts.js').GroundSample,
@@ -18,6 +24,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 
 	/** @type {Map<string, import('./contracts.js').HitCapsule[]>} */
 	const players = new Map();
+	let lift = 0; // radius of the cast, taken off the height above the ground
 
 	function setPlayerShape( id, capsules ) {
 
@@ -30,7 +37,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	function above( t, a ) {
 
 		P.x = a.x + D.x * t; P.y = a.y + D.y * t; P.z = a.z + D.z * t;
-		return P.y - groundAt( P.x, P.z ).y;
+		return P.y - groundAt( P.x, P.z ).y - lift;
 
 	}
 
@@ -72,7 +79,10 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	 * Nearest hit along a -> b, or null.
 	 * @param {import('./contracts.js').V3} a
 	 * @param {import('./contracts.js').V3} b
-	 * @param {{ ignorePlayerId?: string }} [opts]
+	 * @param {{ ignorePlayerId?: string, radius?: number }} [opts]
+	 *   radius: the segment is the path of the centre of a sphere of this
+	 *   radius. `point` is then where the sphere touches the surface, and
+	 *   `t` where its centre is at that moment.
 	 * @returns {import('./contracts.js').CastHit|null}
 	 */
 	function segmentCast( a, b, opts ) {
@@ -86,6 +96,8 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 		const minZ = Math.min( a.z, b.z ), maxZ = Math.max( a.z, b.z );
 
 		let best = Infinity, kind = 0, hitShape = null, hitPlayer = null;
+		const rad = opts?.radius > 0 ? opts.radius : 0;
+		lift = rad;
 
 		for ( let i = 0; i < colliders.length; i ++ ) {
 
@@ -101,9 +113,23 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 
 			}
 
+			r += rad;
 			if ( maxX < c.center.x - r || minX > c.center.x + r || maxZ < c.center.z - r || minZ > c.center.z + r ) continue;
-			if ( maxY < y0 || minY > y1 ) continue;
-			const t = c.type === 'box' ? castBox( c, a, D ) : castCyl( c, a, D );
+			if ( maxY < y0 - rad || minY > y1 + rad ) continue;
+			let shape = c;
+			if ( rad && c.type === 'box' ) {
+
+				shape = FAT_BOX; shape.center = c.center; shape.yaw = c.yaw;
+				shape.half.x = c.half.x + rad; shape.half.y = c.half.y + rad; shape.half.z = c.half.z + rad;
+
+			} else if ( rad ) {
+
+				shape = FAT_CYL; shape.radius = c.radius + rad; shape.height = c.height + 2 * rad;
+				shape.center.x = c.center.x; shape.center.y = c.center.y - rad; shape.center.z = c.center.z;
+
+			}
+
+			const t = c.type === 'box' ? castBox( shape, a, D ) : castCyl( shape, a, D );
 			if ( t < best ) {
 
 				best = t; kind = 1; hitShape = c; castNormal.save();
@@ -119,11 +145,13 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 			for ( let i = 0; i < caps.length; i ++ ) {
 
 				const k = caps[ i ];
-				const r = k.r;
+				const r = k.r + rad;
 				if ( maxX < Math.min( k.a.x, k.b.x ) - r || minX > Math.max( k.a.x, k.b.x ) + r ) continue;
 				if ( maxY < Math.min( k.a.y, k.b.y ) - r || minY > Math.max( k.a.y, k.b.y ) + r ) continue;
 				if ( maxZ < Math.min( k.a.z, k.b.z ) - r || minZ > Math.max( k.a.z, k.b.z ) + r ) continue;
-				const t = castCapsule( k, a, D, dd );
+				let cap = k;
+				if ( rad ) { cap = FAT_CAP; cap.a = k.a; cap.b = k.b; cap.r = r; }
+				const t = castCapsule( cap, a, D, dd );
 				if ( t < best ) {
 
 					best = t; kind = 2; hitShape = k; hitPlayer = id; castNormal.save();
@@ -166,6 +194,9 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 			normal.x = - normal.x; normal.y = - normal.y; normal.z = - normal.z;
 
 		}
+
+		// From the centre of the sphere to where it touches.
+		if ( rad ) { point.x -= normal.x * rad; point.y -= normal.y * rad; point.z -= normal.z * rad; }
 
 		return { t: best, point, normal, surface, colliderId, playerId, bodyPart };
 

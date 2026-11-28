@@ -121,3 +121,53 @@ describe( 'segmentCast', () => {
 	} );
 
 } );
+
+describe( 'segmentCast with a radius', () => {
+
+	// Two panels 4 cm thick with a gap between them, across the path.
+	const slit = ( gap ) => createWorld( { groundAt: flat, colliders: [
+		{ id: 'L', type: 'box', center: v( - 0.5 - gap / 2, 1, - 5 ), half: v( 0.5, 1, 0.02 ), yaw: 0, surface: 'plywood' },
+		{ id: 'R', type: 'box', center: v( 0.5 + gap / 2, 1, - 5 ), half: v( 0.5, 1, 0.02 ), yaw: 0, surface: 'plywood' },
+	] } );
+	const R = 0.01727 / 2;
+
+	it( 'a point passes a 1 cm gap, a ball does not', () => {
+
+		const w = slit( 0.01 );
+		expect( w.segmentCast( v( 0, 1, 0 ), v( 0, 1, - 10 ) ) ).toBe( null );
+		const h = w.segmentCast( v( 0, 1, 0 ), v( 0, 1, - 10 ), { radius: R } );
+		expect( h ).not.toBe( null );
+		// The ball touches the near face of a panel, a radius before its centre gets there.
+		expect( h.point.z ).toBeCloseTo( - 4.98, 6 );
+		expect( h.t ).toBeCloseTo( ( 4.98 - R ) / 10, 6 );
+
+	} );
+
+	it( 'a ball passes a gap wider than itself and clips the edge when off centre', () => {
+
+		const w = slit( 0.03 );
+		expect( w.segmentCast( v( 0, 1, 0 ), v( 0, 1, - 10 ), { radius: R } ) ).toBe( null );
+		expect( w.segmentCast( v( 0.01, 1, 0 ), v( 0.01, 1, - 10 ), { radius: R } )?.colliderId ).toBe( 'R' );
+		expect( w.segmentCast( v( 0.01, 1, 0 ), v( 0.01, 1, - 10 ) ) ).toBe( null );
+
+	} );
+
+	it( 'touches the ground, a cylinder and a capsule a radius early', () => {
+
+		const w = createWorld( { groundAt: flat, colliders: [ { id: 'c', type: 'cyl', center: v( 0, 0, - 5 ), radius: 0.5, height: 2, surface: 'vinyl' } ] } );
+		const g = w.segmentCast( v( 3, 1, 0 ), v( 3, - 1, 0 ), { radius: 0.1 } );
+		expect( g.t ).toBeCloseTo( 0.45, 4 );
+		expect( g.point.y ).toBeCloseTo( 0, 4 );
+		const c = w.segmentCast( v( 0, 1, 0 ), v( 0, 1, - 10 ), { radius: 0.1 } );
+		expect( c.t ).toBeCloseTo( 0.44, 6 );
+		expect( c.point.z ).toBeCloseTo( - 4.5, 6 );
+		// Passing 5 cm beside the cylinder: a point misses, the ball grazes it.
+		expect( w.segmentCast( v( 0.55, 1, 0 ), v( 0.55, 1, - 10 ) ) ).toBe( null );
+		expect( w.segmentCast( v( 0.55, 1, 0 ), v( 0.55, 1, - 10 ), { radius: 0.1 } )?.colliderId ).toBe( 'c' );
+		w.setPlayerShape( 'p', [ { part: 'torso', a: v( 5, 0.5, - 5 ), b: v( 5, 1.5, - 5 ), r: 0.2, surface: 'fabric' } ] );
+		expect( w.segmentCast( v( 5.25, 1, 0 ), v( 5.25, 1, - 10 ) ) ).toBe( null );
+		expect( w.segmentCast( v( 5.25, 1, 0 ), v( 5.25, 1, - 10 ), { radius: 0.1 } )?.playerId ).toBe( 'p' );
+
+	} );
+
+} );

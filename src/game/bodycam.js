@@ -8,7 +8,8 @@
 //   knocks  springs kicked by landings, near misses and hits; they ring
 //           and settle, so stopping behind cover lets the view come to rest
 // The marker has its own lag: it trails the view when turning, drops when
-// sprinting, kicks when fired, and is drawn back when cover is close.
+// sprinting, kicks when fired, and is drawn back then lowered when cover
+// is in its way (markerClearance.js).
 // Sighting (right mouse) brings it up under the eye, canted, and narrows
 // the field of view: the way to place a ball at range.
 // Settings: `stabilization` 0..1 filters the fast terms, `intensity`
@@ -17,10 +18,11 @@
 
 import * as THREE from 'three/webgpu';
 import { createAimModel } from './aimModel.js';
+import { createTuck } from './markerClearance.js';
 
 export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
-export function createBodycam( { camera, bus, playerId, world, settings = {} } ) {
+export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
 	const S = { ...BODYCAM_DEFAULTS, ...settings };
 	// Springs: angle (x pitch, y yaw, z roll) and a vertical dip.
@@ -29,6 +31,7 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const aim = createAimModel();
+	const tuck = createTuck( { world, id: playerId, length: markerLength, stock: stockLength } );
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0 };
 	let sight = 0, ready = 0;
@@ -42,21 +45,19 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 	];
 
 	// Before the body is posed: what the marker should do this frame.
-	// aiming: the player holds the sight button.
-	function markerState( dt, state, aimYaw, aimPitch, aiming = false ) {
+	// aiming: the player holds the sight button. body: { eye,
+	// butt, muzzle } of the last pose in world space, or null before it.
+	function markerState( dt, state, aimYaw, aimPitch, aiming = false, body = null ) {
 
 		recoil *= Math.exp( - dt * 16 );
-		// Cover close ahead: draw the marker back so the barrel stays out of it.
-		const ex = state.pos.x, ey = state.pos.y + state.eyeHeight - 0.08, ez = state.pos.z;
-		const fx = - Math.sin( aimYaw ) * Math.cos( aimPitch ), fy = Math.sin( aimPitch ), fz = - Math.cos( aimYaw ) * Math.cos( aimPitch );
-		const reach = 0.85;
-		const hit = world.segmentCast( { x: ex, y: ey, z: ez }, { x: ex + fx * reach, y: ey + fy * reach, z: ez + fz * reach }, { ignorePlayerId: playerId } );
-		const wantPull = hit && ! hit.playerId ? Math.min( 0.34, ( 1 - hit.t ) * reach * 0.9 ) : 0;
-		pull += ( wantPull - pull ) * Math.min( 1, dt * 10 );
+		// Cover in the marker's way: draw it back, then lower it.
+		const T = body ? tuck.update( dt, { pos: state.pos, aimYaw, aimPitch, eye: body.eye, butt: body.butt, muzzle: body.muzzle, pull: marker.pull, lower: marker.lower } ) : tuck.out;
+		pull = T.pull;
 		const sprinting = state.mode === 'ground' && state.speed > 5.2 && state.posture === 'stand';
-		lower += ( ( sprinting ? 0.6 : wantPull > 0.28 ? 0.35 : 0 ) - lower ) * Math.min( 1, dt * 7 );
-		// Sighting needs both hands and a steady body: not at a sprint, not in a vault.
-		const canSight = aiming && ! sprinting && state.mode !== 'vault' && wantPull < 0.2;
+		lower += ( ( sprinting ? 0.6 : 0 ) - lower ) * Math.min( 1, dt * 7 );
+		// Sighting needs both hands and a steady body: not at a sprint, not in a
+		// vault, and not with cover where the marker would be.
+		const canSight = aiming && ! sprinting && state.mode !== 'vault' && T.canSight;
 		sight += ( ( canSight ? 1 : 0 ) - sight ) * Math.min( 1, dt * 9 );
 		const loose = 1 - 0.75 * sight;
 		// The bore's error comes from the aim model: inertia, stance, breath, gait.
@@ -68,7 +69,7 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 		const prone = state.mode === 'ground' && state.posture === 'prone';
 		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
 		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
-		marker.pull = pull * loose; marker.lower = lower * loose; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
+		marker.pull = pull; marker.lower = Math.max( lower * loose, T.lower ); marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
 	}
@@ -164,7 +165,7 @@ export function createBodycam( { camera, bus, playerId, world, settings = {} } )
 
 	}
 
-	return { settings: S, markerState, update, kick, aim, boreDirection, get sight() { return sight; }, dispose: () => offs.forEach( ( o ) => o() ) };
+	return { settings: S, markerState, update, kick, aim, tuck, boreDirection, get sight() { return sight; }, dispose: () => offs.forEach( ( o ) => o() ) };
 
 }
 

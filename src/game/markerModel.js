@@ -124,7 +124,10 @@ export function createMarkerHold( model, arms ) {
 
 			}
 
-			M.pos.add( _v.set( 0, 0, ( f.pull || 0 ) + ( f.recoil || 0 ) ).applyQuaternion( M.q ) );
+			// Recoil runs along the marker. The draw back from cover runs along
+			// the line of sight, so a lowered marker still comes straight back.
+			M.pos.add( _v.set( 0, 0, f.recoil || 0 ).applyQuaternion( M.q ) );
+			if ( f.pull ) M.pos.add( _v.set( 0, 0, f.pull ).applyQuaternion( eulerQuat( o.aimPitch, o.yawRel, 0, _q2 ) ) );
 			return M;
 
 		},
