@@ -11,12 +11,13 @@ Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmo
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 169 unit tests: simulation, bots, audio mix, body, stamps, field
+npm test           # 251 unit tests: simulation, bots, audio mix, body, stamps, field, range
 ```
 
 | Page | What it is |
 |---|---|
 | `/` | The outdoor slice. Click to play. `?stub` swaps the body for a capsule. |
+| `/?range` | The target range: the same field with a few pieces of cover, seven boards and no rivals. Also one click from the start screen. |
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
@@ -145,7 +146,11 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 
 - The body's footprint follows the posture (`src/sim/moveCollide.js`, unit tested). Standing it is one circle of 30 cm. Crouched it reaches 48 cm ahead of the body axis, for the knees. Prone it runs from 1.03 m behind to 72 cm ahead, along the line of the hips. Pressed into a thin panel, measured on the posed body: crouched, the knees touch the panel and the head, arms and marker stop 2 to 5 cm short. Prone, the arms stop 2 cm short and the head 7 cm. Standing, everything stops 4 cm short or more.
 - Two bots using the same mover and marker, with line of sight, cover, reaction time and aim error. They bring the marker up on the sight when they see a target, and hold fire while their own cover is in front of the muzzle or in the first 1.5 m of the ball's way. Over eight rounds none of their 49 balls broke on their own cover. Before these rules they fired through their bunkers.
-- Elimination banner and a minimal HUD.
+- Three levels for the rivals (`src/game/botSkill.js`, `rivals` in the settings): `hard` is the bots' own limits, `normal` (the default) reacts in 0.7 to 1.4 s instead of 0.25 to 0.55 and aims 2.5 times wider, `easy` is slower and wider again. Against a player standing still in the open, over four rounds each: 9 s to be eliminated on `hard`, 19 s or more on `normal` with one round of four survived. Too few rounds to tell `easy` from `normal` by that measure.
+- Target range (`src/game/range.js`, unit tested): white boards with a ring every 5 cm at 8, 12, 16, 20 and 25 m from the spawn, one seen only through the slit, one seen only by leaning past the barricade. Each ball of the player that lands on a board is scored: distance of the shot, and how far from the centre it landed. Paint stays on the boards. R clears them. Fired by script, crouched on the sight: 4 of 4 on every board, 1 to 13 cm off centre at 8 to 12 m, 18 to 28 cm at 25 m.
+- Each team fires its own colour, green for the green team and red for the red one, and a ball in flight is drawn in that colour.
+- The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.
+- Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.
 
 **Approximations**
 - The body is a procedural mannequin of rigid segments, posed by code and two-bone IK. No rigged character, no animation clips, no cloth: the uniform does not fold. Infinitex fabric is on it and paint and mud follow the limbs.
@@ -165,7 +170,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Understory (`src/game/understory.js`, unit tested): 170 ferns, 46 dead branches and 5 logs beyond the nets (Poly Haven `fern_02`, `dry_branches_medium_01`, `dead_tree_trunk`, CC0, `tools/exportUnderstory.py`), 2 MB, 0.37 million triangles. Ground and understory together cost about 0.1 ms per frame. `?ground=off` removes both.
 - Wear on cover (`src/game/wear.js`), under the paint layer: mud thrown up at the foot, dust on the dome of a bunker, rain streaks, darker and shinier welds between gores, colours faded by a fifth.
 - Sources are fetched by `tools/fetchPolyhaven.py` into `assets/source/` (510 MB, not committed). What the game loads is in `public/` (29 MB).
-- Nets and grass blades are simple geometry, not Infinitex.
+- Nets and grass blades are simple geometry, not Infinitex. The netting is a pattern that turns into a veil of its mean cover where its mesh is finer than a pixel, so it does not beat against the pixel grid.
 - Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
 - Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
 - The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
