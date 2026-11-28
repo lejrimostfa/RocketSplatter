@@ -1,0 +1,21 @@
+{
+ "model": "gpt-image-2.5-flare",
+ "prompt": "Character turnaround sheet of a tournament paintball player. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, athletic build, 1.78 m, long legs, symmetric. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: no marker, no gun, no hopper, no hose, no bag, nothing held. Black padded gloves, hands half closed like relaxed fists with the thumb apart. Full face paintball mask with one wide dark mirrored lens, a short visor brim on top and vents over the mouth, a close fitting beanie under the strap, low collar, the neck visible. Long sleeved paintball jersey in vivid emerald green with black panels on the shoulders and along the sides, fitted close at the armpits and elbows, no logos, no text, no numbers. Charcoal grey paintball pants with built in knee pads, fitted close at the crotch and knees. Black cleated field shoes. One compact black pod pack: a single solid block holding four fat pod tubes, worn tight against the lower back, no loose straps. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no paint stains. Even spacing with clear empty background between the views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+ "size": "1536x1024",
+ "quality": "high",
+ "n": 1,
+ "images": [],
+ "usage": {
+  "input_tokens": 370,
+  "input_tokens_details": {
+   "image_tokens": 0,
+   "text_tokens": 370
+  },
+  "output_tokens": 1372,
+  "output_tokens_details": {
+   "image_tokens": 1372,
+   "text_tokens": 0
+  },
+  "total_tokens": 1742
+ }
+}

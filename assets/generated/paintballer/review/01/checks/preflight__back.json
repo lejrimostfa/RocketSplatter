@@ -1,0 +1,19 @@
+{
+ "check": "preflight:back",
+ "pass": true,
+ "metrics": {
+  "ok": 1
+ },
+ "thresholds": {
+  "ok": {
+   "min": 1
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "views/back.png"
+ ],
+ "tool": "assetgen.check_views",
+ "at": "2026-11-28 22:48:23"
+}
