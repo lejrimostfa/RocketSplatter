@@ -1,0 +1,75 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1160' height='700' viewBox='0 0 1160 700'>
+<rect width='1160' height='700' fill='#ffffff'/>
+<text x='30.0' y='36.0' font-size='22' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>Schéma 1. S'incliner au bord d'un panneau</text>
+<text x='30.0' y='60.0' font-size='14' text-anchor='start' fill='#6b7785' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Vue de dessus, à l'échelle. Joueur accroupi à 40 cm derrière le panneau. Le rival est en haut, à 19 m.</text>
+<clipPath id='c1'><rect x='30' y='80' width='535' height='500' rx='10'/></clipPath>
+<rect x='30' y='80' width='535' height='500' rx='10' fill='#f4f6f8' stroke='#d6dbe1'/>
+<g clip-path='url(#c1)'>
+<line x1='-283.9' y1='486.4' x2='403.9' y2='273.6' stroke='#a9753f' stroke-width='12.0' stroke-linecap='butt' opacity='1'/>
+<line x1='-283.9' y1='486.4' x2='403.9' y2='273.6' stroke='#7a5229' stroke-width='1' stroke-linecap='butt' opacity='0.5'/>
+<circle cx='339.1' cy='419.3' r='90.0' fill='#d5dde8' stroke='#5b6b7d' stroke-width='2' opacity='1'/>
+<line x1='334.1' y1='419.3' x2='344.1' y2='419.3' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='339.1' y1='414.3' x2='339.1' y2='424.3' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='373.3' y1='419.7' x2='374.0' y2='282.9' stroke='#d0342c' stroke-width='3' stroke-linecap='round' opacity='1' stroke-dasharray='7 6'/>
+<line x1='366.0' y1='274.9' x2='382.0' y2='290.9' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<line x1='366.0' y1='290.9' x2='382.0' y2='274.9' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<circle cx='373.3' cy='419.7' r='7.0' fill='#ffffff' stroke='#1c2430' stroke-width='2' opacity='1'/>
+<text x='362.3' y='441.7' font-size='13' text-anchor='end' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil</text>
+<line x1='423.4' y1='420.3' x2='427.0' y2='101.0' stroke='#1a8f3c' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<polygon points='431.4,111.1 427.1,98.0 422.4,111.0' fill='#1a8f3c'/>
+<text x='437.0' y='115.0' font-size='14' text-anchor='start' fill='#1a8f3c' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>vers le rival</text>
+<circle cx='423.4' cy='420.3' r='7.0' fill='#1c2430' stroke='#1c2430' stroke-width='2' opacity='1'/>
+<text x='434.4' y='442.3' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil incliné</text>
+<line x1='339.1' y1='525.3' x2='423.4' y2='525.3' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='339.1' y1='519.3' x2='339.1' y2='531.3' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='423.4' y1='519.3' x2='423.4' y2='531.3' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='381.2' y='545.3' font-size='14' text-anchor='middle' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>28 cm</text>
+<line x1='294.7' y1='276.0' x2='395.1' y2='245.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='293.0' y1='270.3' x2='296.5' y2='281.7' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='393.3' y1='239.2' x2='396.8' y2='250.7' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='336.9' y='248.5' font-size='14' text-anchor='middle' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>35 cm</text>
+<text x='437.9' y='278.6' font-size='13' text-anchor='start' fill='#6b7785' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>bord</text>
+<text x='46.0' y='334.0' font-size='14' text-anchor='start' fill='#7a5229' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>panneau</text>
+<text x='263.1' y='407.3' font-size='13' text-anchor='start' fill='#5b6b7d' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>corps</text>
+</g>
+<text x='34.0' y='608.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Corps à 35 cm du bord.</text>
+<text x='34.0' y='630.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Sans inclinaison : l'œil est masqué.</text>
+<text x='34.0' y='652.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Incliné : l'œil voit le rival. 39 % du corps est visible.</text>
+<clipPath id='c2'><rect x='595' y='80' width='535' height='500' rx='10'/></clipPath>
+<rect x='595' y='80' width='535' height='500' rx='10' fill='#f4f6f8' stroke='#d6dbe1'/>
+<g clip-path='url(#c2)'>
+<line x1='281.1' y1='486.4' x2='968.9' y2='273.6' stroke='#a9753f' stroke-width='12.0' stroke-linecap='butt' opacity='1'/>
+<line x1='281.1' y1='486.4' x2='968.9' y2='273.6' stroke='#7a5229' stroke-width='1' stroke-linecap='butt' opacity='0.5'/>
+<circle cx='861.1' cy='432.6' r='90.0' fill='#d5dde8' stroke='#5b6b7d' stroke-width='2' opacity='1'/>
+<line x1='856.1' y1='432.6' x2='866.1' y2='432.6' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='861.1' y1='427.6' x2='861.1' y2='437.6' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='896.2' y1='433.2' x2='897.9' y2='295.6' stroke='#d0342c' stroke-width='3' stroke-linecap='round' opacity='1' stroke-dasharray='7 6'/>
+<line x1='889.9' y1='287.6' x2='905.9' y2='303.6' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<line x1='889.9' y1='303.6' x2='905.9' y2='287.6' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<circle cx='896.2' cy='433.2' r='7.0' fill='#ffffff' stroke='#1c2430' stroke-width='2' opacity='1'/>
+<text x='885.2' y='455.2' font-size='13' text-anchor='end' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil</text>
+<line x1='946.3' y1='434.2' x2='946.9' y2='280.4' stroke='#d0342c' stroke-width='3' stroke-linecap='round' opacity='1' stroke-dasharray='7 6'/>
+<line x1='938.9' y1='272.4' x2='954.9' y2='288.4' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<line x1='938.9' y1='288.4' x2='954.9' y2='272.4' stroke='#d0342c' stroke-width='3.5' stroke-linecap='round' opacity='1'/>
+<circle cx='946.3' cy='434.2' r='7.0' fill='#1c2430' stroke='#1c2430' stroke-width='2' opacity='1'/>
+<text x='957.3' y='456.2' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil incliné</text>
+<line x1='861.1' y1='538.6' x2='946.3' y2='538.6' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='861.1' y1='532.6' x2='861.1' y2='544.6' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='946.3' y1='532.6' x2='946.3' y2='544.6' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='903.7' y='558.6' font-size='14' text-anchor='middle' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>28 cm</text>
+<line x1='816.8' y1='289.3' x2='960.1' y2='245.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='815.0' y1='283.5' x2='818.5' y2='295.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='958.3' y1='239.2' x2='961.8' y2='250.7' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='880.4' y='255.1' font-size='14' text-anchor='middle' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>50 cm</text>
+<text x='1002.9' y='278.6' font-size='13' text-anchor='start' fill='#6b7785' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>bord</text>
+<text x='611.0' y='334.0' font-size='14' text-anchor='start' fill='#7a5229' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>panneau</text>
+<text x='785.1' y='420.6' font-size='13' text-anchor='start' fill='#5b6b7d' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>corps</text>
+</g>
+<text x='599.0' y='608.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Corps à 50 cm du bord.</text>
+<text x='599.0' y='630.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Incliné : l'œil reste masqué.</text>
+<text x='599.0' y='652.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>L'inclinaison de 28 cm est trop courte.</text>
+<line x1='30.0' y1='678.0' x2='60.0' y2='678.0' stroke='#1a8f3c' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<text x='68.0' y='683.0' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>ligne de vue dégagée</text>
+<line x1='250.0' y1='678.0' x2='280.0' y2='678.0' stroke='#d0342c' stroke-width='3' stroke-linecap='round' opacity='1' stroke-dasharray='7 6'/>
+<text x='288.0' y='683.0' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>ligne de vue coupée par le panneau</text>
+</svg>

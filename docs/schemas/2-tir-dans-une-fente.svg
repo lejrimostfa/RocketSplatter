@@ -1,0 +1,104 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='720' viewBox='0 0 1200 720'>
+<rect width='1200' height='720' fill='#ffffff'/>
+<text x='30.0' y='36.0' font-size='22' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>Schéma 2. Tirer dans une fente entre deux panneaux</text>
+<text x='30.0' y='60.0' font-size='14' text-anchor='start' fill='#6b7785' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Vue de dessus, à l'échelle. Joueur accroupi en visée, à 1,4 m en retrait. Fente simulée, absente du terrain.</text>
+<clipPath id='c1'><rect x='30' y='80' width='370' height='480' rx='10'/></clipPath>
+<rect x='30' y='80' width='370' height='480' rx='10' fill='#f4f6f8' stroke='#d6dbe1'/>
+<g clip-path='url(#c1)'>
+<rect x='30.0' y='196.0' width='150.0' height='8.0' fill='#a9753f'/>
+<rect x='240.0' y='196.0' width='160.0' height='8.0' fill='#a9753f'/>
+<circle cx='210.0' cy='480.0' r='60.0' fill='#d5dde8' stroke='#5b6b7d' stroke-width='2' opacity='1'/>
+<line x1='205.0' y1='480.0' x2='215.0' y2='480.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='210.0' y1='475.0' x2='210.0' y2='485.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='214.0' y1='480.0' x2='214.0' y2='90.0' stroke='#1a8f3c' stroke-width='2' stroke-linecap='round' opacity='1' stroke-dasharray='3 6'/>
+<line x1='176.0' y1='460.0' x2='235.8' y2='338.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='244.0' y1='460.0' x2='235.8' y2='338.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='235.8' y1='358.0' x2='235.8' y2='248.0' stroke='#2b2f36' stroke-width='7' stroke-linecap='butt' opacity='1'/>
+<line x1='235.8' y1='248.0' x2='235.8' y2='104.0' stroke='#e0a800' stroke-width='4' stroke-linecap='round' opacity='1'/>
+<polygon points='240.3,114.0 235.8,101.0 231.3,114.0' fill='#e0a800'/>
+<circle cx='214.0' cy='480.0' r='6.0' fill='#1c2430' stroke='#1c2430' stroke-width='1.5' opacity='1'/>
+<text x='204.0' y='500.0' font-size='13' text-anchor='end' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil</text>
+<line x1='180.0' y1='168.0' x2='240.0' y2='168.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='180.0' y1='162.0' x2='180.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='240.0' y1='162.0' x2='240.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='168.0' y='173.0' font-size='14' text-anchor='end' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>fente 30 cm</text>
+<line x1='214.0' y1='392.0' x2='235.8' y2='392.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='214.0' y1='386.0' x2='214.0' y2='398.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='235.8' y1='386.0' x2='235.8' y2='398.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='258.9' y='397.0' font-size='14' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>11 cm</text>
+<line x1='56.0' y1='200.0' x2='56.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='62.0' y1='200.0' x2='50.0' y2='200.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='62.0' y1='480.0' x2='50.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='66.0' y='345.0' font-size='14' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>1,4 m</text>
+<text x='247.8' y='308.0' font-size='13' text-anchor='start' fill='#2b2f36' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>canon</text>
+</g>
+<text x='34.0' y='588.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Fente de 30 cm, œil dans l'axe.</text>
+<text x='34.0' y='610.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>8 billes sur 8 passent.</text>
+<text x='34.0' y='632.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Le canon passe juste, à 2 cm du bord.</text>
+<clipPath id='c2'><rect x='415' y='80' width='370' height='480' rx='10'/></clipPath>
+<rect x='415' y='80' width='370' height='480' rx='10' fill='#f4f6f8' stroke='#d6dbe1'/>
+<g clip-path='url(#c2)'>
+<rect x='415.0' y='196.0' width='170.0' height='8.0' fill='#a9753f'/>
+<rect x='605.0' y='196.0' width='180.0' height='8.0' fill='#a9753f'/>
+<circle cx='595.0' cy='480.0' r='60.0' fill='#d5dde8' stroke='#5b6b7d' stroke-width='2' opacity='1'/>
+<line x1='590.0' y1='480.0' x2='600.0' y2='480.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='595.0' y1='475.0' x2='595.0' y2='485.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='599.0' y1='480.0' x2='599.0' y2='90.0' stroke='#1a8f3c' stroke-width='2' stroke-linecap='round' opacity='1' stroke-dasharray='3 6'/>
+<line x1='561.0' y1='460.0' x2='620.8' y2='338.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='629.0' y1='460.0' x2='620.8' y2='338.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='620.8' y1='358.0' x2='620.8' y2='248.0' stroke='#2b2f36' stroke-width='7' stroke-linecap='butt' opacity='1'/>
+<line x1='620.8' y1='248.0' x2='620.8' y2='206.0' stroke='#e0a800' stroke-width='4' stroke-linecap='round' opacity='1'/>
+<polygon points='627.9,208.0 633.0,212.4 626.3,212.6 627.3,219.3 622.0,215.0 618.5,220.8 617.2,214.2 610.8,216.4 614.1,210.4 607.8,208.0 614.1,205.6 610.8,199.6 617.2,201.8 618.5,195.2 622.0,201.0 627.3,196.7 626.3,203.4 633.0,203.6' fill='#e0a800' stroke='#8a6500' stroke-width='1'/>
+<circle cx='599.0' cy='480.0' r='6.0' fill='#1c2430' stroke='#1c2430' stroke-width='1.5' opacity='1'/>
+<text x='589.0' y='500.0' font-size='13' text-anchor='end' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil</text>
+<line x1='585.0' y1='168.0' x2='605.0' y2='168.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='585.0' y1='162.0' x2='585.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='605.0' y1='162.0' x2='605.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='573.0' y='173.0' font-size='14' text-anchor='end' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>fente 10 cm</text>
+<line x1='599.0' y1='392.0' x2='620.8' y2='392.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='599.0' y1='386.0' x2='599.0' y2='398.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='620.8' y1='386.0' x2='620.8' y2='398.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='643.9' y='397.0' font-size='14' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>11 cm</text>
+<line x1='441.0' y1='200.0' x2='441.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='447.0' y1='200.0' x2='435.0' y2='200.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='447.0' y1='480.0' x2='435.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='451.0' y='345.0' font-size='14' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>1,4 m</text>
+<text x='632.8' y='308.0' font-size='13' text-anchor='start' fill='#2b2f36' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>canon</text>
+</g>
+<text x='419.0' y='588.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Fente de 10 cm, œil dans l'axe.</text>
+<text x='419.0' y='610.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>0 bille sur 8 : elles frappent le panneau.</text>
+<text x='419.0' y='632.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Le canon est 11 cm à droite de l'œil.</text>
+<clipPath id='c3'><rect x='800' y='80' width='370' height='480' rx='10'/></clipPath>
+<rect x='800' y='80' width='370' height='480' rx='10' fill='#f4f6f8' stroke='#d6dbe1'/>
+<g clip-path='url(#c3)'>
+<rect x='800.0' y='196.0' width='170.0' height='8.0' fill='#a9753f'/>
+<rect x='990.0' y='196.0' width='180.0' height='8.0' fill='#a9753f'/>
+<circle cx='924.0' cy='480.0' r='60.0' fill='#d5dde8' stroke='#5b6b7d' stroke-width='2' opacity='1'/>
+<line x1='919.0' y1='480.0' x2='929.0' y2='480.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='924.0' y1='475.0' x2='924.0' y2='485.0' stroke='#5b6b7d' stroke-width='1.5' stroke-linecap='round' opacity='1'/>
+<line x1='980.0' y1='480.0' x2='980.0' y2='90.0' stroke='#1a8f3c' stroke-width='2' stroke-linecap='round' opacity='1' stroke-dasharray='3 6'/>
+<line x1='890.0' y1='460.0' x2='983.6' y2='350.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='958.0' y1='460.0' x2='983.6' y2='350.0' stroke='#5b6b7d' stroke-width='3' stroke-linecap='round' opacity='1'/>
+<line x1='983.6' y1='370.0' x2='983.6' y2='260.0' stroke='#2b2f36' stroke-width='7' stroke-linecap='butt' opacity='1'/>
+<line x1='983.6' y1='260.0' x2='983.6' y2='104.0' stroke='#e0a800' stroke-width='4' stroke-linecap='round' opacity='1'/>
+<polygon points='988.1,114.0 983.6,101.0 979.1,114.0' fill='#e0a800'/>
+<circle cx='980.0' cy='480.0' r='6.0' fill='#1c2430' stroke='#1c2430' stroke-width='1.5' opacity='1'/>
+<text x='970.0' y='500.0' font-size='13' text-anchor='end' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>œil</text>
+<line x1='970.0' y1='168.0' x2='990.0' y2='168.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='970.0' y1='162.0' x2='970.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='990.0' y1='162.0' x2='990.0' y2='174.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='958.0' y='173.0' font-size='14' text-anchor='end' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>fente 10 cm</text>
+<line x1='826.0' y1='200.0' x2='826.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='832.0' y1='200.0' x2='820.0' y2='200.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<line x1='832.0' y1='480.0' x2='820.0' y2='480.0' stroke='#1c2430' stroke-width='1.5' stroke-linecap='butt' opacity='1'/>
+<text x='836.0' y='345.0' font-size='14' text-anchor='start' fill='#1c2430' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>1,4 m</text>
+<text x='995.6' y='320.0' font-size='13' text-anchor='start' fill='#2b2f36' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>canon</text>
+</g>
+<text x='804.0' y='588.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Fente de 10 cm, incliné vers la fente.</text>
+<text x='804.0' y='610.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>8 billes sur 8 passent.</text>
+<text x='804.0' y='632.0' font-size='15' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>L'inclinaison ramène le canon sous l'œil.</text>
+<line x1='30.0' y1='698.0' x2='60.0' y2='698.0' stroke='#1a8f3c' stroke-width='2' stroke-linecap='round' opacity='1' stroke-dasharray='3 6'/>
+<text x='68.0' y='703.0' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>ligne de vue de l'œil</text>
+<line x1='250.0' y1='698.0' x2='280.0' y2='698.0' stroke='#e0a800' stroke-width='4' stroke-linecap='round' opacity='1'/>
+<text x='288.0' y='703.0' font-size='13' text-anchor='start' fill='#1c2430' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>trajet de la bille</text>
+</svg>
