@@ -20,7 +20,7 @@ import * as THREE from 'three/webgpu';
 import { pass, screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 
-export const POST_DEFAULTS = { distortion: 0.11, fringe: 0.6, vignette: 0.32, grain: 0.5, visor: true, flare: true, autoExposure: true, exposureKey: 0.16 };
+export const POST_DEFAULTS = { distortion: 0.11, fringe: 0.6, vignette: 0.32, grain: 0.5, visor: true, flare: true, autoExposure: true, exposureKey: 0.13 };
 
 export function createPost( { renderer, scene, camera, visorLayer, settings = {} } ) {
 

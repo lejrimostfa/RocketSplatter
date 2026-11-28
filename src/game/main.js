@@ -58,7 +58,7 @@ async function start() {
 	const scene = new THREE.Scene();
 	const bus = createBus();
 	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048 } );
-	daylight.set( { elevation: 41, azimuth: - 128 } );
+	daylight.set( { elevation: 55, azimuth: - 128 } );
 
 	// Simulation.
 	const colliders = buildColliders();
@@ -229,7 +229,7 @@ async function start() {
 	}
 
 	// Settings: camera comfort, calibration of the paintball, rules.
-	const settings = { stats: true, dot: false, sun: 41 };
+	const settings = { stats: true, dot: false, sun: 55 };
 	const gui = new GUI( { title: 'Settings (Tab)' } );
 	const fCam = gui.addFolder( 'Camera' );
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );

@@ -26,7 +26,7 @@ export function createVisor( { bus, painter, renderer, camera, playerId } ) {
 	const layer = painter.createLayer( { name: 'visor', geometry: sheet, width: 512, height: 512, texelM: 2 * A / 512 } );
 
 	// Wipe: dst.a *= keep. Colour, time and mud are left as they are.
-	const w = { x: uniform( 0 ), y: uniform( 0.5 ), strength: uniform( 0.7 ) };
+	const w = { x: uniform( 0 ), y: uniform( 0.5 ), strength: uniform( 0.5 ) };
 	const wipeMat = new THREE.NodeMaterial();
 	Object.assign( wipeMat, { depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending,
 		blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
