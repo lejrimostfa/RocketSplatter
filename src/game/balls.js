@@ -4,7 +4,7 @@
 // what makes the arc readable, as in real footage.
 // Readability over strict size: a 17 mm ball is under a pixel past 15 m, so
 // its drawn width never goes below about ten pixels, and its shell is drawn
-// bright and unlit, as a glossy ball catches the sky.
+// unlit, in its own pigment, so the colour tells whose ball it is.
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
@@ -35,8 +35,8 @@ export function createBalls( { scene, ballistics } ) {
 			const wide = Math.max( BASE, camera ? p.distanceTo( camera.position ) * MIN_ANGLE / r : BASE );
 			p.addScaledVector( v, - r * len * 0.5 );
 			mesh.setMatrixAt( i, m.compose( p, q, s.set( wide, wide, len ) ) );
-			// Brighter than the pigment itself: the shell is glossy.
-			mesh.setColorAt( i, c.set( b.color ).multiplyScalar( 1.35 ) );
+			// Unlit and at full pigment: brighter would wash out to white.
+			mesh.setColorAt( i, c.set( b.color ).multiplyScalar( 0.95 ) );
 
 		}
 
