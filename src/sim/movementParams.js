@@ -10,10 +10,11 @@ export const MOVEMENT_DEFAULTS = {
 	substep: 1 / 120,
 	radius: 0.3,
 	// How far the body reaches along its facing line, ahead of and behind its
-	// axis, beyond that radius: a crouch puts the knees forward, a prone body
-	// is long, with elbows ahead of the head. Measured on the posed body.
-	// Standing fits in the circle.
-	reach: { stand: [ 0, 0 ], crouch: [ 0.18, 0 ], prone: [ 0.42, 0.73 ] },
+	// axis, beyond that radius: standing, the arms hold the marker out. A
+	// crouch puts the knees forward, a prone body is long, with elbows ahead
+	// of the head and the feet behind. Measured on the posed body.
+	reach: { stand: [ 0.16, 0 ], crouch: [ 0.18, 0 ], prone: [ 0.42, 0.83 ] },
+	leanReach: 0.1, // how far a full lean carries the head and hand to the side
 	reachRate: 6, // 1/s, how fast the footprint follows a change of posture
 	// Capsule height above the feet per body shape.
 	height: { stand: 1.8, crouch: 1.2, prone: 0.5, slide: 0.8, kneeSlide: 1.1 },

@@ -87,9 +87,10 @@ describe( 'contact', () => {
 		expect( s.contact.colliderId ).toBe( 'soft' );
 		expect( s.contact.pressure ).toBeGreaterThan( 0.5 );
 		expect( s.contact.normal.z ).toBeCloseTo( 1, 6 );
-		const gap = s.pos.z - face;
-		expect( gap ).toBeLessThan( p.radius - 0.03 );
-		expect( gap ).toBeGreaterThanOrEqual( p.radius - p.softSink - 1e-6 );
+		// The standing body ends at its arms, a reach ahead of the axis.
+		const body = p.radius + p.reach.stand[ 0 ], gap = s.pos.z - face;
+		expect( gap ).toBeLessThan( body - 0.03 );
+		expect( gap ).toBeGreaterThanOrEqual( body - p.softSink - 1e-6 );
 
 		const events = rec.of( 'playerContact' );
 		expect( events.length ).toBeGreaterThan( 10 );
@@ -98,7 +99,7 @@ describe( 'contact', () => {
 
 		run( mover, 1, input( { moveZ: - 1 } ) );
 		expect( s.contact.pressure ).toBe( 0 );
-		expect( s.pos.z - face ).toBeGreaterThan( p.radius );
+		expect( s.pos.z - face ).toBeGreaterThan( body );
 
 	} );
 
@@ -108,7 +109,7 @@ describe( 'contact', () => {
 		const { mover } = setup( { colliders: [ hard ] } );
 		run( mover, 2, JOG );
 		expect( mover.state.contact.pressure ).toBeGreaterThan( 0.5 );
-		expect( mover.state.pos.z - face ).toBeCloseTo( mover.params.radius, 6 );
+		expect( mover.state.pos.z - face ).toBeCloseTo( mover.params.radius + mover.params.reach.stand[ 0 ], 5 );
 
 	} );
 
@@ -140,9 +141,23 @@ describe( 'footprint by posture', () => {
 
 	};
 
-	it( 'standing, the axis stops a radius from the panel', () => {
+	it( 'standing, it stops an arm back, and a radius back when it backs in', () => {
 
-		expect( walkIn( {} ).gap ).toBeCloseTo( 0.3, 3 );
+		expect( walkIn( {} ).gap ).toBeCloseTo( 0.46, 3 );
+		const { mover } = setup( { colliders: [ panel ] }, { x: 0, z: - 3 } );
+		run( mover, 4, input( { moveZ: - 1 } ) );
+		expect( - 2.02 - mover.state.pos.z ).toBeCloseTo( 0.3, 3 );
+
+	} );
+
+	it( 'leaning, the side of the lean stops a hand further from a wall', () => {
+
+		// A wall on the right, its face at x = 1. The body faces -z and strafes into it.
+		const wall = { id: 's', type: 'box', center: { x: 1.02, y: 1, z: 0 }, half: { x: 0.02, y: 1, z: 3 }, yaw: 0, surface: 'plywood' };
+		const strafe = ( lean ) => { const { mover } = setup( { colliders: [ wall ] } ); run( mover, 4, input( { moveX: 1, lean } ) ); return 1 - mover.state.pos.x; };
+		expect( strafe( 0 ) ).toBeCloseTo( 0.3, 3 );
+		expect( strafe( 1 ) ).toBeCloseTo( 0.4, 2 );
+		expect( strafe( - 1 ) ).toBeCloseTo( 0.3, 3 );
 
 	} );
 

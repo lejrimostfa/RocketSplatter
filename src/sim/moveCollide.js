@@ -1,9 +1,10 @@
 // The body against the static colliders and the heightfield.
-// Standing, the body is a vertical circle of radius p.radius in XZ, spanning
-// [feet + stepClear, feet + height]. Crouched or prone it is longer than
-// wide: the footprint is then a row of such circles along the line the hips
+// The body is a row of vertical circles of radius p.radius in XZ, spanning
+// [feet + stepClear, feet + height]. The row runs along the line the hips
 // face, from mem.back behind the axis to mem.front ahead of it (the mover
-// eases both toward p.reach of the posture). Push out is done in small
+// eases both toward p.reach of the posture): the arms of a standing body,
+// the knees of a crouch, the length of a prone one. A lean adds one circle
+// beside the front of the row, for the head and the hand. Push out is done in small
 // chunks, so a sprint never tunnels. It fills state.contact and emits
 // `playerContact` (throttled) while the wanted velocity presses into a
 // collider. Only world.colliders and world.groundAt are used.
@@ -11,27 +12,31 @@
 const EPS = 1e-9;
 const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 }, QK = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
 // Centres of the footprint's circles, as offsets from the feet.
-const OX = [ 0, 0, 0, 0, 0, 0 ], OZ = [ 0, 0, 0, 0, 0, 0 ];
+const OX = [ 0, 0, 0, 0, 0, 0, 0 ], OZ = [ 0, 0, 0, 0, 0, 0, 0 ];
 
 /** Fills OX, OZ for the body as it is now. Returns the number of circles. */
 function layout( ctx ) {
 
 	const { state: s, mem, p } = ctx;
 	const front = mem.front || 0, back = mem.back || 0, len = front + back;
+	const side = s.mode === 'ground' ? ( s.lean || 0 ) * ( p.leanReach || 0 ) : 0;
 	OX[ 0 ] = OZ[ 0 ] = 0;
-	if ( len < 1e-3 ) return 1;
+	if ( len < 1e-3 && Math.abs( side ) < 1e-3 ) return 1;
 	const yaw = s.bodyYaw ?? s.yaw, fx = - Math.sin( yaw ), fz = - Math.cos( yaw );
 	// Neighbours overlap by most of a radius, so the row has no waist to catch on.
-	const n = Math.min( OX.length - 1, Math.ceil( len / ( p.radius * 1.2 ) ) );
-	for ( let i = 0; i <= n; i ++ ) { const o = - back + len * i / n; OX[ i ] = fx * o; OZ[ i ] = fz * o; }
-	return n + 1;
+	const n = len < 1e-3 ? 0 : Math.min( OX.length - 2, Math.ceil( len / ( p.radius * 1.2 ) ) );
+	for ( let i = 0; i <= n && n > 0; i ++ ) { const o = - back + len * i / n; OX[ i ] = fx * o; OZ[ i ] = fz * o; }
+	if ( Math.abs( side ) < 1e-3 ) return n + 1;
+	// The leaning head and hand: beside the front of the row. Right is (-fz, fx).
+	OX[ n + 1 ] = fx * front - fz * side; OZ[ n + 1 ] = fz * front + fx * side;
+	return n + 2;
 
 }
 
 /** The footprint circle nearest to collider c, written into Q. */
 function nearest( c, s, count ) {
 
-	footprint( c, s.pos.x, s.pos.z, Q );
+	footprint( c, s.pos.x + OX[ 0 ], s.pos.z + OZ[ 0 ], Q );
 	for ( let k = 1; k < count; k ++ ) if ( footprint( c, s.pos.x + OX[ k ], s.pos.z + OZ[ k ], QK ).dist < Q.dist ) Object.assign( Q, QK );
 	return Q;
 
@@ -118,7 +123,7 @@ function pressureOf( wish, q, p ) {
 function pushOut( ctx, height, wish ) {
 
 	const { state: s, world, p, mem } = ctx;
-	const count = layout( ctx ), span = p.radius + Math.max( mem.front || 0, mem.back || 0 );
+	const count = layout( ctx ), span = p.radius + Math.max( mem.front || 0, mem.back || 0 ) + ( p.leanReach || 0 );
 	let impact = 0;
 	for ( let pass = 0; pass < 4; pass ++ ) {
 
