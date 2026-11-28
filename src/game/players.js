@@ -8,8 +8,6 @@ import * as THREE from 'three/webgpu';
 import { uv, vec2 } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
-import { createMannequin } from './mannequin.js';
-import { createMarkerModel } from './markerModel.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { atlasSize } from '../geo/atlasBox.js';
 
@@ -20,10 +18,11 @@ const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' 
 // real field stops in 3 to 5 m: more drag, same ordering between surfaces.
 export const MOVER_PARAMS = { slideMuScale: 2.1 };
 
-export function createPlayer( { id, team, name, local = false, spawn, scene, painter, bus, world, seed = 1 } ) {
+// body: { createMannequin, createMarkerModel }, the real one or the stub.
+export function createPlayer( { id, team, name, local = false, spawn, scene, painter, bus, world, seed = 1, body } ) {
 
 	const mover = createMover( { id, bus, world, params: MOVER_PARAMS, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
-	const mannequin = createMannequin( { hideHead: local, markerModel: createMarkerModel() } );
+	const mannequin = body.createMannequin( { hideHead: local, markerModel: body.createMarkerModel() } );
 	const size = atlasSize( mannequin.atlasMetres, 0.004, 1024 );
 	const layer = painter.createLayer( { name: `uniform_${ id }`, geometry: mannequin.geometry, ...size } );
 	const coords = () => uv().mul( vec2( mannequin.atlasMetres[ 0 ], mannequin.atlasMetres[ 1 ] ) );

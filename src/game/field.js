@@ -42,10 +42,10 @@ export function groundAt( x, z ) {
 // Collider of sim/contracts.js. Heights are set on the ground below.
 const LAYOUT = [
 	// The acceptance run: down the lane, a slide behind bunkerA, then the low wall.
-	{ id: 'bunkerA', kind: 'bunker', color: '#1d4f9e', x: laneCentre( 3.4 ) + 0.15, z: 3.4, radius: 0.55, height: 1.45 },
+	{ id: 'bunkerA', kind: 'bunker', color: '#1d4f9e', x: laneCentre( 2.2 ) + 0.1, z: 2.2, radius: 0.55, height: 1.45 },
 	{ id: 'bunkerB', kind: 'bunker', color: '#c9a21a', x: - 5.0, z: - 2.6, radius: 0.55, height: 1.45 },
 	{ id: 'bunkerC', kind: 'bunker', color: '#a3231d', x: 3.6, z: - 6.4, radius: 0.55, height: 1.45 },
-	{ id: 'lowWall', kind: 'wall', x: 3.1, z: 0.9, w: 2.2, h: 0.9, d: 0.3, yaw: 0, vaultable: true },
+	{ id: 'lowWall', kind: 'wall', x: 3.3, z: - 0.6, w: 2.2, h: 0.9, d: 0.3, yaw: 0, vaultable: true },
 	{ id: 'lowWallB', kind: 'wall', x: - 1.6, z: - 6.2, w: 2.0, h: 0.9, d: 0.3, yaw: 0.25, vaultable: true },
 	{ id: 'barricade', kind: 'panel', x: 4.6, z: 7.0, w: 2.4, h: 1.5, d: 0.04, yaw: 0.3 },
 	{ id: 'barricadeB', kind: 'panel', x: - 5.2, z: 6.2, w: 2.0, h: 1.5, d: 0.04, yaw: - 0.35 },

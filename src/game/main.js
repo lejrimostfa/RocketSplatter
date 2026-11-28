@@ -73,7 +73,10 @@ async function start() {
 	const props = createProps( { scene, painter, colliders } );
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 
-	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, spawn, scene, painter, bus, world, seed } );
+	// The body is loaded by name so that ?stub can swap in the stand-in.
+	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
+	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
+	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, spawn, scene, painter, bus, world, seed, body } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
@@ -154,7 +157,8 @@ async function start() {
 			const s = p.mover.state;
 			const enemies = players.filter( ( o ) => o.team !== p.team ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive } ) );
 			const allies = players.filter( ( o ) => o.team === p.team && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
-			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, selfAlive: p.alive && live } );
+			// During the scripted run the rivals stand down, so the run can finish.
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, selfAlive: p.alive && live && ! demo } );
 			p.nearMisses = 0;
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );

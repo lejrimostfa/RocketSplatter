@@ -7,6 +7,7 @@
 // Returns ( player, dt ) -> { move, edges, done, phase }.
 
 import { laneCentre } from './field.js';
+import { SURFACES } from '../core/surfaces.js';
 
 export function createDemo( { colliders } ) {
 
@@ -30,13 +31,18 @@ export function createDemo( { colliders } ) {
 			const ahead = Math.max( behind.z, s.pos.z - 3 );
 			wantYaw = yawTo( s, s.pos.z - behind.z > 3.5 ? laneCentre( ahead ) : behind.x, ahead );
 			move.moveZ = 1; move.sprint = true;
-			if ( s.pos.z - behind.z < 4.3 && s.speed > 5.6 ) { move.slide = true; next( 'slide' ); }
+			// Slide when the mud will stop the body just behind the bunker:
+			// stopping distance of a hip slide is v^2 / ( 2 mu g ).
+			const mu = SURFACES[ s.surface ].slideMu * ( player.mover.params.slideMuScale ?? 1 );
+			const stop = s.speed * s.speed / ( 2 * mu * 9.81 ) + 0.15;
+			if ( s.speed >= 5.3 && s.pos.z - behind.z <= stop ) { move.slide = true; next( 'slide' ); }
+			if ( s.pos.z - behind.z < 0.8 ) next( 'press' ); // too slow to slide: walk in
 
 		} else if ( phase === 'slide' ) {
 
 			wantYaw = yawTo( s, behind.x, behind.z - 0.6 );
 			move.moveZ = 1; move.crouch = true;
-			if ( ! s.slide.active && t > 0.3 ) next( 'press' );
+			if ( ( ! s.slide.active && t > 0.3 ) || t > 4 ) next( 'press' );
 
 		} else if ( phase === 'press' ) {
 
@@ -56,17 +62,19 @@ export function createDemo( { colliders } ) {
 
 		} else if ( phase === 'toWall' ) {
 
-			const gate = { x: wall.center.x, z: wall.center.z + 2.6 };
+			// Jog to a point in front of the wall, so the approach is square.
+			const gate = { x: wall.center.x, z: wall.center.z + 3.0 };
 			wantYaw = yawTo( s, gate.x, gate.z );
-			move.moveZ = 1; move.sprint = t > 0.3;
-			if ( Math.hypot( s.pos.x - gate.x, s.pos.z - gate.z ) < 0.6 ) next( 'vault' );
+			move.moveZ = 1;
+			if ( Math.hypot( s.pos.x - gate.x, s.pos.z - gate.z ) < 0.5 || t > 8 ) next( 'vault' );
 
 		} else if ( phase === 'vault' ) {
 
-			wantYaw = yawTo( s, wall.center.x, wall.center.z - 3 );
-			move.moveZ = 1; move.sprint = true;
-			if ( s.pos.z - wall.center.z < 1.05 && ! s.vault.active && s.pos.z > wall.center.z ) move.vault = true;
-			if ( s.pos.z < wall.center.z - 1.6 ) next( 'done' );
+			wantYaw = yawTo( s, wall.center.x, wall.center.z - 4 );
+			const square = Math.abs( Math.atan2( Math.sin( wantYaw - aim.yaw ), Math.cos( wantYaw - aim.yaw ) ) ) < 0.25;
+			move.moveZ = square ? 1 : 0.4; move.sprint = square;
+			if ( square && s.pos.z - wall.center.z < 1.0 && s.pos.z > wall.center.z && ! s.vault.active ) move.vault = true;
+			if ( s.pos.z < wall.center.z - 1.6 || t > 7 ) next( 'done' );
 
 		} else { move.crouch = t < 3; }
 
