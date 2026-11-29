@@ -228,8 +228,11 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
+		// The ball leaves the hopper first: the shot has the colour of that ball
+		// (hopper.js). A body without a hopper draws a colour by chance.
 		p.ammo.spend();
+		const color = p.hopper ? p.hopper.shotColor : paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 );
+		ballistics.fire( { shooterId: p.id, origin, dir, color, t: time } );
 		p.cooldown = FIRE_INTERVAL;
 		return true;
 

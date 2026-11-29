@@ -156,6 +156,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Loading is seen by the player who loads (`src/game/reloadAnim.js`, unit tested; `docs/captures/reload-pour.jpg`): the marker comes off the shoulder and up in front of the chest, the lid flips open to the right, the left hand comes round from the pack with a clear pod of 140 balls, the forearm rolls and the pod empties while the hopper fills. The empty pod is dropped and lies on the ground for 8 s. The rivals load with the same gesture (`docs/captures/reload-rival.jpg`).
 - The view tilts 54 degrees down at most. Further down, the camera was inside the collar of the player's own body.
 - Ten paint colours, shared by everyone (`src/game/teams.js`, unit tested): green, turquoise, blue, violet, lime, red, orange, yellow, pink and coral. Each ball takes one of them, in flight, in its mark and in the hopper. The colour says nothing about the side: hits are decided by the shooter's id.
+- A shot has the colour of the ball it takes from the hopper (`src/game/hopperPaint.js`, unit tested). A round starts with a mixed hopper. A pod holds one colour, and each pod its own. So after a reload the old balls still in the heap come out in their colours, among the new ones, and then every shot is the pod's colour.
 - The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.
 - Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.
 
