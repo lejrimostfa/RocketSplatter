@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitSkin, mirrorHalf, withoutBone, metresPerUV, turn, MESHY_BONES } from '../../src/game/skinFit.js';
+import { fitSkin, mirrorHalf, centreJoints, withoutBone, metresPerUV, turn, MESHY_BONES } from '../../src/game/skinFit.js';
 import { BONES, EYE } from '../../src/game/mannequinGeometry.js';
 
 const bones = BONES.map( ( [ name, , p ] ) => ( { name, rest: p.toArray() } ) ), rest = Object.fromEntries( bones.map( ( b ) => [ b.name, b.rest ] ) );
@@ -130,6 +130,32 @@ describe( 'mirrorHalf', () => {
 
 	} );
 
+	it( 'gives the two copies of a point on the plane the same weights, so the halves cannot part', () => {
+
+		let seam = 0;
+		for ( let i = 0; i < n; i += 2 ) {
+
+			if ( Math.abs( m.positions[ i * 3 ] - X0 ) > 1e-6 ) continue;
+			seam ++;
+			const own = {}, copy = {};
+			for ( let k = 0; k < 4; k ++ ) { if ( m.skinWeight[ i * 4 + k ] > 0 ) own[ m.skinIndex[ i * 4 + k ] ] = m.skinWeight[ i * 4 + k ]; if ( m.skinWeight[ ( i + 1 ) * 4 + k ] > 0 ) copy[ m.skinIndex[ ( i + 1 ) * 4 + k ] ] = m.skinWeight[ ( i + 1 ) * 4 + k ]; }
+			expect( copy ).toEqual( own );
+			expect( Object.values( own ).reduce( ( a, b ) => a + b, 0 ) ).toBeCloseTo( 1, 6 );
+			// The two points are the same point, and their normals agree.
+			expect( m.positions[ ( i + 1 ) * 3 ] ).toBeCloseTo( m.positions[ i * 3 ], 6 );
+			expect( m.normals[ i * 3 ] ).toBe( 0 );
+
+		}
+
+		expect( seam ).toBe( 2 );
+		// One of them was cut from an edge weighted to the left arm: it now leans on both arms alike.
+		const k = [ ...Array( n / 2 ).keys() ].map( ( t ) => t * 2 ).find( ( i ) => Math.abs( m.positions[ i * 3 ] - X0 ) < 1e-6 && [ 0, 1, 2, 3 ].some( ( c ) => m.skinIndex[ i * 4 + c ] === L && m.skinWeight[ i * 4 + c ] > 0 ) );
+		const w = ( j ) => [ 0, 1, 2, 3 ].reduce( ( t, c ) => t + ( m.skinIndex[ k * 4 + c ] === j ? m.skinWeight[ k * 4 + c ] : 0 ), 0 );
+		expect( w( L ) ).toBeCloseTo( w( R ), 9 );
+		expect( w( L ) ).toBeGreaterThan( 0 );
+
+	} );
+
 	it( 'shares the colour texture and gives each half its own paint texels', () => {
 
 		for ( let i = 0; i < n; i += 2 ) {
@@ -174,6 +200,52 @@ describe( 'helpers', () => {
 
 		// A 2 m square mapped on a quarter of the atlas (0.5 x 0.5): 4 metres per unit.
 		expect( metresPerUV( [ 0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0 ], [ 0, 0, 0.5, 0, 0.5, 0.5, 0, 0.5 ], [ 0, 1, 2, 0, 2, 3 ] ) ).toBeCloseTo( 4, 9 );
+
+	} );
+
+} );
+
+describe( 'centreJoints', () => {
+
+	// A trunk 24 cm deep whose middle is at z = -0.25, with a rig that ran its spine along the front, at z = -0.13.
+	// A leg 14 cm deep around z = -0.25 with its joints 7 cm ahead. An arm whose joint is already right.
+	const rig = [ J( 'Hips', null, 0, 0.9, - 0.17 ), J( 'Spine02', 'Hips', 0, 1.0, - 0.16 ), J( 'Spine01', 'Spine02', 0, 1.1, - 0.15 ), J( 'Spine', 'Spine01', 0, 1.2, - 0.13 ), J( 'neck', 'Spine', 0, 1.3, - 0.16 ), J( 'Head', 'neck', 0, 1.4, - 0.15 ), J( 'head_end', 'Head', 0, 1.6, - 0.11 ), J( 'LeftShoulder', 'Spine', 0.03, 1.22, - 0.14 ), J( 'LeftArm', 'LeftShoulder', 0.15, 1.22, - 0.28 ), J( 'LeftUpLeg', 'Hips', 0.09, 0.8, - 0.18 ), J( 'LeftLeg', 'LeftUpLeg', 0.1, 0.45, - 0.22 ), J( 'LeftFoot', 'LeftLeg', 0.11, 0.1, - 0.27 ), J( 'LeftToeBase', 'LeftFoot', 0.11, 0.03, - 0.2 ) ];
+	const k = ( n ) => rig.findIndex( ( j ) => j.name === n ), positions = [], skinIndex = [], skinWeight = [];
+	const ring = ( joint, y, zMid, half ) => { for ( let i = 0; i < 16; i ++ ) { const a = i / 16 * Math.PI * 2; positions.push( X0 + 0.1 * Math.cos( a ), y, zMid + half * Math.sin( a ) ); skinIndex.push( k( joint ), 0, 0, 0 ); skinWeight.push( 1, 0, 0, 0 ); } };
+	for ( const [ n, y ] of [ [ 'Hips', 0.9 ], [ 'Spine02', 1.0 ], [ 'Spine01', 1.1 ], [ 'Spine', 1.2 ], [ 'neck', 1.3 ] ] ) ring( n, y, - 0.25, 0.12 );
+	ring( 'Head', 1.5, - 0.22, 0.1 );
+	ring( 'LeftUpLeg', 0.78, - 0.25, 0.07 ); ring( 'LeftLeg', 0.45, - 0.26, 0.06 ); ring( 'LeftLeg', 0.16, - 0.3, 0.05 );
+	const out = centreJoints( { positions: Float32Array.from( positions ), skinIndex, skinWeight }, rig ), z = ( n ) => out[ k( n ) ].pos[ 2 ];
+
+	it( 'moves the spine and the hips to the middle of the trunk, front to back', () => {
+
+		for ( const n of [ 'Hips', 'Spine02', 'Spine01', 'Spine', 'neck' ] ) expect( z( n ), n ).toBeCloseTo( - 0.25, 6 );
+
+	} );
+
+	it( 'moves the head and the leg joints to the middle of their own limb', () => {
+
+		expect( z( 'Head' ) ).toBeCloseTo( - 0.22, 6 );
+		expect( z( 'LeftUpLeg' ) ).toBeCloseTo( - 0.25, 6 );
+		expect( z( 'LeftLeg' ) ).toBeCloseTo( - 0.26, 6 );
+		// The ankle is read on the shin just above it, not on the foot.
+		expect( z( 'LeftFoot' ) ).toBeCloseTo( - 0.3, 6 );
+
+	} );
+
+	it( 'carries the joints that hang on another one by the same amount', () => {
+
+		expect( z( 'head_end' ) - z( 'Head' ) ).toBeCloseTo( - 0.11 + 0.15, 6 );
+		expect( z( 'LeftToeBase' ) - z( 'LeftFoot' ) ).toBeCloseTo( - 0.2 + 0.27, 6 );
+		expect( z( 'LeftShoulder' ) ).toBeCloseTo( - 0.14 + ( - 0.25 + 0.13 ), 6 );
+
+	} );
+
+	it( 'leaves the arms, the heights and the sides alone, and does not change its input', () => {
+
+		expect( z( 'LeftArm' ) ).toBe( - 0.28 );
+		out.forEach( ( j, i ) => { expect( j.pos[ 0 ] ).toBe( rig[ i ].pos[ 0 ] ); expect( j.pos[ 1 ] ).toBe( rig[ i ].pos[ 1 ] ); } );
+		expect( rig[ k( 'Spine' ) ].pos[ 2 ] ).toBe( - 0.13 );
 
 	} );
 

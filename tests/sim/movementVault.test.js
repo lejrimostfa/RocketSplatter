@@ -91,15 +91,54 @@ describe( 'speed vault', () => {
 
 	} );
 
-	it( 'is refused at 1.6 m high, when not vaultable, or too slow', () => {
+	it( 'is refused at 1.6 m high or when not vaultable', () => {
 
 		const tall = attempt( [ box( { center: { x: 0, y: 0.8, z: - 6 }, half: { x: 2, y: 0.8, z: 0.2 } } ) ] );
 		expect( tall.rec.of( 'vaultStarted' ).length ).toBe( 0 );
 		const plain = attempt( [ box( { vaultable: false } ) ] );
 		expect( plain.rec.of( 'vaultStarted' ).length ).toBe( 0 );
-		const slow = attempt( [ box() ], input( { moveZ: 0.3 } ), 6 );
-		expect( slow.rec.of( 'vaultStarted' ).length ).toBe( 0 );
-		expect( WALK.moveZ ).toBe( 0.5 );
+
+	} );
+
+	it( 'with the key, crosses at a walk and from a stand against the barrier', () => {
+
+		const slow = attempt( [ box() ], WALK, 8 );
+		expect( slow.rec.of( 'vaultEnded' ).length ).toBe( 1 );
+		expect( slow.mover.state.pos.z ).toBeLessThan( - 6.2 );
+
+		// Walk in, stop on the face, then press the key without moving.
+		const t = setup( { colliders: [ box() ] } );
+		run( t.mover, 6, WALK );
+		run( t.mover, 1, input() );
+		expect( t.mover.state.speed ).toBeLessThan( 0.05 );
+		t.mover.step( dt, input( { vault: true } ) );
+		expect( t.mover.state.mode ).toBe( 'vault' );
+		run( t.mover, 2, input() );
+		expect( t.mover.state.pos.z ).toBeLessThan( - 6.2 );
+		expect( t.mover.state.mode ).toBe( 'ground' );
+
+	} );
+
+	it( 'a sprint vaults by itself when the input asks for it, a jog does not', () => {
+
+		const auto = setup( { colliders: [ box() ] } );
+		run( auto.mover, 4, { ...SPRINT, autoVault: true } );
+		expect( auto.rec.of( 'vaultStarted' ).length ).toBe( 1 );
+		expect( auto.mover.state.pos.z ).toBeLessThan( - 6.2 );
+
+		// In the open, the same input never leaves the ground.
+		const open = setup( {} );
+		const flew = run( open.mover, 2, { ...SPRINT, autoVault: true, jump: true }, dt, ( s ) => s.mode !== 'ground' );
+		expect( flew ).toBe( 240 );
+
+		const plain = setup( { colliders: [ box() ] } );
+		run( plain.mover, 4, SPRINT );
+		expect( plain.rec.of( 'vaultStarted' ).length ).toBe( 0 );
+
+		const jog = setup( { colliders: [ box() ] } );
+		run( jog.mover, 4, { ...JOG, autoVault: true } );
+		expect( jog.rec.of( 'vaultStarted' ).length ).toBe( 0 );
+		expect( jog.mover.state.pos.z ).toBeGreaterThan( - 5.8 );
 
 	} );
 
@@ -118,6 +157,26 @@ describe( 'speed vault', () => {
 		const t = attempt( [ drum ] );
 		expect( t.rec.of( 'vaultEnded' ).length ).toBe( 1 );
 		expect( t.mover.state.pos.z ).toBeLessThan( - 6.3 - t.mover.params.radius );
+
+	} );
+
+	it( 'jumps 0.4 m with the key when nothing is ahead, and only if asked', () => {
+
+		const t = setup( {} );
+		run( t.mover, 1, JOG );
+		t.mover.step( dt, { ...JOG, vault: true, jump: true } );
+		expect( t.mover.state.mode ).toBe( 'air' );
+		let peak = 0;
+		run( t.mover, 2, JOG, dt, ( s ) => { peak = Math.max( peak, s.pos.y ); return false; } );
+		expect( peak ).toBeGreaterThan( 0.36 );
+		expect( peak ).toBeLessThan( 0.42 );
+		expect( t.mover.state.mode ).toBe( 'ground' );
+		expect( t.rec.of( 'footstep' ).filter( ( e ) => e.kind === 'land' ).length ).toBe( 1 );
+
+		const no = setup( {} );
+		run( no.mover, 1, JOG );
+		no.mover.step( dt, { ...JOG, vault: true } );
+		expect( no.mover.state.mode ).toBe( 'ground' );
 
 	} );
 

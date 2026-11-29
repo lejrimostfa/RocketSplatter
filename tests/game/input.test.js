@@ -1,6 +1,6 @@
 // The switches behind crouch, prone and the sight (src/game/input.js).
 import { describe, it, expect } from 'vitest';
-import { createToggles, PRONE_HOLD } from '../../src/game/input.js';
+import { createToggles, PRONE_HOLD, SLIDE_LATCH } from '../../src/game/input.js';
 
 // Holds the crouch key for `seconds`, then lets go.
 const hold = ( t, seconds, dt = 1 / 60 ) => { for ( let s = 0; s < seconds; s += dt ) t.crouchKey( true, dt ); };
@@ -60,6 +60,23 @@ describe( 'createToggles', () => {
 		const t = createToggles();
 		t.press( 'aim' ); hold( t, PRONE_HOLD + 0.1 ); t.crouchKey( false, 1 / 60 ); t.run();
 		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
+
+	} );
+
+	it( 'a slide crouches, holds against the sprint for a while, and its press is not a crouch press', () => {
+
+		const t = createToggles();
+		t.slide();
+		expect( t.state.crouch ).toBe( true );
+		// The key is still down, the sprint key too: nothing changes.
+		hold( t, 0.3 ); t.run();
+		expect( t.state.crouch ).toBe( true );
+		t.crouchKey( false, 1 / 60 );
+		expect( t.state ).toEqual( { aim: false, crouch: true, prone: false } );
+		// After the latch, the sprint stands the player up.
+		for ( let s = 0; s < SLIDE_LATCH; s += 1 / 60 ) t.crouchKey( false, 1 / 60 );
+		t.run();
+		expect( t.state.crouch ).toBe( false );
 
 	} );
 

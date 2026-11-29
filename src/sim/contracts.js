@@ -96,9 +96,10 @@
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
  * @property {boolean} slide     pressed this frame
- * @property {boolean} vault     pressed this frame: climb, else vault. On a ladder: let go.
- * @property {boolean} [jump]    pressed this frame: jump when no climb or vault
- *   started. On a ladder: let go. Bots never send it, so they never jump.
+ * @property {boolean} vault     pressed this frame: climb or vault what is ahead. On a ladder: let go.
+ * @property {boolean} [jump]    with vault: jump when nothing is there to climb or vault.
+ *   Bots never send it, so they never jump.
+ * @property {boolean} [autoVault]  a sprint into a barrier climbs or vaults it without the key
  *
  * @typedef {Object} MoverState
  * @property {V3} pos          feet

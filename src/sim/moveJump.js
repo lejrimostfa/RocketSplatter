@@ -1,5 +1,5 @@
-// Jump and the air mode. tryJump() runs when input.jump is pressed and no
-// climb or vault started: on the ground, standing or crouched, with room
+// Jump and the air mode. tryJump() runs when the vault key is pressed with
+// input.jump and no climb or vault started: on the ground, standing or crouched, with room
 // overhead and the cooldown over, it gives the feet a vertical take-off speed
 // and hands the body to the air mode. The horizontal velocity is kept and the
 // air has no control, so the arc is ballistic. A runner rises less
@@ -7,7 +7,7 @@
 // airStep() is the air mode of the mover: falls off edges, jumps, letting go
 // of a ladder. A rising head stops under a walkable layer. A landing gives
 // the 'land' footstep after any jump, and after a fall above p.landMin.
-// Emits `jumpStarted { playerId, point, speed, height }`. state.jumped is
+// Emits `jumpStarted { playerId, point, speed, height }` and `playerJumped`. state.jumped is
 // true in the air after a jump, false after a landing or a plain fall.
 
 import { moveAndCollide } from './moveCollide.js';
@@ -31,7 +31,7 @@ export function jumpRise( p, speed ) {
 export function tryJump( ctx, h ) {
 
 	const { state: s, p, mem } = ctx;
-	if ( s.mode !== 'ground' || ! s.grounded || s.posture === 'prone' || mem.clock < mem.jumpAt ) return false;
+	if ( ! ( p.jumpHeight > 0 ) || s.mode !== 'ground' || ! s.grounded || s.posture === 'prone' || mem.clock < mem.jumpAt ) return false;
 	if ( headroomOver( ctx ) < p.headroom[ s.posture ] + p.jumpMinRoom ) return false;
 	const speed = Math.hypot( s.vel.x, s.vel.z ), height = Math.max( 0, jumpRise( p, speed ) );
 	const gh = p.gravity * h;
@@ -39,6 +39,7 @@ export function tryJump( ctx, h ) {
 	s.mode = 'air'; s.grounded = false; s.support = null; s.jumped = true;
 	mem.airPeak = s.pos.y;
 	ctx.emit( 'jumpStarted', { playerId: ctx.id, point: { x: s.pos.x, y: s.pos.y, z: s.pos.z }, speed, height } );
+	ctx.emit( 'playerJumped', { playerId: ctx.id, point: { x: s.pos.x, y: s.pos.y, z: s.pos.z }, speed } ); // the same, under its first name
 	return true;
 
 }

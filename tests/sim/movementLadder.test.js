@@ -99,7 +99,7 @@ describe( 'letting go and the top', () => {
 
 	it( 'the vault key, the jump key or crouch lets go: the body falls and lands', () => {
 
-		for ( const key of [ { vault: true }, { jump: true }, { crouch: true } ] ) {
+		for ( const key of [ { vault: true }, { vault: true, jump: true }, { crouch: true } ] ) {
 
 			const t = street(), s = t.mover.state;
 			run( t.mover, 3, UP, dt, ( st ) => st.mode === 'ladder' );

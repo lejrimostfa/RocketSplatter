@@ -155,7 +155,7 @@ export function updateLadder( ctx, input, h ) {
 	s.bodyYaw = f.yaw;
 	clearContact( s );
 	if ( L.off ) return stepOff( ctx, h );
-	if ( input.vault || input.jump || input.crouch || input.prone ) return letGo( ctx );
+	if ( input.vault || input.crouch || input.prone ) return letGo( ctx );
 
 	const k = 1 - Math.exp( - 30 * h ), reach = f.thin + p.ladderGap;
 	s.pos.x += ( f.x + f.nx * reach - s.pos.x ) * k;

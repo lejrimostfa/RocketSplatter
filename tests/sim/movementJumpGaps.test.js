@@ -12,14 +12,22 @@ const lands = ( t ) => t.rec.of( 'footstep' ).filter( ( e ) => e.kind === 'land'
 
 describe( 'gaps', () => {
 
-	it( 'flies 1.38 m at a walk, 1.96 m at a jog and 2.31 m at a sprint on flat ground', () => {
+	it( 'flies further the faster it runs: under 4.2 m at a sprint on flat ground', () => {
 
-		for ( const [ inp, d ] of [ [ WALK, 1.38 ], [ JOG, 1.96 ], [ SPRINT, 2.31 ] ] ) {
+		const far = [];
+		for ( const inp of [ WALK, JOG, SPRINT ] ) {
 
-			const r = jumpBefore( setup( {}, { x: 0, z: 10 } ), inp );
-			expect( r.from.z - r.land.z ).toBeCloseTo( d, 1 );
+			// The same rise at any speed: the flight lasts the same, so the reach is speed times that.
+			const r = jumpBefore( setup( {}, { x: 0, z: 10 } ), inp ), d = r.from.z - r.land.z;
+			expect( d / r.start.speed ).toBeCloseTo( 2 * Math.sqrt( 2 * 0.4 / 9.81 ), 1 );
+			far.push( d );
 
 		}
+
+		expect( far[ 0 ] ).toBeLessThan( far[ 1 ] );
+		expect( far[ 1 ] ).toBeLessThan( far[ 2 ] );
+		expect( far[ 2 ] ).toBeGreaterThan( 3.3 );
+		expect( far[ 2 ] ).toBeLessThan( 4.2 );
 
 	} );
 
@@ -27,7 +35,7 @@ describe( 'gaps', () => {
 	const platforms = ( gap ) => [ boxAt( 'near', { z: 7, hz: 7, height: 1.4, hx: 3 } ), boxAt( 'far', { z: - gap - 6, hz: 6, height: 1.4, hx: 3 } ) ];
 	const across = ( gap, inp, lead = 0 ) => jumpBefore( setup( { colliders: platforms( gap ) }, { x: 0, y: 1.4, z: 10 } ), inp, { lead } );
 
-	it( 'a sprint clears 1.7 m and 2.5 m, even pressed half a metre early, and not 3.5 m', () => {
+	it( 'a sprint clears 1.7 m and 2.5 m, even pressed half a metre early, and not 4.5 m', () => {
 
 		for ( const gap of [ 1.7, 2.5 ] ) for ( const lead of [ 0, 0.5 ] ) {
 
@@ -37,7 +45,7 @@ describe( 'gaps', () => {
 
 		}
 
-		const r = across( 3.5, SPRINT );
+		const r = across( 4.5, SPRINT );
 		expect( r.start.speed ).toBeGreaterThan( 6.4 );
 		expect( [ r.land.y, r.land.support ] ).toEqual( [ 0, null ] );
 

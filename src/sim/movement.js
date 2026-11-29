@@ -4,10 +4,11 @@
 // and mutates `state` in place. All events go out on the bus given at
 // creation: footstep, slideStarted, slideMoved, slideEnded, vaultStarted,
 // vaultEnded, playerContact, postureChanged, postureBlocked, jumpStarted,
-// ladderGrabbed, ladderLeft, hiddenChanged, rustle. Walkable colliders are
-// layers: the feet stand on the support (state.support), the vault key
-// climbs onto a top (moveClimb.js). The jump key jumps (moveJump.js), a
-// ladder is climbed (moveLadder.js), a passable collider hides (moveHide.js).
+// playerJumped, ladderGrabbed, ladderLeft, hiddenChanged, rustle. Walkable
+// colliders are layers: the feet stand on the support (state.support), the
+// vault key climbs onto a top (moveClimb.js), else vaults, else jumps
+// (moveJump.js). A sprint into a barrier vaults by itself. A ladder is
+// climbed (moveLadder.js), a passable collider hides (moveHide.js).
 // No three.js and no DOM: the renderer reads `state`, the rest listens.
 
 import { surfaceOf } from '../core/surfaces.js';
@@ -107,8 +108,10 @@ export function createMover( { id, bus, world, params, start } ) {
 		mem.recover = Math.max( 0, mem.recover - h );
 		mem.clock += h;
 		const vx = s.vel.x, vz = s.vel.z;
-		if ( first && input.vault && ! tryClimb( ctx ) ) tryVault( ctx );
-		if ( first && input.jump ) tryJump( ctx, h );
+		// The key climbs or vaults what is ahead, else it jumps. A sprint
+		// into a barrier does the same by itself when the input asks for it.
+		const auto = ! input.vault && !! input.autoVault && !! input.sprint && s.mode === 'ground';
+		if ( first && ( input.vault || auto ) && ! tryClimb( ctx, auto ) && ! tryVault( ctx, auto ) && input.vault && input.jump ) tryJump( ctx, h );
 		if ( first && input.slide ) trySlide( ctx );
 		if ( s.mode === 'ground' ) tryLadder( ctx, input, wishDir );
 		mem.sprinting = false;

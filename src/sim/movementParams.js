@@ -89,6 +89,7 @@ export const MOVEMENT_DEFAULTS = {
 	// Speed vault.
 	vaultMinSpeed: 2.5,
 	vaultReach: 0.9,
+	vaultAutoReach: 0.45, // reach of the vault a sprint starts by itself
 	vaultMinHeight: 0.45,
 	vaultMaxHeight: 1.25,
 	vaultMaxDrop: 1.0,
@@ -97,11 +98,12 @@ export const MOVEMENT_DEFAULTS = {
 	vaultArcSpeed: 3.0,
 	vaultExit: 0.85,
 
-	// Jump on input.jump (moveJump.js). A runner cannot spring as high as a
-	// body at rest: the rise falls linearly from jumpHeight at a standstill
-	// to jumpRunHeight at sprint speed. So a sprint clears 1.7 m, not 3.5 m.
-	jumpHeight: 0.55,
-	jumpRunHeight: 0.15,
+	// Jump, on the vault key when nothing is there to climb or vault
+	// (moveJump.js). The rise goes linearly from jumpHeight at a standstill
+	// to jumpRunHeight at sprint speed. They are equal: a jump is 0.4 m at
+	// any speed, and a sprint carries it about 3.7 m.
+	jumpHeight: 0.4, // m the feet rise at a standstill. 0 turns the jump off.
+	jumpRunHeight: 0.4,
 	jumpCooldown: 0.35, // after landing a jump, before the next one
 	jumpMinRoom: 0.1, // free height a jump needs above the posture's headroom
 

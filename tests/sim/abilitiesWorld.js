@@ -29,7 +29,7 @@ export function jumpBefore( t, inp, { edge = 0, lead = 0, axis = 'z', seconds = 
 		const s = t.mover.state;
 		if ( from || s.pos[ axis ] - s.speed * dt > edge + lead ) return inp;
 		from = { ...s.pos };
-		return { ...inp, jump: true };
+		return { ...inp, vault: true, jump: true };
 
 	}, dt, ( s ) => {
 

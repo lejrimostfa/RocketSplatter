@@ -2,14 +2,17 @@
 // Keys are read by physical position (event.code), so the same hand shape
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
 //   move  W A S D        sprint  Shift       crouch  C or Ctrl (press)
-//   prone C or Ctrl held 1 s   lean  Q, E    slide   Alt or F (while running)
-//   climb, vault or jump Space          fire    left mouse  wipe the visor  V
+//   prone C or Ctrl held 1 s   lean  Q, E    slide   C while sprinting (or Alt, F)
+//   vault, climb, jump  Space    fire  left mouse    wipe the visor  V
 //   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
 // Crouch, prone and the sight are switches: they stay until the same key
 // is pressed again or the player runs (Shift while moving). C held for a
 // second lies the player down. A short press of C then goes one step up:
-// prone to crouch, crouch to standing.
+// prone to crouch, crouch to standing. C pressed during a sprint is a
+// slide, and the slide ends crouched. A sprint into a low barrier vaults it
+// by itself. Space vaults or climbs what the view faces, at any speed, and
+// jumps when nothing is there.
 // The mouse is captured (pointer lock) on the first click. Some windows
 // refuse that: an embedded browser pane, a sandboxed frame. The game then
 // plays with a free mouse: moving it over the view turns the head, and
@@ -22,22 +25,30 @@
 const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
 
 export const PRONE_HOLD = 1; // s the crouch key is held to lie down
+export const SLIDE_LATCH = 1.2; // s a slide keeps the crouch against the sprint key
 
 /**
  * The three switches. `press` flips the sight, `crouchKey` is fed the state
- * of the crouch key every frame, `run` clears them all.
+ * of the crouch key every frame, `run` clears them all, `slide` is the
+ * crouch key pressed during a sprint: it crouches, and for SLIDE_LATCH
+ * seconds the sprint does not stand the player up. `clear` always does.
  */
 export function createToggles() {
 
 	const t = { aim: false, crouch: false, prone: false };
 	// held: seconds the crouch key has been down, -1 when it is up.
 	// fresh: this press already crouched a standing player.
-	let held = - 1, fresh = false;
+	// latch: seconds left of a slide. mute: the press that slid is ignored until released.
+	let held = - 1, fresh = false, latch = 0, mute = false;
+	const clear = () => { t.aim = t.crouch = t.prone = false; latch = 0; };
 	return {
 		state: t,
 		press( name ) { t[ name ] = ! t[ name ]; },
+		slide() { t.crouch = true; t.prone = false; latch = SLIDE_LATCH; mute = true; held = - 1; },
 		crouchKey( down, dt ) {
 
+			latch = Math.max( 0, latch - dt );
+			if ( mute ) { mute = down; return; }
 			if ( down && held < 0 ) {
 
 				held = 0; fresh = ! t.crouch && ! t.prone;
@@ -57,7 +68,8 @@ export function createToggles() {
 			}
 
 		},
-		run() { t.aim = t.crouch = t.prone = false; },
+		run() { if ( latch <= 0 ) clear(); },
+		clear,
 	};
 
 }
@@ -110,7 +122,7 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 	};
 	const mu = ( e ) => { if ( e.button === 0 ) s.fire = false; };
 	const cm = ( e ) => e.preventDefault();
-	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; toggles.run(); } };
+	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; toggles.clear(); } };
 	const still = () => { edge.x = edge.y = 0; };
 	addEventListener( 'keydown', kd ); addEventListener( 'keyup', ku ); addEventListener( 'mousemove', mm );
 	element.addEventListener( 'mousedown', md ); addEventListener( 'mouseup', mu ); element.addEventListener( 'contextmenu', cm );
@@ -134,9 +146,6 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 		}
 
 		if ( hit( 'KeyG' ) ) toggles.press( 'aim' );
-		// A press and a release inside one frame still count as a press.
-		if ( hit( 'KeyC', 'ControlLeft' ) ) toggles.crouchKey( true, 0 );
-		toggles.crouchKey( has( 'KeyC', 'ControlLeft' ), dt );
 		const sprint = has( 'ShiftLeft', 'ShiftRight' );
 		const move = {
 			moveX: ( has( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( has( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ),
@@ -145,9 +154,14 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 			sprint, crouch: false, prone: false,
 			lean: ( has( 'KeyE' ) ? 1 : 0 ) - ( has( 'KeyQ' ) ? 1 : 0 ),
 			slide: hit( 'AltLeft', 'KeyF' ),
-			// One key: the mover climbs if it can, else vaults, else jumps.
-			vault: hit( 'Space' ), jump: hit( 'Space' ),
+			// Space climbs or vaults what is ahead, else it jumps. A sprint vaults by itself.
+			vault: hit( 'Space' ), jump: true, autoVault: true,
 		};
+		// The crouch key during a sprint is a slide. Else a press and a
+		// release inside one frame still count as a press.
+		const cHit = hit( 'KeyC', 'ControlLeft' );
+		if ( cHit && sprint && move.moveZ > 0 ) { toggles.slide(); move.slide = true; } else if ( cHit ) toggles.crouchKey( true, 0 );
+		toggles.crouchKey( has( 'KeyC', 'ControlLeft' ), dt );
 		// Running stands the player up and takes the marker off the sight.
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
 		move.crouch = tg.crouch; move.prone = tg.prone;
@@ -157,7 +171,7 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 
 	}
 
-	return { state: s, toggles: tg, read, reset: toggles.run, dispose() {
+	return { state: s, toggles: tg, read, reset: toggles.clear, dispose() {
 
 		removeEventListener( 'keydown', kd ); removeEventListener( 'keyup', ku ); removeEventListener( 'mousemove', mm );
 		element.removeEventListener( 'mousedown', md ); removeEventListener( 'mouseup', mu ); element.removeEventListener( 'contextmenu', cm );

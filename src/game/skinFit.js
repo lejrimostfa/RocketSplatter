@@ -65,6 +65,54 @@ export function turn( a, b ) {
 // Scale by `ratio` along unit axis u, 1 across it.
 const stretch = ( u, ratio ) => { const k = ratio - 1; return [ 1 + k * u[ 0 ] * u[ 0 ], k * u[ 0 ] * u[ 1 ], k * u[ 0 ] * u[ 2 ], k * u[ 1 ] * u[ 0 ], 1 + k * u[ 1 ] * u[ 1 ], k * u[ 1 ] * u[ 2 ], k * u[ 2 ] * u[ 0 ], k * u[ 2 ] * u[ 1 ], 1 + k * u[ 2 ] * u[ 2 ] ]; };
 
+// Which vertices say where the middle of a limb is, front to back, at the
+// height of each joint: [ joints whose vertices count, lowest and highest
+// offset of the slice from the joint ]. Arms are left alone: they do not
+// hang straight down, so a level slice does not cut them across.
+const TRUNK = [ 'Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'LeftShoulder', 'RightShoulder' ];
+const DEPTH_OF = { Hips: [ [ ...TRUNK, 'LeftUpLeg', 'RightUpLeg' ], - 0.03, 0.03 ], Spine02: [ TRUNK, - 0.03, 0.03 ], Spine01: [ TRUNK, - 0.03, 0.03 ], Spine: [ TRUNK, - 0.03, 0.03 ], neck: [ TRUNK, - 0.03, 0.03 ], Head: [ [ 'Head' ], 0.04, 0.14 ] };
+for ( const k of [ 'Left', 'Right' ] ) Object.assign( DEPTH_OF, { [ k + 'UpLeg' ]: [ [ k + 'UpLeg' ], - 0.06, 0 ], [ k + 'Leg' ]: [ [ k + 'UpLeg', k + 'Leg' ], - 0.03, 0.03 ], [ k + 'Foot' ]: [ [ k + 'Leg' ], 0.02, 0.1 ] } );
+// Joints that follow another one: they are moved by the same amount.
+const DEPTH_WITH = { head_end: 'Head', headfront: 'Head', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot', LeftShoulder: 'Spine', RightShoulder: 'Spine' };
+
+/**
+ * Puts the joints of the trunk, the head and the legs back in the middle of
+ * their limb, front to back. An automatic rig can place them well off it:
+ * on this character the spine ran along the skin of the chest, 12 cm ahead
+ * of the middle of the trunk, while the arms were right. Fitted as they
+ * were, the trunk ended up behind its own shoulders.
+ * The middle is read on the mesh: the vertices of the limb in a thin level
+ * slice at the joint, halfway between the foremost and the hindmost.
+ * @returns {{ name: string, parent: string|null, pos: number[] }[]} new joints; the input is not changed
+ */
+export function centreJoints( { positions, skinIndex, skinWeight }, joints ) {
+
+	const at = Object.fromEntries( joints.map( ( j, i ) => [ j.name, i ] ) ), shift = {};
+	for ( const [ name, [ group, lo, hi ] ] of Object.entries( DEPTH_OF ) ) {
+
+		const j = joints[ at[ name ] ];
+		if ( ! j ) continue;
+		const set = new Set( group.map( ( n ) => at[ n ] ) );
+		let zMin = Infinity, zMax = - Infinity, n = 0;
+		for ( let v = 0; v < positions.length / 3; v ++ ) {
+
+			const dy = positions[ v * 3 + 1 ] - j.pos[ 1 ];
+			if ( dy < lo || dy > hi ) continue;
+			let w = 0; for ( let k = 0; k < 4; k ++ ) if ( set.has( skinIndex[ v * 4 + k ] ) ) w += skinWeight[ v * 4 + k ];
+			if ( w < 0.6 ) continue;
+			zMin = Math.min( zMin, positions[ v * 3 + 2 ] ); zMax = Math.max( zMax, positions[ v * 3 + 2 ] ); n ++;
+
+		}
+
+		if ( n >= 12 ) shift[ name ] = ( zMin + zMax ) / 2 - j.pos[ 2 ];
+
+	}
+
+	for ( const [ name, of ] of Object.entries( DEPTH_WITH ) ) if ( shift[ of ] !== undefined ) shift[ name ] = shift[ of ];
+	return joints.map( ( j ) => ( shift[ j.name ] ? { ...j, pos: [ j.pos[ 0 ], j.pos[ 1 ], j.pos[ 2 ] + shift[ j.name ] ] } : j ) );
+
+}
+
 /**
  * Rebuilds one side of a character from the other. Meshy sometimes models
  * one arm in a pose its own rig cannot follow. The good half is kept, cut
@@ -87,14 +135,33 @@ export function mirrorHalf( { positions, normals, uvs, index, skinIndex, skinWei
 	const P = [], N = [], U = [], UP = [], SI = [], SW = [], I = [];
 	// Signed distance of a source vertex from the plane of the spine, positive on the kept side.
 	const dist = ( v ) => ( positions[ v * 3 ] - x0 ) * side;
+	// A point on the plane belongs to both halves. Its two copies must move
+	// as one, or the body opens along its middle as soon as it is posed. So
+	// such a point takes half of its weights from each side: what it had,
+	// and the same on the joints of the other side. Up to four joints are
+	// kept, never one of a pair without the other.
+	const shared = ( v ) => {
+
+		const acc = new Map();
+		for ( let k = 0; k < 4; k ++ ) { const j = skinIndex[ v * 4 + k ], w = skinWeight[ v * 4 + k ] / 2; if ( ! ( w > 0 ) ) continue; acc.set( j, ( acc.get( j ) || 0 ) + w ); acc.set( swap[ j ], ( acc.get( swap[ j ] ) || 0 ) + w ); }
+		let list = [ ...acc ].sort( ( a, b ) => b[ 1 ] - a[ 1 ] || a[ 0 ] - b[ 0 ] );
+		if ( list.length > 4 ) list = list.slice( 0, swap[ list[ 3 ][ 0 ] ] === list[ 4 ][ 0 ] ? 3 : 4 );
+		const sum = list.reduce( ( t, e ) => t + e[ 1 ], 0 ) || 1;
+		return [ 0, 1, 2, 3 ].map( ( k ) => ( list[ k ] ? [ list[ k ][ 0 ], list[ k ][ 1 ] / sum ] : [ 0, 0 ] ) );
+
+	};
+
 	// Adds one point and its copy across the plane. Returns the index of the point; the copy is the next one.
 	const push = ( x, y, z, nx, ny, nz, u, w, skinOf ) => {
 
-		const a = P.length / 3;
+		const a = P.length / 3, onPlane = Math.abs( x - x0 ) < 1e-7;
 		P.push( x, y, z, 2 * x0 - x, y, z );
+		// On the plane the surface runs straight across: its normal has no part along X.
+		if ( normals && onPlane ) { const l = Math.hypot( ny, nz ) || 1; nx = 0; ny /= l; nz /= l; }
 		if ( normals ) N.push( nx, ny, nz, - nx, ny, nz );
 		U.push( u, w, u, w );
 		UP.push( u / 2, w, u / 2 + 0.5, w );
+		if ( onPlane ) { const s = shared( skinOf ); for ( let c = 0; c < 2; c ++ ) for ( const [ j, sw ] of s ) { SI.push( j ); SW.push( sw ); } return a; }
 		for ( let k = 0; k < 4; k ++ ) { SI.push( skinIndex[ skinOf * 4 + k ] ); SW.push( skinWeight[ skinOf * 4 + k ] ); }
 		for ( let k = 0; k < 4; k ++ ) { SI.push( swap[ skinIndex[ skinOf * 4 + k ] ] ); SW.push( skinWeight[ skinOf * 4 + k ] ); }
 		return a;
