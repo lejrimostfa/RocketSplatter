@@ -3,6 +3,10 @@
 //            its neighbours, by a ratio, so the halo follows the brightness
 //   chroma   colour is kept at a lower resolution than brightness, as in
 //            compressed video
+//   balance  the camera's white balance, set for sunlight. The scene's
+//            shadows are lit by the blue sky, and a renderer shows that
+//            blue at full strength: grass in shade turns teal, the sky
+//            deep blue. A camera set for daylight warms all of it a little.
 //   curve    the renderer's tone curve, then the sensor's own limits:
 //            highlights clip to white channel by channel, blacks never
 //            reach zero, colours are a little washed
@@ -14,7 +18,11 @@ import { vec3, vec4, float, dot, mix, min, max, clamp, smoothstep, renderOutput 
 
 const lumOf = ( x ) => dot( x, vec3( 0.2126, 0.7152, 0.0722 ) );
 
-export const SENSOR = { clip: 0.3, lift: 0.035, saturation: 0.8 };
+// balance: gains on linear red, green and blue before the tone curve.
+// Measured against the photographs the scene uses (Poly Haven meadow_2 sky,
+// leafy_grass): the upper sky had a saturation of 0.47 against 0.35, the
+// grass in shade a blue channel as strong as its green.
+export const SENSOR = { clip: 0.3, lift: 0.035, saturation: 0.72, balance: [ 1.06, 1, 0.84 ] };
 
 // The same curve in plain numbers, one channel, for tests and tuning.
 // v is the display value after the tone curve, 0..1.
@@ -53,7 +61,8 @@ export function sensorDetail( { col, centre, around, sharpness, u } ) {
  */
 export function sensorCurveNode( { col, u, toneMapping, colorSpace } ) {
 
-	const out = renderOutput( vec4( col, 1 ), toneMapping, colorSpace ).rgb;
+	const wb = mix( vec3( 1 ), vec3( ...SENSOR.balance ), u.sensor );
+	const out = renderOutput( vec4( col.mul( wb ), 1 ), toneMapping, colorSpace ).rgb;
 	const t = smoothstep( 0.5, 0.9, out );
 	const pushed = min( out.mul( t.mul( SENSOR.clip ).mul( u.sensor ).add( 1 ) ), vec3( 1 ) );
 	const washed = mix( vec3( lumOf( pushed ) ), pushed, mix( float( 1 ), float( SENSOR.saturation ), u.sensor ) );
