@@ -27,7 +27,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch, hold it 1 s to lie down. Press again or run to get up. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
-			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
+			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );
@@ -57,8 +57,29 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		ammo.innerHTML = `<b style="font-size:26px">${ load.hopper }</b> / ${ load.capacity }<br><span style="font-size:12px;opacity:.85">${ loading ? 'Loading a pod' : empty ? ( load.spare > 0 ? 'Empty. R to reload' : 'Out of paint' ) : pods }</span>`;
 
 	};
+	// SPLAT!: what the score line says during an outing.
+	let prank = { left: 0, marked: false, ball: 'paint' };
+	const clock = ( t ) => `${ Math.floor( t / 60 ) }:${ String( Math.floor( t % 60 ) ).padStart( 2, '0' ) }`;
+	const showPrank = () => { score.textContent = `${ clock( prank.left ) }   ${ prank.marked ? 'Car painted. Get home, where you started.' : 'Put paint on the mayor\'s car, then get home.' }   Ball: ${ prank.ball } (B)`; };
 	const offs = [
 		bus.on( 'ammoChanged', ( e ) => { if ( e.playerId === localId ) { load = e; showAmmo(); } } ),
+		// SPLAT!, the outing (prank.js, splat.js): the target and the clock on
+		// the score line, the mayor's words and what happens in the feed, the
+		// end on the banner. No meter says how much he has noticed: his words do.
+		bus.on( 'prankStarted', ( e ) => { prank = { left: e.time, marked: false, ball: prank.ball }; showPrank(); } ),
+		bus.on( 'prankClock', ( e ) => { prank.left = e.left; showPrank(); } ),
+		bus.on( 'targetMarked', ( e ) => { prank.marked = e.marks > 0; showPrank(); line( prank.marked ? 'Paint on the mayor\'s car. Now get home.' : 'The car is clean again.', prank.marked ? 'good' : '' ); } ),
+		bus.on( 'ballChanged', ( e ) => { if ( e.playerId === localId ) { prank.ball = e.kind; showPrank(); } } ),
+		bus.on( 'adultNoticed', ( e ) => { if ( e.type === 'said' ) line( `The mayor: "${ e.line }"` ); } ),
+		bus.on( 'childCaught', ( e ) => line( `Caught. Taken home, pods confiscated, ${ e.lost } s lost.` ) ),
+		bus.on( 'prankEnded', ( e ) => {
+
+			const won = e.result === 'home';
+			banner.innerHTML = won ? `<b>SPLAT!</b><span>The car is painted and you are home with ${ clock( e.left ) } to spare. ${ e.caught ? `Caught ${ e.caught } time${ e.caught > 1 ? 's' : '' }.` : e.seen ? 'He saw you.' : 'Nobody saw you.' } N for another outing</span>` : `<b>TOO LATE</b><span>The five minutes are over. N for another outing</span>`;
+			banner.className = 'banner on';
+			banner.style.background = won ? 'rgba(20, 110, 40, .88)' : '';
+
+		} ),
 		// SPLAT!: in a hedge the body is out of sight (sim/moveHide.js).
 		bus.on( 'hiddenChanged', ( e ) => { if ( e.playerId === localId ) top.textContent = e.colliderId ? 'In the hedge: out of sight' : ''; } ),
 		bus.on( 'reloadStarted', ( e ) => { if ( e.playerId === localId ) { loading = true; showAmmo(); } } ),
@@ -69,7 +90,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'roundStarting', ( e ) => { top.textContent = `Round starts in ${ Math.ceil( e.countdown ) }`; banner.className = 'banner'; } ),
 		bus.on( 'roundStarted', () => { top.textContent = 'Game on'; setTimeout( () => { if ( top.textContent === 'Game on' ) top.textContent = ''; }, 1800 ); } ),
 		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. N for a new round' : `Round over: ${ e.winner } wins. N for a new round`; } ),
-		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; feed.innerHTML = ''; } ),
+		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {
 
 			if ( e.shooterId !== localId ) return;

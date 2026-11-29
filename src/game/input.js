@@ -165,7 +165,8 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 		// Running stands the player up and takes the marker off the sight.
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
 		move.crouch = tg.crouch; move.prone = tg.prone;
-		const edges = { wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
+		// B: the other kind of ball (SPLAT!).
+		const edges = { ball: hit( 'KeyB' ), wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
 		pressed.clear();
 		return { move, edges };
 

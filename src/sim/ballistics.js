@@ -51,7 +51,8 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 
 	}
 
-	function fire( { shooterId, origin, dir, color, t } ) {
+	// kind: what the ball is filled with ('paint' by default, 'soap' in SPLAT!). It rides on the events.
+	function fire( { shooterId, origin, dir, color, t, kind = 'paint' } ) {
 
 		let b = projectiles.find( ( q ) => ! q.alive );
 		if ( ! b ) {
@@ -75,13 +76,13 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 		const s = speed / Math.hypot( nx, ny, nz );
 		nx *= s; ny *= s; nz *= s;
 
-		b.alive = true; b.id = nextId ++; b.shooterId = shooterId; b.color = color;
+		b.alive = true; b.id = nextId ++; b.shooterId = shooterId; b.color = color; b.kind = kind;
 		b.age = 0; b.bounces = 0; b.seed = Math.floor( rng() * 4294967296 ) >>> 0;
 		b.passed.clear();
 		b.pos.x = b.prev.x = origin.x; b.pos.y = b.prev.y = origin.y; b.pos.z = b.prev.z = origin.z;
 		b.vel.x = nx; b.vel.y = ny; b.vel.z = nz;
 		emit( 'shotFired', {
-			projId: b.id, shooterId, origin: { ...origin }, velocity: { x: nx, y: ny, z: nz }, color, t: t ?? clock,
+			projId: b.id, shooterId, origin: { ...origin }, velocity: { x: nx, y: ny, z: nz }, color, kind, t: t ?? clock,
 		} );
 		return b.id;
 
@@ -115,7 +116,7 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 			projId: b.id, shooterId: b.shooterId, point: hit.point, normal: hit.normal,
 			velocity: { ...b.vel }, speed: r.speed, angle: r.angle, surface: hit.surface,
 			colliderId: hit.colliderId, playerId: hit.playerId, bodyPart: hit.bodyPart,
-			outcome: r.outcome, color: b.color, seed: b.seed, t: clock,
+			outcome: r.outcome, color: b.color, kind: b.kind, seed: b.seed, t: clock,
 		} );
 		if ( r.outcome === 'break' ) {
 

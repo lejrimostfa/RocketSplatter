@@ -241,8 +241,9 @@ export class Painter {
 			m = {
 				color: new THREE.InstancedMesh( geometry, this.stamp.colorMaterial, JITTER_COUNT ),
 				state: new THREE.InstancedMesh( geometry, this.stamp.stateMaterial, JITTER_COUNT ),
+				wash: new THREE.InstancedMesh( geometry, this.stamp.washMaterial, JITTER_COUNT ),
 			};
-			for ( const k of [ 'color', 'state' ] ) m[ k ].frustumCulled = false;
+			for ( const k of [ 'color', 'state', 'wash' ] ) m[ k ].frustumCulled = false;
 			this.meshes.set( geometry, m );
 
 		}
@@ -285,8 +286,15 @@ export class Painter {
 
 				}
 
-				if ( s.paint > 0 ) this.#draw( meshes.color, layer.color );
-				this.#draw( meshes.state, layer.state );
+				// A wash only lowers what is there. Anything else deposits.
+				if ( s.wash ) this.#draw( meshes.wash, layer.state );
+				else {
+
+					if ( s.paint > 0 ) this.#draw( meshes.color, layer.color );
+					this.#draw( meshes.state, layer.state );
+
+				}
+
 				layer.stamps ++;
 				this.total ++;
 

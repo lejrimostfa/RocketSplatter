@@ -1,0 +1,79 @@
+// SPLAT!, the first outing, put together: the prank (prank.js), the mayor
+// (his body is a player's, his brain is ai/adult.js) and what a catch does.
+// main.js builds the street and the child, then hands them here.
+//   each frame   the mayor is given what the street offers (sounds,
+//                evidence, the child as it is), thinks, walks and is posed.
+//   a catch      the child is taken home, its pods are confiscated and
+//                time is lost. The outing goes on.
+// Event bus: emits adultNoticed { adultId, type, ... } for everything the
+// mayor reports (heard, sawEvidence, sawChild, lostChild, gaveUp, caught,
+// modeChanged, said). The HUD writes his lines. Listens to nothing itself:
+// prank.js listens for the street.
+
+import { createPrank } from './prank.js';
+import { createAdult } from '../ai/adult.js';
+import { MAYOR, VILLAGE_NAV, VILLAGE_SPAWN } from './village.js';
+
+export const SOAP_COLOR = 0xeaf4ff;
+
+/**
+ * @param {object} o
+ * @param {object} o.child       the local player (players.js)
+ * @param {(o: object) => object} o.makeAdult  builds a full-size body: ( { id, name, spawn } ) => player
+ */
+export function createSplat( { bus, world, child, makeAdult, rng } ) {
+
+	const prank = createPrank( { bus, childId: child.id, params: { home: { x: VILLAGE_SPAWN.x, z: VILLAGE_SPAWN.z + 0.2, radius: 1.6 } } } );
+	const mayor = makeAdult( { id: 'mayor', name: 'The mayor', spawn: MAYOR.spawn } );
+	// A mayor carries no marker.
+	if ( mayor.mannequin.marker ) mayor.mannequin.marker.visible = false;
+	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, nav: VILLAGE_NAV, rng } );
+	const seen = { id: child.id, pos: null, vel: null, eyeHeight: 0, posture: 'stand', hidden: null, speed: 0 };
+	let time = 0;
+
+	function takeHome() {
+
+		prank.caught();
+		child.ammo?.confiscate();
+		child.respawn();
+
+	}
+
+	return {
+		prank, mayor, brain,
+		/** A new outing: the clock, the street's memory and the mayor start over. */
+		start() {
+
+			prank.start();
+			mayor.respawn();
+			brain.reset?.();
+
+		},
+		/** One frame, after the child has moved. live: the outing is running. */
+		update( dt, live ) {
+
+			time += dt;
+			const cs = child.mover.state, ms = mayor.mover.state;
+			prank.update( dt, cs.pos );
+			const frame = prank.frame();
+			frame.t = time;
+			// The child as it is. What the mayor makes of it is his own business.
+			frame.child = live && prank.state.phase === 'out' ? Object.assign( seen, { pos: cs.pos, vel: cs.vel, eyeHeight: cs.eyeHeight, posture: cs.posture, hidden: cs.hidden ?? null, speed: cs.speed } ) : null;
+			const out = brain.think( dt, ms, frame );
+			mayor.aim.yaw = out.input.yaw; mayor.aim.pitch = 0;
+			mayor.mover.step( dt, out.input );
+			mayor.mannequin.pose( ms, dt, { aimYaw: mayor.aim.yaw, aimPitch: 0, alive: true } );
+			mayor.mannequin.eyeWorld( mayor.eye );
+			world.setPlayerShape( mayor.id, mayor.mannequin.hitCapsules() );
+			for ( const e of out.events ?? [] ) {
+
+				bus.emit( 'adultNoticed', { adultId: mayor.id, ...e } );
+				if ( e.type === 'sawChild' ) prank.seen();
+				if ( e.type === 'caught' ) takeHome();
+
+			}
+
+		},
+	};
+
+}

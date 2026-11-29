@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FIELD, useSite, siteName, groundAt, groundHeight, groundSurface, laneAmount, buildColliders, SPAWNS } from '../../src/game/field.js';
-import { VILLAGE_LAYOUT, VILLAGE_SPAWN, DITCH, ROAD, PAVEMENT, PIPE, buildVillageColliders, groundHeight as streetHeight } from '../../src/game/village.js';
+import { VILLAGE_LAYOUT, VILLAGE_SPAWN, VILLAGE_NAV, MAYOR, DITCH, ROAD, PAVEMENT, PIPE, buildVillageColliders, groundHeight as streetHeight } from '../../src/game/village.js';
 import { moverParams, CHILD } from '../../src/game/players.js';
 import { MOVEMENT_DEFAULTS } from '../../src/sim/movementParams.js';
 
@@ -154,6 +154,45 @@ describe( 'routes of the street', () => {
 		expect( child.slideMuScale ).toBe( adult.slideMuScale );
 		// The child stands under the drive's slab? No: it still has to crouch.
 		expect( bottom( byId.slab ) - street( DITCH.x, 0 ) ).toBeLessThan( child.height.stand );
+
+	} );
+
+} );
+
+describe( 'where the mayor can walk', () => {
+
+	const solid = Object.values( byId ).filter( ( c ) => ! c.ladder && c.kind !== 'slab' && c.kind !== 'roadPatch' );
+	const inside = ( x, z, pad ) => solid.find( ( c ) => Math.abs( x - c.center.x ) < c.half.x + pad && Math.abs( z - c.center.z ) < c.half.z + pad );
+	const N = Object.fromEntries( VILLAGE_NAV.nodes.map( ( n ) => [ n.id, n ] ) );
+
+	it( 'keeps every node and every link clear of walls, hedges and the car', () => {
+
+		for ( const n of VILLAGE_NAV.nodes ) expect( inside( n.x, n.z, 0.35 )?.id, n.id ).toBeUndefined();
+		for ( const [ a, b ] of VILLAGE_NAV.links ) {
+
+			expect( N[ a ] && N[ b ], `${ a } ${ b }` ).toBeTruthy();
+			for ( let t = 0; t <= 1; t += 0.02 ) expect( inside( N[ a ].x + ( N[ b ].x - N[ a ].x ) * t, N[ a ].z + ( N[ b ].z - N[ a ].z ) * t, 0.32 )?.id, `${ a } to ${ b }` ).toBeUndefined();
+
+		}
+
+	} );
+
+	it( 'stays at street level: no node in the ditch, and the graph is one piece', () => {
+
+		for ( const n of VILLAGE_NAV.nodes ) expect( streetHeight( n.x, n.z ), n.id ).toBeGreaterThan( - 0.3 );
+		const seen = new Set( [ VILLAGE_NAV.nodes[ 0 ].id ] );
+		for ( let grew = true; grew; ) { grew = false; for ( const [ a, b ] of VILLAGE_NAV.links ) for ( const [ p, q ] of [ [ a, b ], [ b, a ] ] ) if ( seen.has( p ) && ! seen.has( q ) ) { seen.add( q ); grew = true; } }
+		expect( seen.size ).toBe( VILLAGE_NAV.nodes.length );
+		expect( VILLAGE_NAV.nodes.filter( ( n ) => n.hide ).length ).toBeGreaterThanOrEqual( 4 );
+		expect( VILLAGE_NAV.nodes.filter( ( n ) => n.exit ).length ).toBeGreaterThanOrEqual( 4 );
+
+	} );
+
+	it( 'gives the mayor a round between his door, his car and his garden, on nodes of the graph', () => {
+
+		expect( MAYOR.route.length ).toBeGreaterThanOrEqual( 3 );
+		for ( const r of MAYOR.route ) expect( VILLAGE_NAV.nodes.some( ( n ) => Math.hypot( n.x - r.x, n.z - r.z ) < 0.05 ), `${ r.x } ${ r.z }` ).toBe( true );
+		expect( inside( MAYOR.spawn.x, MAYOR.spawn.z, 0.35 ) ).toBeUndefined();
 
 	} );
 

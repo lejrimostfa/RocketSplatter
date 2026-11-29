@@ -1,7 +1,8 @@
 // Turns what happened into what stays. Listens to the bus and stamps the
 // paint layers: nothing else in the game writes persistent state.
 //
-//   paintballImpact  break  -> a splat on the cover, the ground or a player
+//   paintballImpact  break  -> a splat on the cover, the ground or a player.
+//                             A soapy ball (kind 'soap') washes a patch instead.
 //                    bounce -> nothing stays, soft cover is poked
 //   footstep         a sole print pressed into soft ground; mud picked up in
 //                    the lane is carried and left, weaker each step, on
@@ -16,7 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { SURFACES } from '../core/surfaces.js';
-import { splatSpec, dotSpec } from '../paint/stamp.js';
+import { splatSpec, dotSpec, washSpec } from '../paint/stamp.js';
 import { PRESS_DEPTH } from './ground.js';
 
 const UP = new THREE.Vector3( 0, 1, 0 );
@@ -24,6 +25,7 @@ const UP = new THREE.Vector3( 0, 1, 0 );
 // 20 cm with its lobes. Above 1 it is larger than life, for readability at
 // range. `size` scales every splat. The rest is the share of each surface:
 // the ground takes the widest mark, a body the tightest.
+export const WASH = 0.38; // m, radius of the patch a soapy ball cleans
 export const SPLASH = { size: 1.8, body: 1.25, ground: 1.7, cover: 1.3 };
 const SLIDE_ANCHORS = { tactical: [ 'hipL', 'thighBackL', 'seat', 'shinL', 'thighBackR', 'elbowL' ], knee: [ 'kneeL', 'kneeR', 'shinL', 'shinR' ] };
 
@@ -33,7 +35,7 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 	const players = new Map(); // id -> { mannequin, layer, mover, carry }
 	const v = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 	let seed = 1;
-	const stats = { splats: 0, prints: 0, furrows: 0, transfers: 0 };
+	const stats = { splats: 0, prints: 0, furrows: 0, transfers: 0, washes: 0 };
 
 	function addPlayer( id, { mannequin, layer, mover } ) {
 
@@ -52,6 +54,28 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 			if ( e.outcome !== 'break' ) {
 
 				if ( target?.deformer ) target.deformer.poke( target.mesh.worldToLocal( v.clone() ), target.toLocalDir( d ), Math.min( 1, e.speed / 90 ) );
+				return;
+
+			}
+
+			// A soapy ball deposits nothing: it washes a patch (SPLAT!).
+			if ( e.kind === 'soap' ) {
+
+				stats.washes ++;
+				if ( e.playerId ) {
+
+					const P = players.get( e.playerId ), rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
+					if ( rest ) painter.enqueue( P.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH * 0.6, seed: e.seed } ) );
+
+				} else if ( e.colliderId === 'ground' ) painter.enqueue( groundLayer, washSpec( { point: flat( e.point ), normal: UP, radius: WASH, seed: e.seed } ) );
+				else if ( target ) {
+
+					const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
+					const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
+					painter.enqueue( target.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH, seed: e.seed } ) );
+
+				}
+
 				return;
 
 			}

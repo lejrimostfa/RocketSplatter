@@ -1,0 +1,177 @@
+// One outing of SPLAT!: a target, a deadline, and what the street knows.
+// The target of this first outing: put paint on the mayor's car, then get
+// back home before the clock runs out. It names an outcome, not a way.
+//
+// This file keeps the logical side of the street, small enough for an
+// inhabitant to reason on (ai/adult.js):
+//   sounds    what was just heard, each with the distance it carries
+//   evidence  what stays: paint marks, muddy footprints, wet soap patches
+//   slicks    soapy ground, slippery for a while
+// The detailed splat is drawn elsewhere (marks.js). An inhabitant never
+// reads the picture, only this list.
+// No three.js: plain state, unit tested.
+// Event bus: listens to shotFired, paintballImpact, footstep, rustle,
+// vaultStarted and ladderGrabbed of the child. Emits
+//   prankStarted   { time, target }
+//   prankClock     { left }                 once a second
+//   targetMarked   { colliderId, marks }    paint on the target (marks 0: washed off again)
+//   ballChanged    { playerId, kind }       'paint' or 'soap'
+//   childCaught    { count, lost }          lost: seconds taken off the clock
+//   prankEnded     { result, seen, caught, left }   result: 'home' or 'timeout'
+// main.js calls update( dt, childPos ), reads frame() for the adult, and
+// calls seen() and caught() with what the adult reports.
+
+export const PRANK_DEFAULTS = {
+	time: 300, // s for the outing
+	targets: [ 'car', 'carCabin' ], // colliders that count as the mayor's car
+	home: { x: - 1, z: 12.4, radius: 1.6 }, // where the outing starts and ends
+	caughtCost: 25, // s lost when an adult takes the child home
+	evidenceMax: 48, // marks remembered. The oldest go first.
+	printMud: 0.25, // how muddy a sole must be to leave a print that shows
+	mudKeep: 0.82, // share of the mud a sole keeps at each step on clean ground
+	washRadius: 0.5, // m around a soapy impact where marks are cleaned
+	slickRadius: 0.9, // m of slippery ground a soapy ball leaves
+	slickTime: 45, // s it stays slippery
+	// How far each sound carries in the open, metres.
+	loud: { shot: 11, impact: 13, impactSoft: 6, sprint: 7, walk: 3.5, crouch: 1.2, crawl: 0.7, land: 8, ladder: 4, rustle: 5, vault: 5 },
+};
+const HARD = new Set( [ 'concrete', 'plastic', 'plywood', 'visor' ] );
+
+export function createPrank( { bus, childId, params = {} } ) {
+
+	const P = { ...PRANK_DEFAULTS, ...params, loud: { ...PRANK_DEFAULTS.loud, ...params.loud } };
+	// away: the child has left home on its own feet since the start or the last catch.
+	const s = { phase: 'idle', left: P.time, marks: 0, seen: false, caught: 0, ball: 'paint', mud: 0, t: 0, away: false };
+	const evidence = [], slicks = [];
+	let sounds = [], nextId = 1, lastTick = - 1;
+	const emit = ( type, payload ) => bus?.emit( type, payload );
+	const mine = ( id ) => id === childId && s.phase === 'out';
+	const hear = ( kind, point, loudness ) => sounds.push( { kind, point: { x: point.x, y: point.y, z: point.z }, loudness } );
+
+	function leave( kind, point, colliderId = null ) {
+
+		evidence.push( { id: nextId ++, kind, point: { x: point.x, y: point.y, z: point.z }, t: s.t, colliderId } );
+		while ( evidence.length > P.evidenceMax ) evidence.shift();
+
+	}
+
+	const onTarget = () => evidence.filter( ( e ) => e.kind === 'paint' && P.targets.includes( e.colliderId ) ).length;
+	function recount() {
+
+		const n = onTarget();
+		if ( n === s.marks ) return;
+		const first = s.marks === 0;
+		s.marks = n;
+		if ( first || n === 0 ) emit( 'targetMarked', { colliderId: P.targets[ 0 ], marks: n } );
+
+	}
+
+	function onImpact( e ) {
+
+		if ( ! mine( e.shooterId ) ) return;
+		hear( 'impact', e.point, e.outcome === 'break' && ! HARD.has( e.surface ) ? P.loud.impactSoft : P.loud.impact );
+		if ( e.outcome !== 'break' ) return;
+		if ( e.kind === 'soap' ) {
+
+			// Soap takes the marks off, and leaves a wet patch that is a mark of its own.
+			for ( let i = evidence.length - 1; i >= 0; i -- ) if ( evidence[ i ].kind !== 'wet' && Math.hypot( evidence[ i ].point.x - e.point.x, evidence[ i ].point.y - e.point.y, evidence[ i ].point.z - e.point.z ) < P.washRadius ) evidence.splice( i, 1 );
+			leave( 'wet', e.point, e.colliderId );
+			if ( e.colliderId === 'ground' ) slicks.push( { x: e.point.x, z: e.point.z, radius: P.slickRadius, until: s.t + P.slickTime } );
+
+		} else if ( ! e.playerId ) leave( 'paint', e.point, e.colliderId );
+		recount();
+
+	}
+
+	function onStep( e ) {
+
+		if ( ! mine( e.playerId ) ) return;
+		hear( e.kind, e.point, P.loud[ e.kind ] ?? P.loud.walk );
+		// A sole is muddy after the ditch, and less at every step on clean ground.
+		if ( e.surface === 'mud' ) s.mud = 1; else if ( e.kind !== 'ladder' ) {
+
+			if ( s.mud > P.printMud ) leave( 'footprint', e.point, null );
+			s.mud *= P.mudKeep;
+
+		}
+
+	}
+
+	const offs = [
+		bus.on( 'paintballImpact', onImpact ),
+		bus.on( 'footstep', onStep ),
+		bus.on( 'shotFired', ( e ) => { if ( mine( e.shooterId ) ) hear( 'shot', e.origin, P.loud.shot ); } ),
+		bus.on( 'rustle', ( e ) => { if ( mine( e.playerId ) ) hear( 'rustle', e.point, P.loud.rustle ); } ),
+		bus.on( 'vaultStarted', ( e ) => { if ( mine( e.playerId ) ) hear( 'vault', e.from, P.loud.vault ); } ),
+		bus.on( 'ladderGrabbed', ( e ) => { if ( mine( e.playerId ) && e.point ) hear( 'ladder', e.point, P.loud.ladder ); } ),
+	];
+
+	function end( result ) {
+
+		s.phase = result === 'home' ? 'won' : 'lost';
+		emit( 'prankEnded', { result, seen: s.seen, caught: s.caught, left: Math.max( 0, s.left ) } );
+
+	}
+
+	return {
+		params: P, state: s, evidence, slicks,
+		/** A new outing: a full clock, a clean street as far as anyone knows. */
+		start() {
+
+			Object.assign( s, { phase: 'out', left: P.time, marks: 0, seen: false, caught: 0, mud: 0, t: 0, away: false } );
+			evidence.length = 0; slicks.length = 0; sounds = []; lastTick = - 1;
+			emit( 'prankStarted', { time: P.time, target: P.targets[ 0 ] } );
+
+		},
+		/** The other kind of ball. Returns the new one. */
+		swapBall() {
+
+			s.ball = s.ball === 'paint' ? 'soap' : 'paint';
+			emit( 'ballChanged', { playerId: childId, kind: s.ball } );
+			return s.ball;
+
+		},
+		/** An adult has recognised the child. */
+		seen() { if ( s.phase === 'out' ) s.seen = true; },
+		/** An adult has the child by the collar: time is lost. main.js takes the child home. */
+		caught() {
+
+			if ( s.phase !== 'out' ) return;
+			s.caught ++; s.seen = true; s.left -= P.caughtCost; s.away = false;
+			emit( 'childCaught', { count: s.caught, lost: P.caughtCost } );
+
+		},
+		/** True where soap makes the ground slippery. */
+		slickAt( x, z ) {
+
+			for ( const k of slicks ) if ( ( x - k.x ) ** 2 + ( z - k.z ) ** 2 < k.radius * k.radius ) return true;
+			return false;
+
+		},
+		/** What the street offers an inhabitant this frame. The sounds are handed over once. */
+		frame() {
+
+			const out = { sounds, evidence };
+			sounds = [];
+			return out;
+
+		},
+		update( dt, child ) {
+
+			if ( s.phase !== 'out' ) { sounds = []; return; }
+			s.t += dt; s.left -= dt;
+			for ( let i = slicks.length - 1; i >= 0; i -- ) if ( slicks[ i ].until < s.t ) slicks.splice( i, 1 );
+			const sec = Math.ceil( s.left );
+			if ( sec !== lastTick ) { lastTick = sec; emit( 'prankClock', { left: Math.max( 0, sec ) } ); }
+			if ( s.left <= 0 ) return end( 'timeout' );
+			// Home with paint still on the car: the outing is over. Being carried
+			// home is not coming home: the child must have gone out again since.
+			const d = child ? Math.hypot( child.x - P.home.x, child.z - P.home.z ) : Infinity;
+			if ( d > P.home.radius * 1.5 ) s.away = true;
+			if ( s.marks > 0 && s.away && d < P.home.radius ) end( 'home' );
+
+		},
+		dispose() { offs.forEach( ( off ) => off() ); },
+	};
+
+}

@@ -95,8 +95,8 @@ export const VILLAGE_LAYOUT = [
 	{ id: 'ladderGarage', kind: 'ladder', x: 7.6, z: - 6.45, w: 0.5, h: 2.75, d: 0.08, surface: 'plywood', ladder: true },
 	{ id: 'ladderShed', kind: 'ladder', x: - 7.5, z: 9.55, w: 0.5, h: 2.4, d: 0.08, surface: 'plywood', ladder: true },
 	// Hedges: a body goes in, slowly, and is out of sight.
-	{ id: 'hedgeGarden', kind: 'hedge', x: 3.75, z: - 2.5, w: 0.9, h: 1.6, d: 5.0, surface: 'grass', passable: true, drag: 0.55 },
-	{ id: 'hedgeGate', kind: 'hedge', x: 4.4, z: 4.4, w: 1.6, h: 1.4, d: 1.1, surface: 'grass', passable: true, drag: 0.55 },
+	{ id: 'hedgeGarden', kind: 'hedge', x: 3.6, z: - 4.1, w: 0.8, h: 1.6, d: 3.0, surface: 'grass', passable: true, drag: 0.55 },
+	{ id: 'hedgeGate', kind: 'hedge', x: 6.0, z: 6.15, w: 2.4, h: 1.4, d: 1.1, surface: 'grass', passable: true, drag: 0.55 },
 	{ id: 'hedgeNeighbour', kind: 'hedge', x: - 6.2, z: 1.6, w: 1.0, h: 1.5, d: 3.4, surface: 'grass', passable: true, drag: 0.55 },
 	// The neighbour's side.
 	{ id: 'neighbour', kind: 'house', x: - 7.7, z: - 5.0, w: 2.4, h: 4.8, d: 8.0, surface: 'concrete' },
@@ -125,3 +125,33 @@ export function buildVillageColliders() {
 }
 
 export const VILLAGE_SPAWN = { x: ROAD.x, z: 12.2, yaw: 0 };
+
+// Where an adult can walk, as a small graph: the mayor's brain paths over
+// it (ai/adult.js). `exit`: a way out a child may have taken, worth a look.
+// `hide`: a place a child may be hiding in or under. He never leaves the
+// street level, so no node is in the ditch, on a roof or in the pipe.
+const node = ( id, x, z, o = {} ) => ( { id, x, z, ...o } );
+export const VILLAGE_NAV = {
+	nodes: [
+		node( 'door', 3.68, 0.6 ), node( 'gateIn', 3.68, 2.25 ), node( 'gateOut', 2.3, 2.25 ),
+		node( 'walkTail', 2.2, - 1.0 ), node( 'carTail', 0.45, - 0.9, { hide: true } ), node( 'walkCar', 2.2, - 4.0 ), node( 'walkNorth', 2.2, - 10.5 ), node( 'walkSouth', 2.2, 8.0, { exit: true } ),
+		node( 'roadNorth', - 1.0, - 10.5, { exit: true } ), node( 'roadCar', - 1.0, - 4.0, { hide: true } ), node( 'roadGate', - 1.0, 2.25 ), node( 'roadSouth', - 1.0, 8.5 ), node( 'roadHome', - 1.0, 11.6, { exit: true } ),
+		node( 'vergeSlab', - 3.3, - 1.0, { exit: true } ), node( 'vergeCulvert', - 3.3, 6.5, { hide: true } ), node( 'vergePipe', - 3.3, 9.6, { exit: true } ),
+		node( 'gardenTurn', 3.65, - 2.0 ), node( 'gardenHedge', 4.6, - 2.2, { hide: true } ), node( 'gardenNorth', 5.6, - 4.6 ), node( 'gardenBin', 4.3, - 6.05, { exit: true } ), node( 'gardenLadder', 7.6, - 5.4, { exit: true } ),
+		node( 'gardenSouth', 3.7, 5.9 ), node( 'gardenPit', 4.9, 9.4, { hide: true } ),
+	],
+	links: [
+		[ 'door', 'gateIn' ], [ 'gateIn', 'gateOut' ], [ 'gateOut', 'walkTail' ], [ 'walkTail', 'walkCar' ], [ 'walkTail', 'carTail' ], [ 'carTail', 'roadGate' ], [ 'walkCar', 'walkNorth' ], [ 'gateOut', 'walkSouth' ],
+		[ 'gateOut', 'roadGate' ], [ 'walkNorth', 'roadNorth' ], [ 'walkSouth', 'roadSouth' ],
+		[ 'roadNorth', 'roadCar' ], [ 'roadCar', 'roadGate' ], [ 'roadGate', 'roadSouth' ], [ 'roadSouth', 'roadHome' ],
+		[ 'roadGate', 'vergeSlab' ], [ 'roadSouth', 'vergeCulvert' ], [ 'vergeCulvert', 'vergePipe' ], [ 'roadHome', 'vergePipe' ], [ 'roadCar', 'vergeSlab' ],
+		[ 'door', 'gardenTurn' ], [ 'gardenTurn', 'gardenHedge' ], [ 'gardenHedge', 'gardenNorth' ], [ 'gardenNorth', 'gardenBin' ], [ 'gardenNorth', 'gardenLadder' ],
+		[ 'gateIn', 'gardenSouth' ], [ 'gardenSouth', 'gardenPit' ],
+	],
+};
+
+// The mayor's habits: his door, a look at his car from the pavement, a turn in his garden.
+export const MAYOR = {
+	spawn: { x: 3.68, z: 0.6, yaw: Math.PI / 2 },
+	route: [ { x: 3.68, z: 0.6, wait: 7, face: Math.PI / 2 }, { x: 2.2, z: - 4.0, wait: 6, face: Math.PI / 2 }, { x: 5.6, z: - 4.6, wait: 5, face: 0 } ],
+};

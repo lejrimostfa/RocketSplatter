@@ -11,6 +11,7 @@
 //   colour  rgb = pigment, blended "over" with a wide mask
 //   state   r = time of the deposit, g = mud, b = how deep the ground was
 //           pressed, a = coverage, blended with MAX
+// A wash (soap) is one pass instead: it lowers coverage and mud, with MIN.
 // MAX is idempotent, so the same stamp can be drawn five times with a one
 // texel jitter. That fills the texels along UV seams that the rasteriser
 // skips, without growing the splat.
@@ -142,7 +143,23 @@ export function createStamp() {
 
 	} )();
 
-	return { uniforms: u, colorMaterial, stateMaterial };
+	// Wash: soap takes paint and mud off where it lands. Drawn into the state
+	// target with MIN, so coverage and mud can only go down, and the time
+	// and the pressed depth are left as they are. MIN is idempotent too.
+	const washMaterial = new THREE.NodeMaterial();
+	Object.assign( washMaterial, base, {
+		blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+		blendEquationAlpha: THREE.MinEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+	} );
+	washMaterial.vertexNode = vertex();
+	washMaterial.fragmentNode = Fn( () => {
+
+		const left = float( 1 ).sub( smoothstep( 0.1, 0.6, coverage() ) );
+		return vec4( 1e6, left, 1e6, left );
+
+	} )();
+
+	return { uniforms: u, colorMaterial, stateMaterial, washMaterial };
 
 }
 
@@ -227,5 +244,12 @@ export function mulberry( seed ) {
 		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
 
 	};
+
+}
+
+/** A wash: soap takes the paint and the mud off a round patch. Same frame as dotSpec. */
+export function washSpec( { point, normal, radius, seed = 1 } ) {
+
+	return { ...dotSpec( { point, normal, radius, wobble: 0.35, seed } ), wash: true, paint: 0, mud: 0, press: 0 };
 
 }

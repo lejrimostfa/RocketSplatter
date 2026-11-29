@@ -12,7 +12,7 @@
 // No three.js: plain state, unit tested.
 // Event bus: emits
 //   ammoChanged    { playerId, hopper, capacity, spare, pods, cause }
-//                  cause: 'shot', 'pour' or 'refill'
+//                  cause: 'shot', 'pour', 'refill' or 'confiscated'
 //   reloadStarted  { playerId, duration, balls }
 //   reloadPhase    { playerId, phase, duration }
 //   reloadEnded    { playerId, done }      done: false when it was cut short
@@ -145,6 +145,15 @@ export function createAmmo( { bus, playerId, params = {} } ) {
 			}
 
 			if ( s.reloading ) s.progress = Math.min( 1, elapsed / total );
+
+		},
+		/** The pods are taken away (SPLAT!, being caught). The hopper keeps its balls. */
+		confiscate() {
+
+			const was = s.reloading;
+			s.spare = 0;
+			if ( was ) stop( false );
+			changed( 'confiscated' );
 
 		},
 		/** A new round: a full hopper and all the pods. */

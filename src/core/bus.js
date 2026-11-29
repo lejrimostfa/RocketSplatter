@@ -34,6 +34,13 @@
 //   hiddenChanged     { playerId, colliderId }     in or out of a hedge (colliderId null: out)
 //   rustle            { playerId, colliderId, point, speed }   moving inside a hedge
 //   postureBlocked    { playerId, posture, headroom }   no room to rise under a layer
+//   prankStarted      { time, target }                     SPLAT!, an outing (prank.js)
+//   prankClock        { left }
+//   targetMarked      { colliderId, marks }
+//   ballChanged       { playerId, kind: 'paint' | 'soap' }
+//   childCaught       { count, lost }
+//   prankEnded        { result: 'home' | 'timeout', seen, caught, left }
+//   adultNoticed      { adultId, type, ... }   what an inhabitant reports (splat.js, ai/adult.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 
 export function createBus() {

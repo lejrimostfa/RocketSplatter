@@ -26,6 +26,8 @@ export const SURFACES = {
 	fabric: { grip: 0.7, slideMu: 0.4, breakSpeed: 38, breakSpread: 9, restitution: 0.2, absorb: 0.95, drip: 0.1, soft: 0, mudSource: 0, mudHold: 0.9, sound: 'fabric' },
 	plastic: { grip: 0.6, slideMu: 0.3, breakSpeed: 28, breakSpread: 7, restitution: 0.4, absorb: 0.02, drip: 0.7, soft: 0, mudSource: 0, mudHold: 0.7, sound: 'plastic' },
 	visor: { grip: 0.5, slideMu: 0.25, breakSpeed: 28, breakSpread: 7, restitution: 0.4, absorb: 0, drip: 0.8, soft: 0, mudSource: 0, mudHold: 0.6, sound: 'plastic' },
+	// Soapy ground (SPLAT!): a patch a soapy ball left. Hard to start, to turn and to stop on.
+	soap: { grip: 0.16, slideMu: 0.05, breakSpeed: 30, breakSpread: 8, restitution: 0.3, absorb: 0.1, drip: 0.5, soft: 0, mudSource: 0, mudHold: 0.1, sound: 'concrete' },
 	net: { grip: 0.5, slideMu: 0.4, breakSpeed: 70, breakSpread: 15, restitution: 0.05, absorb: 0.9, drip: 0, soft: 0, mudSource: 0, mudHold: 0.3, sound: 'net' },
 };
 

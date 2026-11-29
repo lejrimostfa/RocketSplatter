@@ -57,12 +57,14 @@ function skinMaterial( skin, team ) {
 // eye, the room a posture needs under a layer. Reach does not: a child
 // climbs as high as it can jump and pull, so stepUp and climbMax stay.
 export const CHILD = 0.76;
+export const CHILD_PACE = 0.86; // share of an adult's jog and sprint speed
 const scaled = ( o, k ) => Object.fromEntries( Object.entries( o ).map( ( [ n, v ] ) => [ n, v * k ] ) );
 export function moverParams( size = 1 ) {
 
 	if ( size === 1 ) return MOVER_PARAMS;
 	const D = MOVEMENT_DEFAULTS;
-	return { ...MOVER_PARAMS, height: scaled( D.height, size ), eye: scaled( { ...D.eye, ...MOVER_PARAMS.eye }, size ), headroom: scaled( { ...D.headroom, ...MOVER_PARAMS.headroom }, size ) };
+	// Short legs: an adult outruns a child in the open.
+	return { ...MOVER_PARAMS, sprint: D.sprint * CHILD_PACE, jog: D.jog * CHILD_PACE, height: scaled( D.height, size ), eye: scaled( { ...D.eye, ...MOVER_PARAMS.eye }, size ), headroom: scaled( { ...D.headroom, ...MOVER_PARAMS.headroom }, size ) };
 
 }
 

@@ -89,7 +89,10 @@ async function start() {
 	const solo = mode !== 'match';
 	useSite( mode );
 	const colliders = buildColliders( mode );
-	const world = createWorld( { groundAt, colliders } );
+	// SPLAT!: soap makes a patch of ground slippery for a while (prank.js).
+	let splat = null;
+	const groundHere = mode === 'village' ? ( x, z ) => { const g = groundAt( x, z ); if ( splat?.prank.slickAt( x, z ) ) g.surface = 'soap'; return g; } : groundAt;
+	const world = createWorld( { groundAt: groundHere, colliders } );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
 	const rules = createRules( { bus } );
 
@@ -133,6 +136,8 @@ async function start() {
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = solo ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
+	// SPLAT!: the outing and the mayor (splat.js). He is a full-size body with no marker, outside the match's rules.
+	if ( mode === 'village' ) splat = ( await import( './splat.js' ) ).createSplat( { bus, world, child: you, rng: mulberry32( 77 ), makeAdult: ( o ) => { const a = createPlayer( { ...o, team: 'away', local: false, scene, painter, bus, world, seed: 12, body, skin } ); marks.addPlayer( a.id, a ); return a; } } );
 	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
 	// On the range nobody is left to beat. A side that never loses and no
 	// clock keep the round live, so the marker fires as in a match.
@@ -163,8 +168,8 @@ async function start() {
 	} );
 
 	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) { byId[ e.playerId ].alive = false; byId[ e.playerId ].ammo.cancel(); } } );
-	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out.
-	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: solo ? { pods: Infinity } : {} } );
+	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out. In SPLAT! they can be confiscated.
+	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
@@ -180,6 +185,7 @@ async function start() {
 		ballistics.clear();
 		for ( const d of props.deformers ) d.reset();
 		for ( const p of players ) { p.respawn(); p.ammo.refill(); }
+		splat?.start();
 		input.state.yaw = you.aim.yaw; input.state.pitch = 0; input.reset();
 		you.bodyYaw = you.aim.yaw;
 		bodycam.aim.reset();
@@ -228,7 +234,9 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
+		// SPLAT!: the child's ball is paint or soap. Soap is white.
+		const soap = splat && p === you && splat.prank.state.ball === 'soap';
+		ballistics.fire( { shooterId: p.id, origin, dir, kind: soap ? 'soap' : 'paint', color: soap ? 0xeaf4ff : paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
 		p.ammo.spend();
 		p.cooldown = FIRE_INTERVAL;
 		return true;
@@ -259,6 +267,7 @@ async function start() {
 		}
 
 		if ( edges.wipe ) visor.wipe();
+		if ( edges.ball && splat ) splat.prank.swapBall();
 		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
 		// The hips trail the view and limit it: a prone body pivots slowly and
 		// cannot look far behind or straight up.
@@ -351,6 +360,8 @@ async function start() {
 		// or in the first metre and a half of the ball's way.
 		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) && ! pathCut( p, p.wantFire.dir ) ) tryFire( p, p.wantFire.dir );
 
+		// SPLAT!: the mayor perceives, thinks and moves after the child has.
+		splat?.update( dt, live );
 		ballistics.step( dt, time );
 		rules.update( dt );
 
@@ -482,7 +493,7 @@ async function start() {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
+		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
