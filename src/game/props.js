@@ -22,10 +22,13 @@ import { BULL } from './range.js';
 import { mulberry } from '../paint/stamp.js';
 import { wearOutdoors, aboveGround } from './wear.js';
 
-const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6 };
+const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6, streaked: 0.45, streaked_mm: 14 };
 const BOARD = { family: 'plastic', intent: 'white corrugated plastic board of a shooting target', color: '#e9e7df', roughness: 0.55, orange_peel: 0.2, scratches: 0.3, scuffs: 0.3, dust: 0.3, swirl: 0.1 };
-const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin of an inflatable paintball bunker', color, roughness: 0.3, orange_peel: 0.5, scratches: 0.4, scuffs: 0.45, dust: 0.3, swirl: 0.2, seed } );
+const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin of an inflatable paintball bunker', color, roughness: 0.3, orange_peel: 0.5, scratches: 0.4, scuffs: 0.45, dust: 0.3, swirl: 0.2, seed, scratched: 0.95, scratched_mm: 22, scratched_deg: 80 } );
 
+// Infinitex wear states on top of the matter (infinitex/src/core/states.js):
+// the plywood is `streaked`, grime with the tracks the rain washed in it;
+// the vinyl is `scratched`, scuffs left by bodies sliding up and down it.
 // Resolution of the layers: metres per texel wanted for each kind of cover.
 export const TEXEL = { bunker: 0.0042, wood: 0.0034 };
 

@@ -67,7 +67,16 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 	const gripR = point( 'gripR', 0, 0, 0 );
 	const gripL = point( 'gripL', 0, - 0.01, - 0.15 );
 	const butt = point( 'butt', 0, 0.045, 0.352 );
-	return { object, muzzle, gripR, gripL, butt, hopper: hopperModel.shell, balls: hopperModel.balls, hopperModel, pod, length: butt.position.z - muzzle.position.z };
+	// Swaps the plain materials for others ( { body, dark, tank } ), on every part that uses them.
+	const plain = { body, dark, tank };
+	function setMaterials( mats ) {
+
+		const by = new Map( Object.entries( mats ).filter( ( [ k, m ] ) => m && plain[ k ] ).map( ( [ k, m ] ) => [ plain[ k ], m ] ) );
+		object.traverse( ( o ) => { if ( o.isMesh && by.has( o.material ) ) o.material = by.get( o.material ); } );
+
+	}
+
+	return { object, muzzle, gripR, gripL, butt, hopper: hopperModel.shell, balls: hopperModel.balls, hopperModel, pod, setMaterials, length: butt.position.z - muzzle.position.z };
 
 }
 
