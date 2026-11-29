@@ -20,10 +20,16 @@ import { splatSpec, dotSpec } from '../paint/stamp.js';
 import { PRESS_DEPTH } from './ground.js';
 
 const UP = new THREE.Vector3( 0, 1, 0 );
+// How big a splat is drawn. 1 is the size of a real break: a core of 14 to
+// 20 cm with its lobes. Above 1 it is larger than life, for readability at
+// range. `size` scales every splat. The rest is the share of each surface:
+// the ground takes the widest mark, a body the tightest.
+export const SPLASH = { size: 1.8, body: 1.25, ground: 1.7, cover: 1.3 };
 const SLIDE_ANCHORS = { tactical: [ 'hipL', 'thighBackL', 'seat', 'shinL', 'thighBackR', 'elbowL' ], knee: [ 'kneeL', 'kneeR', 'shinL', 'shinR' ] };
 
 export function createMarks( { bus, painter, paintables, groundLayer } ) {
 
+	const settings = { size: SPLASH.size };
 	const players = new Map(); // id -> { mannequin, layer, mover, carry }
 	const v = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 	let seed = 1;
@@ -56,14 +62,14 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 
 				const P = players.get( e.playerId );
 				const rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
-				if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: 1.25 } ) );
+				if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: SPLASH.body * settings.size } ) );
 				return;
 
 			}
 
 			if ( e.colliderId === 'ground' ) {
 
-				painter.enqueue( groundLayer, splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: 1.7 } ) );
+				painter.enqueue( groundLayer, splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: SPLASH.ground * settings.size } ) );
 				return;
 
 			}
@@ -73,7 +79,7 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 			// possibly bent mesh comes from a short cast along the path.
 			const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
 			const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
-			target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed, scale: 1.3 } );
+			target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed, scale: SPLASH.cover * settings.size } );
 
 		} ),
 
@@ -164,6 +170,6 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 		} ),
 	];
 
-	return { addPlayer, players, stats, dispose: () => offs.forEach( ( off ) => off() ) };
+	return { addPlayer, players, stats, settings, dispose: () => offs.forEach( ( off ) => off() ) };
 
 }

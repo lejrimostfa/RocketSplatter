@@ -186,6 +186,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Sources are fetched by `tools/fetchPolyhaven.py` into `assets/source/` (510 MB, not committed). What the game loads is in `public/` (29 MB).
 - Nets and grass blades are simple geometry, not Infinitex. The netting is a pattern that turns into a veil of its mean cover where its mesh is finer than a pixel, so it does not beat against the pixel grid.
 - Paintballs are drawn larger than life (never under about ten pixels wide) and as shutter streaks, for readability.
+- Splats are drawn 1.8 times the size of a real break, so a hit reads at range: about 30 to 45 cm with its rays on a panel. `splash size` in the settings brings it back to 1.
 - Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
 - The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
 

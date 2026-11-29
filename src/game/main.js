@@ -437,6 +437,7 @@ async function start() {
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
+	fBall.add( marks.settings, 'size', 0.6, 2.5, 0.05 ).name( 'splash size (1 is real)' );
 	const bp = ballistics.params;
 	fBall.add( bp, 'muzzleSpeed', 60, 95, 0.5 ).name( 'muzzle speed m/s' );
 	fBall.add( bp, 'speedSigma', 0, 4, 0.1 ).name( 'shot to shot m/s' );
