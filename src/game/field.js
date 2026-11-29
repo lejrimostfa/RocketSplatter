@@ -63,6 +63,13 @@ const LAYOUT = [
 	{ id: 'bunkerC', kind: 'bunker', color: '#a3231d', x: 3.6, z: - 6.4, radius: 0.55, height: 1.45 },
 	{ id: 'lowWall', kind: 'wall', x: 3.3, z: - 0.6, w: 2.2, h: 0.9, d: 0.3, yaw: 0, vaultable: true },
 	{ id: 'lowWallB', kind: 'wall', x: - 1.6, z: - 6.2, w: 2.0, h: 0.9, d: 0.3, yaw: 0.25, vaultable: true },
+	// More low cover to vault, one hand on the top: two walls and two
+	// crates, under the vault's 1.25 m. The tall panels and the bunkers are
+	// not vaulted, as on a real field.
+	{ id: 'lowWallC', kind: 'wall', x: 6.3, z: 4.0, w: 1.8, h: 1.05, d: 0.3, yaw: - 0.3, vaultable: true },
+	{ id: 'lowWallD', kind: 'wall', x: 2.0, z: 9.6, w: 1.8, h: 0.95, d: 0.3, yaw: 0.1, vaultable: true },
+	{ id: 'crateA', kind: 'wall', x: - 6.2, z: 0.5, w: 1.0, h: 1.0, d: 0.9, yaw: 0.35, vaultable: true },
+	{ id: 'crateB', kind: 'wall', x: 0.8, z: - 10.0, w: 0.9, h: 1.1, d: 0.9, yaw: - 0.5, vaultable: true },
 	{ id: 'barricade', kind: 'panel', x: 4.6, z: 7.0, w: 2.4, h: 1.5, d: 0.04, yaw: 0.3 },
 	{ id: 'barricadeB', kind: 'panel', x: - 5.2, z: 6.2, w: 2.0, h: 1.5, d: 0.04, yaw: - 0.35 },
 	{ id: 'barricadeC', kind: 'panel', x: - 3.6, z: - 9.6, w: 2.4, h: 1.5, d: 0.04, yaw: 0.15 },
