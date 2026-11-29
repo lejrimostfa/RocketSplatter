@@ -34,7 +34,8 @@ import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
 import { createBodycam } from './bodycam.js';
 import { createHud } from './hud.js';
-import { createTitleKey } from './titleKey.js';
+import { createPauseMenu } from './pauseMenu.js';
+import { createAutoWipe } from './autoWipe.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
 import { turnBody } from './aimModel.js';
@@ -122,10 +123,18 @@ export async function play( mode, prepared ) {
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), mode } );
-	// M twice: back to the title screen (titleKey.js).
-	createTitleKey( { notice: ( t ) => hud.setNotice( t ) } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
-	const input = createInput( { element: renderer.domElement, onLockRefused: () => hud.setNotice( 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' ) } );
+	const input = createInput( { element: renderer.domElement, onLockRefused: () => pauseMenu.setFreeMouse( true ) || hud.setNotice( 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' ) } );
+	// Escape: the game stops and a menu shows what can be done (pauseMenu.js).
+	// It emits pausedChanged; the display loop then only shows the frame.
+	const pauseMenu = createPauseMenu( {
+		bus, canvas: renderer.domElement, mode,
+		onNewRound: () => newRound(), onSettings: () => gui.open(),
+		extra: mode === 'village' ? [ [ 'B', 'paint or soap' ] ] : [],
+	} );
+	let paused = false;
+	bus.on( 'pausedChanged', ( e ) => { paused = e.paused; } );
+	const autoWipe = createAutoWipe();
 	const ear = new THREE.Vector3();
 	const audio = createAudio( {
 		bus, localPlayerId: you.id,
@@ -235,7 +244,9 @@ export async function play( mode, prepared ) {
 
 		}
 
-		if ( edges.wipe ) visor.wipe();
+		// The visor wipes itself after 5 s standing still (autoWipe.js). V still works.
+		const wipeNow = autoWipe.update( dt, { speed: you.mover.state.speed, firing: !! edges.fire, busy: you.ammo.state.reloading, alive: you.alive } );
+		if ( edges.wipe || wipeNow ) visor.wipe();
 		if ( edges.ball && splat ) splat.prank.swapBall();
 		if ( edges.settings ) gui._closed ? gui.open() : gui.close();
 		// The hips trail the view and limit it: a prone body pivots slowly and
@@ -445,6 +456,7 @@ export async function play( mode, prepared ) {
 		if ( started ) return;
 		started = true;
 		hud.setStarted( true );
+		pauseMenu.enable();
 		audio.resume();
 		newRound();
 
@@ -464,11 +476,12 @@ export async function play( mode, prepared ) {
 	const clock = new THREE.Clock();
 	// Under a headless driver the display loop only shows the current state
 	// again: the driver owns the clock (game.advance).
-	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped ) post.render( 0 ); else frame( dt ); } );
+	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
 		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
-		start() { started = true; hud.setStarted( true ); newRound(); },
+		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
+		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },
 		// An outside view also sees the player's own head (render/layers.js).
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; spectate ? camera.layers.enable( OUTSIDE_LAYER ) : camera.layers.disable( OUTSIDE_LAYER ); },
