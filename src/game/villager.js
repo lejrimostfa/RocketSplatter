@@ -1,8 +1,8 @@
 // A villager's visible body: a rigged person from Meshy
 // (assets/generated/mayor) with four clips, played by speed and mood.
-// The mayor keeps his player (mover, hidden mannequin for hit capsules and
-// paint, brain). This body only follows him: it stands where he stands,
-// turns where he faces and picks a clip:
+// The mayor keeps his player (mover, hidden mannequin for hit capsules,
+// brain). This body follows him: it stands where he stands, turns where he
+// faces and picks a clip. Paint lands on it (villagerPaint.js).
 //   Idle        standing still, calm (UAL Idle_Loop retargeted)
 //   LookAround  standing still while he searches or looks round
 //   Walk, Run   moving; the clip's pace follows his speed
@@ -13,6 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { createVillagerPaint } from './villagerPaint.js';
 
 // Speeds at which the clips look right, in m/s, measured in Blender from
 // how far a planted foot slides back per step: Walk 1.46, Run 2.6 to 3.2.
@@ -55,12 +56,19 @@ export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/may
  * @param {string} o.adultId   the adult whose moods this body shows
  * @param {object} o.gltf      from loadVillager()
  * @param {number} [o.height]  standing height in metres
+ * @param {object} [o.painter]  with it, paint shows on him (paint, layer)
  */
-export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76 } ) {
+export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, painter = null } ) {
 
 	const root = new THREE.Group();
 	const model = cloneSkinned( gltf.scene );
-	model.traverse( ( m ) => { if ( m.isMesh ) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } } );
+	// Meshy ships a 2 m icosphere helper beside the body: only the skinned body is kept.
+	const extra = [];
+	let skin = null;
+	model.traverse( ( m ) => { if ( m.isSkinnedMesh ) skin = m; else if ( m.isMesh ) extra.push( m ); } );
+	for ( const m of extra ) m.removeFromParent();
+	skin.castShadow = skin.receiveShadow = true;
+	skin.frustumCulled = false;
 	// The export is grounded; its size is set to the stated height.
 	const box = new THREE.Box3().setFromObject( model ), h = box.max.y - box.min.y;
 	if ( h > 0.1 ) model.scale.setScalar( height / h );
@@ -68,6 +76,9 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76 }
 	// The model faces +Z; the game's yaw 0 faces -Z.
 	model.rotation.y = Math.PI;
 	root.add( model );
+	// The rest surface is taken now, with the root still at the origin.
+	const paint = painter ? createVillagerPaint( { skin, painter, name: `villager_${ adultId }` } ) : null;
+	if ( paint ) skin.material = paint.material;
 	scene.add( root );
 
 	const mixer = new THREE.AnimationMixer( model );
@@ -88,7 +99,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76 }
 	const off = bus.on( 'adultNoticed', ( e ) => { if ( e.adultId === adultId && e.type === 'modeChanged' ) mood = e.mode; } );
 
 	return {
-		root,
+		root, paint, layer: paint?.layer ?? null,
 		/** Follows the mover state. yaw: the way he faces (0 = -Z). */
 		update( dt, st, yaw ) {
 

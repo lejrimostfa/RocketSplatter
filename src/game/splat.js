@@ -24,16 +24,18 @@ export const SOAP_COLOR = 0xeaf4ff;
  * @param {(o: object) => object} o.makeAdult  builds a full-size body: ( { id, name, spawn } ) => player
  * @param {object} [o.villager]  the mayor's GLB (villager.js loadVillager). Without it he keeps the paintball body.
  * @param {THREE.Scene} [o.scene]
+ * @param {object} [o.painter]  paint on the villager body
  */
-export function createSplat( { bus, world, child, makeAdult, rng, villager = null, scene = null } ) {
+export function createSplat( { bus, world, child, makeAdult, rng, villager = null, scene = null, painter = null } ) {
 
 	const prank = createPrank( { bus, childId: child.id, params: { home: { x: VILLAGE_SPAWN.x, z: VILLAGE_SPAWN.z + 0.2, radius: 1.6 } } } );
 	const mayor = makeAdult( { id: 'mayor', name: 'The mayor', spawn: MAYOR.spawn } );
 	// A mayor carries no marker.
 	if ( mayor.mannequin.marker ) mayor.mannequin.marker.visible = false;
 	// A villager, not a paintball player: the mannequin still poses for the
-	// hit capsules and the paint, unseen, and the villager body is drawn.
-	const look = villager && scene ? createVillagerBody( { scene, bus, adultId: mayor.id, gltf: villager } ) : null;
+	// hit capsules, unseen. The villager body is drawn and takes the paint
+	// (main.js hands its layer to marks.js).
+	const look = villager && scene ? createVillagerBody( { scene, bus, adultId: mayor.id, gltf: villager, painter } ) : null;
 	if ( look ) mayor.mannequin.mesh.visible = false;
 	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, nav: VILLAGE_NAV, rng } );
 	const seen = { id: child.id, pos: null, vel: null, eyeHeight: 0, posture: 'stand', hidden: null, speed: 0 };

@@ -98,7 +98,9 @@ export async function play( mode, prepared ) {
 	// SPLAT!: the outing and the mayor (splat.js). He is a full-size body with no marker, outside the match's rules.
 	// The mayor is drawn as a villager (villager.js); a failed load leaves him the paintball body.
 	const villager = mode === 'village' ? await ( await import( './villager.js' ) ).loadVillager().catch( ( e ) => { console.warn( 'Villager not loaded, the mayor keeps the paintball body.', e ); return null; } ) : null;
-	if ( mode === 'village' ) splat = ( await import( './splat.js' ) ).createSplat( { bus, world, child: you, rng: mulberry32( 77 ), villager, scene, makeAdult: ( o ) => { const a = createPlayer( { ...o, team: 'away', local: false, scene, painter, bus, world, seed: 12, body, skin } ); marks.addPlayer( a.id, a ); return a; } } );
+	if ( mode === 'village' ) splat = ( await import( './splat.js' ) ).createSplat( { bus, world, child: you, rng: mulberry32( 77 ), villager, scene, painter, makeAdult: ( o ) => { const a = createPlayer( { ...o, team: 'away', local: false, scene, painter, bus, world, seed: 12, body, skin } ); marks.addPlayer( a.id, a ); return a; } } );
+	// Paint on the mayor lands on the villager body he is drawn as, not on the hidden mannequin.
+	if ( splat?.look?.paint ) marks.addPlayer( splat.mayor.id, { mannequin: splat.look.paint, layer: splat.look.layer, mover: splat.mayor.mover } );
 	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
 	// On the range nobody is left to beat. A side that never loses and no
 	// clock keep the round live, so the marker fires as in a match.
