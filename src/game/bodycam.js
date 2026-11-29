@@ -133,19 +133,21 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	// skin. Cover is the simulation's own shapes, padded by the lens.
 	function keepOut( p ) {
 
-		const pad = 0.16;
+		const pad = 0.16, under = 0.05;
 		for ( const c of world.colliders ) {
 
-			if ( c.surface === 'net' ) continue;
+			// A hedge or a ladder is no skin to stop at. Neither is a layer the
+			// body is under: a slab, a pipe's cover, a car.
+			if ( c.surface === 'net' || c.passable || c.ladder ) continue;
 			if ( c.type === 'cyl' ) {
 
-				if ( p.y > c.center.y + c.height + pad ) continue;
+				if ( p.y > c.center.y + c.height + pad || p.y < c.center.y - under ) continue;
 				const dx = p.x - c.center.x, dz = p.z - c.center.z, d = Math.hypot( dx, dz ), min = c.radius + pad;
 				if ( d < min && d > 1e-4 ) { p.x = c.center.x + dx / d * min; p.z = c.center.z + dz / d * min; }
 
 			} else {
 
-				if ( p.y > c.center.y + c.half.y + pad ) continue;
+				if ( p.y > c.center.y + c.half.y + pad || p.y < c.center.y - c.half.y - under ) continue;
 				const cs = Math.cos( c.yaw ), sn = Math.sin( c.yaw );
 				const dx = p.x - c.center.x, dz = p.z - c.center.z;
 				let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;

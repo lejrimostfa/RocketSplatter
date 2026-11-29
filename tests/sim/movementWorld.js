@@ -37,7 +37,8 @@ export function recordingBus() {
 
 	const bus = createBus();
 	const log = [];
-	for ( const t of [ 'footstep', 'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'vaultEnded', 'playerContact', 'postureChanged' ] ) {
+	for ( const t of [ 'footstep', 'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'vaultEnded', 'playerContact', 'postureChanged',
+		'jumpStarted', 'ladderGrabbed', 'ladderLeft', 'hiddenChanged', 'rustle' ] ) {
 
 		bus.on( t, ( e ) => log.push( { type: t, ...e } ) );
 

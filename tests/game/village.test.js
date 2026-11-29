@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { FIELD, useSite, siteName, groundAt, groundHeight, groundSurface, laneAmount, buildColliders, SPAWNS } from '../../src/game/field.js';
-import { VILLAGE_LAYOUT, VILLAGE_SPAWN, DITCH, ROAD, PAVEMENT, buildVillageColliders, groundHeight as streetHeight } from '../../src/game/village.js';
+import { VILLAGE_LAYOUT, VILLAGE_SPAWN, DITCH, ROAD, PAVEMENT, PIPE, buildVillageColliders, groundHeight as streetHeight } from '../../src/game/village.js';
+import { moverParams, CHILD } from '../../src/game/players.js';
 import { MOVEMENT_DEFAULTS } from '../../src/sim/movementParams.js';
 
 const top = ( c ) => c.center.y + c.half.y, bottom = ( c ) => c.center.y - c.half.y;
@@ -70,6 +71,89 @@ describe( 'the village street as data', () => {
 		expect( byId.car.center.x - byId.car.half.x ).toBeGreaterThan( ROAD.x - ROAD.half );
 		expect( bottom( byId.carCabin ) ).toBeCloseTo( top( byId.car ), 6 );
 		expect( bottom( byId.car ) ).toBeGreaterThan( 0.1 );
+
+	} );
+
+} );
+
+describe( 'routes of the street', () => {
+
+	const street = ( x, z ) => streetHeight( x, z );
+
+	it( 'has a pipe under the road: prone only, from the ditch to a pit', () => {
+
+		const child = moverParams( CHILD ), floor = street( ROAD.x, PIPE.z );
+		expect( floor ).toBeCloseTo( - PIPE.depth, 2 );
+		expect( street( ROAD.x, PIPE.z + 1.2 ) ).toBeGreaterThan( - 0.05 ); // the road is whole beside it
+		expect( street( PIPE.pit.x, PIPE.z ) ).toBeCloseTo( - PIPE.depth, 2 );
+		for ( const id of [ 'pipeRoad', 'pipeWalk' ] ) {
+
+			const room = bottom( byId[ id ] ) - floor;
+			expect( room, id ).toBeGreaterThan( child.headroom.prone );
+			expect( room, id ).toBeLessThan( child.headroom.crouch );
+			expect( byId[ id ].walkable ).toBe( true );
+
+		}
+
+		// The covers are level with the ground beside them: a step at most.
+		expect( Math.abs( top( byId.pipeRoad ) - street( ROAD.x, PIPE.z + 1.2 ) ) ).toBeLessThan( 0.05 );
+		expect( Math.abs( top( byId.pipeWalk ) - street( 2.2, PIPE.z + 1.2 ) ) ).toBeLessThan( 0.05 );
+
+	} );
+
+	it( 'lets a prone child under the mayor\'s car, and nobody crouched', () => {
+
+		const child = moverParams( CHILD ), room = bottom( byId.car ) - street( byId.car.center.x, byId.car.center.z );
+		expect( room ).toBeGreaterThan( child.headroom.prone );
+		expect( room ).toBeLessThan( child.headroom.crouch );
+		expect( room ).toBeGreaterThan( moverParams( 1 ).headroom.prone ); // an adult too
+
+	} );
+
+	it( 'has ladders against the garage and the shed, reaching their roofs', () => {
+
+		for ( const [ ladder, roof ] of [ [ 'ladderGarage', 'garage' ], [ 'ladderShed', 'shed' ] ] ) {
+
+			const L = byId[ ladder ], R = byId[ roof ];
+			expect( L.ladder, ladder ).toBe( true );
+			expect( L.walkable ).toBe( false );
+			expect( top( L ) ).toBeGreaterThan( top( R ) );
+			// It leans on a face of the building.
+			const gapX = Math.abs( L.center.x - R.center.x ) - R.half.x - L.half.x, gapZ = Math.abs( L.center.z - R.center.z ) - R.half.z - L.half.z;
+			expect( Math.max( gapX, gapZ ), ladder ).toBeLessThan( 0.06 );
+			expect( Math.max( gapX, gapZ ), ladder ).toBeGreaterThan( - 0.01 );
+
+		}
+
+	} );
+
+	it( 'has hedges to hide in: passable, slower, tall enough for a child', () => {
+
+		const hedges = Object.values( byId ).filter( ( c ) => c.kind === 'hedge' );
+		expect( hedges.length ).toBeGreaterThanOrEqual( 3 );
+		for ( const h of hedges ) {
+
+			expect( h.passable, h.id ).toBe( true );
+			expect( h.walkable ).toBe( false );
+			expect( h.drag ).toBeGreaterThan( 0.3 );
+			expect( h.drag ).toBeLessThan( 1 );
+			expect( 2 * h.half.y ).toBeGreaterThan( moverParams( CHILD ).height.stand );
+
+		}
+
+	} );
+
+	it( 'makes the prankster a child: every height shrinks, the reach does not', () => {
+
+		const adult = moverParams( 1 ), child = moverParams( CHILD );
+		expect( child.height.stand ).toBeCloseTo( 1.8 * CHILD, 6 );
+		expect( child.eye.stand ).toBeCloseTo( 1.68 * CHILD, 6 );
+		expect( child.eye.prone ).toBeCloseTo( adult.eye.prone * CHILD, 6 );
+		expect( child.headroom.prone ).toBeCloseTo( adult.headroom.prone * CHILD, 6 );
+		expect( child.stepUp ).toBeUndefined(); // left to the mover's defaults
+		expect( child.slideMuScale ).toBe( adult.slideMuScale );
+		// The child stands under the drive's slab? No: it still has to crouch.
+		expect( bottom( byId.slab ) - street( DITCH.x, 0 ) ).toBeLessThan( child.height.stand );
 
 	} );
 

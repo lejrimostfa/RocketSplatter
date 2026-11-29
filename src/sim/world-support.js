@@ -25,7 +25,7 @@ export function supportAt( world, x, z, y ) {
 	let best = null, top = g.y;
 	for ( const c of world.colliders ) {
 
-		if ( ! c.walkable ) continue;
+		if ( ! c.walkable || c.passable || c.ladder ) continue;
 		const t = c.type === 'cyl' ? c.center.y + c.height : c.center.y + c.half.y;
 		if ( ! ( t <= y + TOL ) || t <= top ) continue;
 		if ( footprint( c, x, z, Q ).dist > 0 ) continue;

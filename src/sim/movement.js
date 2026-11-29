@@ -1,10 +1,13 @@
-// Player mover: ground locomotion with momentum, postures, air, slides and
-// vaults. createMover() returns { id, state, params, step, teleport }.
-// step() substeps at params.substep and mutates `state` in place. All events
-// go out on the bus given at creation: footstep, slideStarted, slideMoved,
-// slideEnded, vaultStarted, vaultEnded, playerContact, postureChanged,
-// postureBlocked. Walkable colliders are layers: the feet stand on the
-// support (state.support), the vault key climbs onto a top (moveClimb.js).
+// Player mover: ground locomotion with momentum, postures, air, slides,
+// vaults, jumps, ladders and hiding places. createMover() returns
+// { id, state, params, step, teleport }. step() substeps at params.substep
+// and mutates `state` in place. All events go out on the bus given at
+// creation: footstep, slideStarted, slideMoved, slideEnded, vaultStarted,
+// vaultEnded, playerContact, postureChanged, postureBlocked, jumpStarted,
+// ladderGrabbed, ladderLeft, hiddenChanged, rustle. Walkable colliders are
+// layers: the feet stand on the support (state.support), the vault key
+// climbs onto a top (moveClimb.js). The jump key jumps (moveJump.js), a
+// ladder is climbed (moveLadder.js), a passable collider hides (moveHide.js).
 // No three.js and no DOM: the renderer reads `state`, the rest listens.
 
 import { surfaceOf } from '../core/surfaces.js';
@@ -15,7 +18,10 @@ import { supportAt } from './world-support.js';
 import { trySlide, updateSlide } from './moveSlide.js';
 import { tryVault, updateVault } from './moveVault.js';
 import { tryClimb } from './moveClimb.js';
-import { gaitTarget, steer, slopeMul, updateExertion, advanceStride, land, decayImpulse } from './moveGait.js';
+import { gaitTarget, steer, slopeMul, updateExertion, advanceStride, decayImpulse } from './moveGait.js';
+import { tryJump, airStep } from './moveJump.js';
+import { tryLadder, grabFromTop, updateLadder } from './moveLadder.js';
+import { updateHide } from './moveHide.js';
 
 const ease = ( rate, h ) => 1 - Math.exp( - rate * h );
 
@@ -26,14 +32,15 @@ export function createMover( { id, bus, world, params, start } ) {
 		pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
 		posture: 'stand', mode: 'ground', lean: 0, eyeHeight: p.eye.stand,
 		speed: 0, exertion: 0, stride: 0, surface: 'soil', grounded: true,
-		support: null, headroom: Infinity, postureBlocked: null,
+		support: null, headroom: Infinity, postureBlocked: null, ladder: null, hidden: null, jumped: false,
 		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0 },
 		vault: { active: false, kind: null, t: 0, colliderId: null, from: null, to: null, top: 0, handPoint: null },
 		contact: { colliderId: null, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, pressure: 0 },
 		stepImpulse: 0,
 		accel: { x: 0, y: 0, z: 0 },
 	};
-	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false, front: 0, back: 0 };
+	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false, front: 0, back: 0,
+		clock: 0, jumpAt: 0, ladderAt: 0, ladder: null, drag: 1, rustleAt: 0 };
 	const ctx = {
 		id, world, p, state, mem,
 		emit: ( type, payload ) => bus?.emit( type, payload ),
@@ -67,7 +74,8 @@ export function createMover( { id, bus, world, params, start } ) {
 		const vd = { x: 0, y: 0, z: 0 };
 		if ( w && gait.speed > 0 ) {
 
-			const sp = gait.speed * slopeMul( g.normal, w.x, w.z, p );
+			// mem.drag: inside a passable collider the body is slower (moveHide.js).
+			const sp = gait.speed * slopeMul( g.normal, w.x, w.z, p ) * mem.drag;
 			vd.x = w.x * sp; vd.z = w.z * sp;
 
 		}
@@ -75,30 +83,15 @@ export function createMover( { id, bus, world, params, start } ) {
 		steer( state.vel, vd, surfaceOf( g.surface ).grip, p, h );
 		const x0 = state.pos.x, z0 = state.pos.z;
 		moveAndCollide( ctx, h, p.height[ state.posture ], vd, p.headroom[ state.posture ] );
-		if ( followGround( ctx, h ) === 'left' ) state.mode = 'air';
+		if ( followGround( ctx, h ) === 'left' && ! grabFromTop( ctx ) ) state.mode = 'air';
 		state.speed = Math.hypot( state.vel.x, state.vel.z );
 		if ( state.mode === 'ground' ) advanceStride( ctx, Math.hypot( state.pos.x - x0, state.pos.z - z0 ) );
 		mem.sprinting = gait.sprinting && state.speed > p.jog;
 
 	}
 
-	function airStep( h ) {
-
-		moveAndCollide( ctx, h, p.height[ state.posture ], { x: 0, y: 0, z: 0 }, p.headroom[ state.posture ] );
-		if ( followGround( ctx, h ) !== 'landed' ) return;
-		state.mode = 'ground';
-		if ( mem.lastFall > p.landMin ) land( ctx, mem.lastFall );
-
-	}
-
-	function eyeTarget() {
-
-		if ( state.mode === 'slide' ) return p.eye.slide;
-		if ( state.mode === 'kneeSlide' ) return p.eye.kneeSlide;
-		if ( state.mode === 'vault' ) return p.eye.stand;
-		return p.eye[ state.posture ];
-
-	}
+	// A slide sets its own eye. A vault and a ladder stand.
+	const eyeTarget = () => ( state.mode === 'slide' || state.mode === 'kneeSlide' ? p.eye[ state.mode ] : state.mode === 'vault' ? p.eye.stand : p.eye[ state.posture ] );
 
 	function substep( h, input, first ) {
 
@@ -112,9 +105,12 @@ export function createMover( { id, bus, world, params, start } ) {
 		if ( Number.isFinite( input.pitch ) ) s.pitch = input.pitch;
 		if ( ! s.slide.active ) s.slide.cooldown = Math.max( 0, s.slide.cooldown - h );
 		mem.recover = Math.max( 0, mem.recover - h );
+		mem.clock += h;
 		const vx = s.vel.x, vz = s.vel.z;
 		if ( first && input.vault && ! tryClimb( ctx ) ) tryVault( ctx );
+		if ( first && input.jump ) tryJump( ctx, h );
 		if ( first && input.slide ) trySlide( ctx );
+		if ( s.mode === 'ground' ) tryLadder( ctx, input, wishDir );
 		mem.sprinting = false;
 
 		if ( s.mode === 'vault' ) {
@@ -123,16 +119,18 @@ export function createMover( { id, bus, world, params, start } ) {
 			updateVault( ctx, h );
 
 		} else if ( s.mode === 'slide' || s.mode === 'kneeSlide' ) updateSlide( ctx, input, h, wishDir( input ) );
-		else if ( s.mode === 'air' ) airStep( h );
+		else if ( s.mode === 'air' ) airStep( ctx, h );
+		else if ( s.mode === 'ladder' ) updateLadder( ctx, input, h );
 		else groundStep( input, h );
 
 		s.speed = Math.hypot( s.vel.x, s.vel.z );
+		updateHide( ctx );
 		if ( s.mode === 'ground' && s.speed >= p.slideRunSpeed ) mem.runTime += h;
 		else if ( s.mode === 'ground' ) mem.runTime = 0;
 		updateExertion( s, p, h, mem.sprinting );
 		decayImpulse( s, p, h );
 
-		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault';
+		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault' || s.mode === 'ladder';
 		const leanTo = calm ? 0 : Math.max( - 1, Math.min( 1, input.lean || 0 ) );
 		s.lean += ( leanTo - s.lean ) * ease( p.leanRate, h );
 		s.eyeHeight += ( eyeTarget() - s.eyeHeight ) * ease( p.eyeRate, h );
@@ -178,6 +176,7 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.yaw = state.bodyYaw = yaw; state.speed = 0;
 			mem.front = mem.back = 0;
 			state.slide.active = false; state.vault.active = false;
+			state.ladder = null; state.jumped = false; mem.ladder = null;
 			state.surface = g.surface;
 			clearContact( state );
 

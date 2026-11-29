@@ -6,8 +6,12 @@
 //   stoneWall   the tall brick walls that close the street
 //   slab        concrete over the ditch: the drive and the culvert
 //   bin         wheeled plastic bin, the step to the garage roof
-//   car, carCabin  the mayor's car: painted body, dark cabin, four wheels
+//   car, carCabin  the mayor's tall 4x4: painted body, dark cabin, four wheels
 //   shed, crate    planks
+//   roadPatch   the asphalt cover of the pipe's trench
+//   ladder      two rails and rungs. No paint, it is too thin to matter.
+//   hedge       a clipped hedge a body can enter: leaves on a dark core
+// And the pipe under the road, seen from inside: a concrete tube.
 // Every box takes paint and mud on its own PaintLayer (paintables, keyed
 // by collider id, for game/marks.js). Roofs, windows and wheels are decor:
 // they have no collider and take no paint.
@@ -16,14 +20,14 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, float, mix, smoothstep, abs } from 'three/tsl';
+import { uv, vec2, vec3, float, mix, smoothstep, abs, positionWorld } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { wearOutdoors, aboveGround } from './wear.js';
-import { ROAD, PAVEMENT, DITCH } from './village.js';
+import { ROAD, PAVEMENT, DITCH, PIPE } from './village.js';
 
 const stone = ( o ) => ( { family: 'stone', polish: 0, roughness: 0.85, ...o } );
 const PLASTER = stone( { mode: 'plaster', intent: 'lime render of a village house, weathered', color: '#d9cfbb', trowel: 0.5, trowel_mm: 160, pores: 0.35 } );
@@ -41,9 +45,10 @@ const KINDS = {
 	gardenWall: { spec: BRICK, profile: 'concrete', texel: 0.008 },
 	stoneWall: { spec: BRICK, profile: 'concrete', texel: 0.03, cap: 512 },
 	slab: { spec: CONCRETE, profile: 'concrete', texel: 0.006 },
+	roadPatch: { spec: ASPHALT, profile: 'concrete', texel: 0.008 },
 	bin: { spec: plastic( '#2f6b3a', 'green wheeled household bin' ), profile: 'plastic', texel: 0.004 },
-	car: { spec: plastic( '#101a2e', 'spotless dark blue car paint, clear coated', 0.12 ), profile: 'plastic', texel: 0.005 },
-	carCabin: { spec: plastic( '#0c0f14', 'dark tinted car glass', 0.06 ), profile: 'plastic', texel: 0.005 },
+	car: { spec: { ...plastic( '#14284a', 'spotless dark blue car paint, clear coated', 0.14 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0.1 }, profile: 'plastic', texel: 0.005 },
+	carCabin: { spec: { ...plastic( '#0c0f14', 'dark tinted car glass', 0.06 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0 }, profile: 'plastic', texel: 0.005 },
 	shed: { spec: PLANKS, profile: 'plywood', texel: 0.008 },
 	crate: { spec: PLANKS, profile: 'plywood', texel: 0.004 },
 };
@@ -78,8 +83,61 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 	let seed = 21;
 	const part = ( parent, geo, material, x, y, z ) => { const m = new THREE.Mesh( geo, material ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 
+	const wood = flat( 0x8a6a3c, 0.8 );
+	function ladder( c ) {
+
+		const [ w, h ] = c.size, g = new THREE.Group();
+		g.position.set( c.center.x, c.center.y, c.center.z );
+		for ( const sx of [ - 1, 1 ] ) part( g, new THREE.BoxGeometry( 0.045, h, 0.07 ), wood, sx * w / 2, 0, 0 );
+		for ( let y = - h / 2 + 0.28; y < h / 2 - 0.1; y += 0.28 ) part( g, new THREE.CylinderGeometry( 0.017, 0.017, w, 8 ), wood, 0, y, 0 ).rotation.z = Math.PI / 2;
+		g.name = c.id;
+		group.add( g );
+
+	}
+
+	// A hedge: a dark core a little smaller than the collider, and leaves all over it.
+	const leafMat = new THREE.MeshStandardNodeMaterial( { roughness: 0.75, side: THREE.DoubleSide } );
+	leafMat.colorNode = mix( vec3( 0.03, 0.09, 0.02 ), vec3( 0.1, 0.24, 0.05 ), valueNoise( positionWorld.xz.mul( 9 ).add( positionWorld.y.mul( 7 ) ) ) );
+	function hedge( c ) {
+
+		const [ w, h, d ] = c.size, count = Math.round( 900 * ( w * h + d * h + w * d ) ), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3();
+		part( group, new THREE.BoxGeometry( w - 0.16, h - 0.1, d - 0.16 ), flat( 0x0b1a08, 1 ), c.center.x, c.center.y - 0.05, c.center.z ).castShadow = true;
+		const leaves = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.07, 0.045 ), leafMat, count );
+		let r = 7 + c.center.x * 13;
+		const rnd = () => ( ( r = ( r * 16807 + 11 ) % 2147483647 ) / 2147483647 + 1 ) % 1;
+		for ( let i = 0; i < count; i ++ ) {
+
+			// On the skin of the box, a little in or out, turned any way.
+			v.set( rnd() - 0.5, rnd() - 0.5, rnd() - 0.5 );
+			const k = Math.floor( rnd() * 3 );
+			v.setComponent( k, v.getComponent( k ) < 0 && k !== 1 ? - 0.5 : 0.5 ).multiply( one.set( w, h, d ) ).multiplyScalar( 0.94 + rnd() * 0.1 );
+			m.compose( v, q.setFromEuler( e.set( rnd() * 6.3, rnd() * 6.3, rnd() * 6.3 ) ), one.setScalar( 0.7 + rnd() * 0.9 ) );
+			leaves.setMatrixAt( i, m );
+
+		}
+
+		leaves.position.set( c.center.x, c.center.y, c.center.z );
+		leaves.castShadow = leaves.receiveShadow = true;
+		leaves.name = c.id;
+		group.add( leaves );
+
+	}
+
+	// The pipe under the road, seen from inside, and its mouth in the ditch.
+	{
+		const len = PIPE.pit.x - PIPE.pit.half - PIPE.from, tubeMat = flat( 0x77756e, 0.9 );
+		tubeMat.side = THREE.BackSide;
+		const tube = part( group, new THREE.CylinderGeometry( PIPE.half, PIPE.half, len, 20, 1, true ), tubeMat, PIPE.from + len / 2, - PIPE.depth + PIPE.half - 0.02, PIPE.z );
+		tube.rotation.z = Math.PI / 2;
+		tube.castShadow = false;
+		const ring = part( group, new THREE.TorusGeometry( PIPE.half + 0.04, 0.05, 8, 24 ), flat( 0x8a8880, 0.9 ), PIPE.from + DITCH.floor + 0.12, - PIPE.depth + PIPE.half - 0.02, PIPE.z );
+		ring.rotation.y = Math.PI / 2;
+	}
+
 	for ( const c of colliders ) {
 
+		if ( c.kind === 'ladder' ) { ladder( c ); continue; }
+		if ( c.kind === 'hedge' ) { hedge( c ); continue; }
 		const K = KINDS[ c.kind ];
 		if ( ! K ) continue;
 		const [ w, h, d ] = c.size, box = createAtlasBox( w, h, d );
@@ -123,8 +181,8 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 
 			for ( const sx of [ - 1, 1 ] ) for ( const sz of [ - 1, 1 ] ) {
 
-				part( mesh, new THREE.CylinderGeometry( 0.31, 0.31, 0.2, 20 ), rubber, sx * ( w / 2 - 0.09 ), - h / 2 + 0.09, sz * d * 0.31 ).rotation.z = Math.PI / 2;
-				part( mesh, new THREE.CylinderGeometry( 0.17, 0.17, 0.21, 14 ), steel, sx * ( w / 2 - 0.09 ), - h / 2 + 0.09, sz * d * 0.31 ).rotation.z = Math.PI / 2;
+				part( mesh, new THREE.CylinderGeometry( 0.42, 0.42, 0.26, 22 ), rubber, sx * ( w / 2 - 0.1 ), - h / 2 - 0.06, sz * d * 0.31 ).rotation.z = Math.PI / 2;
+				part( mesh, new THREE.CylinderGeometry( 0.2, 0.2, 0.27, 14 ), steel, sx * ( w / 2 - 0.1 ), - h / 2 - 0.06, sz * d * 0.31 ).rotation.z = Math.PI / 2;
 
 			}
 

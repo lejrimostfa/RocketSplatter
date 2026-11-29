@@ -35,7 +35,7 @@ import { createUnderstory } from './understory.js';
 import { contactTexture } from './wear.js';
 import { loadGroundPhotos } from '../render/groundPhoto.js';
 import { createMarks } from './marks.js';
-import { createPlayer } from './players.js';
+import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
 import { createBodycam } from './bodycam.js';
 import { createVisor } from './visor.js';
@@ -129,7 +129,7 @@ async function start() {
 	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
 	// The generated body (paintballer.js) is drawn on the mannequin's bones. ?mannequin keeps the tubes, and so does a failed load.
 	const skin = query.has( 'stub' ) || query.has( 'mannequin' ) ? null : await ( await from( 'paintballer' ) ).loadPaintballer().catch( ( e ) => { console.warn( 'Generated body not loaded, the mannequin stands in.', e ); return null; } );
-	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin } );
+	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: mode === 'village' ? CHILD : 1 } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = solo ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );

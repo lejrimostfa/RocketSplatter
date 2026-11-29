@@ -21,6 +21,13 @@
  *   holds a mover and anything dropped, it is stepped onto up to stepUp and
  *   climbed up to climbMax with the vault key. Its underside is a ceiling: a
  *   posture passes under it when its headroom fits (movementParams.js).
+ * @property {boolean} [ladder]     a thin box against a wall (moveLadder.js). It
+ *   never blocks a mover and is no support. Its open side is the side no
+ *   blocking collider touches. Box only.
+ * @property {boolean} [passable]   a hedge, tall grass, a curtain (moveHide.js).
+ *   It never blocks a mover and has no top, but segmentCast still hits it.
+ * @property {number} [drag]        speed factor inside a passable collider, 0..1,
+ *   default p.passableDrag (0.6)
  *
  * A vertical cylinder. `center` is the centre of its base.
  * @typedef {Object} CylCollider
@@ -33,6 +40,8 @@
  * @property {boolean} [vaultable]
  * @property {boolean} [soft]
  * @property {boolean} [walkable]   its top disc is a layer, as for a box
+ * @property {boolean} [passable]   as for a box
+ * @property {number} [drag]
  *
  * @typedef {BoxCollider|CylCollider} Collider
  *
@@ -69,7 +78,8 @@
  * @typedef {Object} World
  * @property {Collider[]} colliders
  * @property {(x:number,z:number)=>GroundSample} groundAt
- * @property {(a:V3,b:V3,opts?:{ignorePlayerId?:string})=>CastHit|null} segmentCast
+ * @property {(a:V3,b:V3,opts?:{ignorePlayerId?:string,radius?:number,ignorePassable?:boolean})=>CastHit|null} segmentCast
+ *   a passable collider is hit unless ignorePassable is true
  * @property {(x:number,z:number,y?:number)=>SupportSample} supportAt
  *   the highest support at or below y (default Infinity: the top one). The
  *   heightfield always counts, so under it you get the heightfield.
@@ -86,7 +96,9 @@
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
  * @property {boolean} slide     pressed this frame
- * @property {boolean} vault     pressed this frame
+ * @property {boolean} vault     pressed this frame: climb, else vault. On a ladder: let go.
+ * @property {boolean} [jump]    pressed this frame: jump when no climb or vault
+ *   started. On a ladder: let go. Bots never send it, so they never jump.
  *
  * @typedef {Object} MoverState
  * @property {V3} pos          feet
@@ -94,7 +106,7 @@
  * @property {number} yaw
  * @property {number} pitch
  * @property {'stand'|'crouch'|'prone'} posture
- * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'} mode
+ * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'|'ladder'} mode
  * @property {number} lean       smoothed -1..1
  * @property {number} bodyYaw    where the hips face: the yaw unless the input gives its own
  * @property {number} eyeHeight  smoothed, above the feet
@@ -106,8 +118,21 @@
  * @property {string|null} support      id of the walkable collider stood on, null on the heightfield or off the ground
  * @property {number} headroom          free height above the feet under a walkable layer, Infinity when open. Updated on the ground.
  * @property {string|null} postureBlocked the posture wanted but refused for lack of headroom, else null
+ * @property {string|null} ladder       id of the ladder held in mode 'ladder', else null
+ * @property {string|null} hidden       id of the passable collider holding the body centre, else null
+ * @property {boolean} jumped           in the air after a jump. False after a landing or a plain fall.
  * @property {{active:boolean, kind:'vault'|'climb'|null, t:number, colliderId:string|null, from:V3|null, to:V3|null, top:number, handPoint:V3|null}} vault
  *   a climb is a vault whose `to` is on the top of the collider
+ */
+
+/*
+ * Events of the mover on the bus (movement.js lists them all):
+ *   jumpStarted   { playerId, point, speed, height }  speed: horizontal at take-off, height: the rise
+ *   ladderGrabbed { playerId, colliderId }
+ *   ladderLeft    { playerId, colliderId, top }        top: true when stepped onto the top support
+ *   hiddenChanged { playerId, colliderId }             colliderId null on leaving
+ *   rustle        { playerId, colliderId, point, speed } at most every p.rustleInterval
+ *   footstep      kind 'ladder' every p.ladderStep climbed, surface of the ladder
  */
 
 export {};

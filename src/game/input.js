@@ -3,7 +3,7 @@
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
 //   move  W A S D        sprint  Shift       crouch  C or Ctrl (press)
 //   prone C or Ctrl held 1 s   lean  Q, E    slide   Alt or F (while running)
-//   vault Space          fire    left mouse  wipe the visor  V
+//   climb, vault or jump Space          fire    left mouse  wipe the visor  V
 //   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
 // Crouch, prone and the sight are switches: they stay until the same key
@@ -145,7 +145,8 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 			sprint, crouch: false, prone: false,
 			lean: ( has( 'KeyE' ) ? 1 : 0 ) - ( has( 'KeyQ' ) ? 1 : 0 ),
 			slide: hit( 'AltLeft', 'KeyF' ),
-			vault: hit( 'Space' ),
+			// One key: the mover climbs if it can, else vaults, else jumps.
+			vault: hit( 'Space' ), jump: hit( 'Space' ),
 		};
 		// Running stands the player up and takes the marker off the sight.
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();

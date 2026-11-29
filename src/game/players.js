@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import { uv, vec2, vec3, float, attribute, texture, mix, max, smoothstep, normalMap } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
+import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
 import { PAINTS } from './teams.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { atlasSize } from '../geo/atlasBox.js';
@@ -19,9 +20,12 @@ const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' 
 // real field stops in 3 to 5 m: more drag, same ordering between surfaces.
 // Prone is propped on the elbows, eye at 0.42 m: lower, the forearms lie
 // across the view.
-export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 } };
+// A prone body is 0.46 m thick where it passes under a layer: it fits under
+// the mayor's car, 0.5 m off the road.
+export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 }, headroom: { prone: 0.46 } };
 
 // body: { createMannequin, createMarkerModel }, the real one or the stub.
+// stature: 1 for an adult, CHILD for the prankster of SPLAT!.
 // hideHead: the local player's head is left out, the camera sits there.
 // An outside camera wants it back (?head in the URL).
 // The generated body brings its own textures. The jersey was made green:
@@ -42,10 +46,24 @@ function skinMaterial( skin, team ) {
 
 }
 
-// skin: the generated body (paintballer.js), or null for the tubes of the mannequin.
-export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body, skin = null } ) {
+// The prankster of SPLAT! is a child: the same body at 0.76 of its size,
+// 1.37 m tall. Every height of the mover shrinks with it: the capsule, the
+// eye, the room a posture needs under a layer. Reach does not: a child
+// climbs as high as it can jump and pull, so stepUp and climbMax stay.
+export const CHILD = 0.76;
+const scaled = ( o, k ) => Object.fromEntries( Object.entries( o ).map( ( [ n, v ] ) => [ n, v * k ] ) );
+export function moverParams( size = 1 ) {
 
-	const mover = createMover( { id, bus, world, params: MOVER_PARAMS, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
+	if ( size === 1 ) return MOVER_PARAMS;
+	const D = MOVEMENT_DEFAULTS;
+	return { ...MOVER_PARAMS, height: scaled( D.height, size ), eye: scaled( { ...D.eye, ...MOVER_PARAMS.eye }, size ), headroom: scaled( { ...D.headroom, ...MOVER_PARAMS.headroom }, size ) };
+
+}
+
+// skin: the generated body (paintballer.js), or null for the tubes of the mannequin.
+export function createPlayer( { id, team, name, local = false, hideHead = local, spawn, scene, painter, bus, world, seed = 1, body, skin = null, stature = 1 } ) {
+
+	const mover = createMover( { id, bus, world, params: moverParams( stature ), start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw } } );
 	const mannequin = body.createMannequin( { hideHead, skin, markerModel: body.createMarkerModel( { ballColor: PAINTS } ) } );
 	const size = atlasSize( mannequin.atlasMetres, 0.004, 1024 );
 	const layer = painter.createLayer( { name: `uniform_${ id }`, geometry: mannequin.geometry, ...size } );
@@ -55,6 +73,16 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 	applyPaint( ix, layer, { coords: coords(), profile: 'fabric', mud: true, mudColor: '#4a3826' } );
 	mannequin.setMaterial( ix.material );
 	scene.add( mannequin.root );
+	// A smaller body is the same body, scaled. Its poser works in its own
+	// units, so it is given the eye height of the full-size body.
+	if ( stature !== 1 ) {
+
+		mannequin.root.scale.setScalar( stature );
+		const pose = mannequin.pose, st = {};
+		mannequin.pose = ( state, dt, opts ) => pose( Object.assign( st, state, { eyeHeight: state.eyeHeight / stature } ), dt, opts );
+
+	}
+
 
 	const player = {
 		id, team, name, local, mover, mannequin, layer, spawn,

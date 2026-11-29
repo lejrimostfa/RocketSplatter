@@ -28,6 +28,12 @@
 //   playerContact     { playerId, colliderId, point, normal, pressure } pressing on cover
 //   coverTouched      { playerId, colliderId, point, surface, strength }  the body meets cover
 //   postureChanged    { playerId, posture: 'stand' | 'crouch' | 'prone' }
+//   jumpStarted       { playerId, point, speed, height }
+//   ladderGrabbed     { playerId, colliderId }
+//   ladderLeft        { playerId, colliderId, top }
+//   hiddenChanged     { playerId, colliderId }     in or out of a hedge (colliderId null: out)
+//   rustle            { playerId, colliderId, point, speed }   moving inside a hedge
+//   postureBlocked    { playerId, posture, headroom }   no room to rise under a layer
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 
 export function createBus() {

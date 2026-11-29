@@ -22,7 +22,7 @@ const smooth = ( a, b, x ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / 
 // Centre line of the muddy lane, and how much of the lane a point is in.
 export const laneCentre = ( z ) => - 1.0 + 1.1 * Math.sin( z * 0.22 );
 // On the street: where no grass grows.
-export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x ) : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
+export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x, z ) : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
 
 export function groundHeight( x, z ) {
 

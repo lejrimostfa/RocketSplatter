@@ -73,7 +73,7 @@ export function headroomOver( ctx ) {
 	let room = Infinity;
 	for ( const c of world.colliders ) {
 
-		if ( ! c.walkable ) continue;
+		if ( ! c.walkable || c.passable || c.ladder ) continue;
 		const gap = ( c.type === 'cyl' ? c.center.y : c.center.y - c.half.y ) - s.pos.y;
 		if ( gap <= p.stepUp || gap >= room ) continue;
 		if ( footprint( c, s.pos.x, s.pos.z, Q ).dist < r ) room = gap;

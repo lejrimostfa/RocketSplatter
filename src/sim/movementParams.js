@@ -97,6 +97,32 @@ export const MOVEMENT_DEFAULTS = {
 	vaultArcSpeed: 3.0,
 	vaultExit: 0.85,
 
+	// Jump on input.jump (moveJump.js). A runner cannot spring as high as a
+	// body at rest: the rise falls linearly from jumpHeight at a standstill
+	// to jumpRunHeight at sprint speed. So a sprint clears 1.7 m, not 3.5 m.
+	jumpHeight: 0.55,
+	jumpRunHeight: 0.15,
+	jumpCooldown: 0.35, // after landing a jump, before the next one
+	jumpMinRoom: 0.1, // free height a jump needs above the posture's headroom
+
+	// Ladders (moveLadder.js).
+	ladderSpeed: 1.6, // m/s up or down
+	ladderGap: 0.25, // from the ladder's open face to the line of the feet
+	ladderReach: 0.3, // how far beyond the radius the face may be to take hold
+	ladderFoot: 0.5, // feet at most this far above the ladder's bottom take hold
+	ladderBehind: 0.6, // a walkable top this far behind the ladder is its top
+	ladderHands: 0.9, // with no top support the feet stop this far below the top
+	ladderStepTime: 0.3, // s to step from the ladder onto the top support
+	ladderStep: 0.3, // m climbed per 'ladder' footstep
+	ladderLookDown: 0.6, // rad: a view pitched lower than this makes forward go down
+	ladderPushOff: 0.6, // m/s away from the wall when letting go
+	ladderRegrab: 0.5, // s after leaving a ladder before taking hold again
+
+	// Hiding places (moveHide.js).
+	passableDrag: 0.6, // speed factor inside a passable collider without its own drag
+	rustleSpeed: 0.5, // m/s: slower, a body inside makes no rustle
+	rustleInterval: 0.35, // s between two rustles
+
 	// Climb onto a walkable top with the vault key.
 	climbMax: 1.35, // highest top above the feet that can be climbed
 	climbDepth: 0.5, // a vaultable walkable top shallower than this is crossed

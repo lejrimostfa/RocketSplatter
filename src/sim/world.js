@@ -81,10 +81,10 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	 * Nearest hit along a -> b, or null.
 	 * @param {import('./contracts.js').V3} a
 	 * @param {import('./contracts.js').V3} b
-	 * @param {{ ignorePlayerId?: string, radius?: number }} [opts]
-	 *   radius: the segment is the path of the centre of a sphere of this
-	 *   radius. `point` is then where the sphere touches the surface, and
-	 *   `t` where its centre is at that moment.
+	 * @param {{ ignorePlayerId?: string, radius?: number, ignorePassable?: boolean }} [opts]
+	 *   radius: the segment is the path of the centre of a sphere of this radius.
+	 *   `point` is where it touches, `t` where its centre is then. A `passable`
+	 *   collider (a hedge) is hit unless ignorePassable is true.
 	 * @returns {import('./contracts.js').CastHit|null}
 	 */
 	function segmentCast( a, b, opts ) {
@@ -98,7 +98,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 		const minZ = Math.min( a.z, b.z ), maxZ = Math.max( a.z, b.z );
 
 		let best = Infinity, kind = 0, hitShape = null, hitPlayer = null;
-		const rad = opts?.radius > 0 ? opts.radius : 0;
+		const rad = opts?.radius > 0 ? opts.radius : 0, seeThrough = opts?.ignorePassable === true;
 		lift = rad;
 
 		for ( let i = 0; i < colliders.length; i ++ ) {
@@ -117,7 +117,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 
 			r += rad;
 			if ( maxX < c.center.x - r || minX > c.center.x + r || maxZ < c.center.z - r || minZ > c.center.z + r ) continue;
-			if ( maxY < y0 - rad || minY > y1 + rad ) continue;
+			if ( maxY < y0 - rad || minY > y1 + rad || ( seeThrough && c.passable ) ) continue;
 			let shape = c;
 			if ( rad && c.type === 'box' ) {
 

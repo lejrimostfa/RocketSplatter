@@ -18,7 +18,11 @@
 //            garage roof, the crate the step to the shed.
 //   lower    the ditch. The drive crosses it on a slab: a crouched body
 //            passes under. Further south a culvert covers it for 4 m:
-//            only a prone body passes.
+//            only a prone body passes. A pipe runs under the road from
+//            the ditch to a pit in the mayor's garden: prone only. And a
+//            prone body passes under the mayor's tall car.
+// Ladders (`ladder`) stand against the garage and the shed. Hedges
+// (`passable`) let a body in and hide it.
 // Event bus: none.
 
 const smooth = ( a, b, x ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
@@ -27,12 +31,19 @@ export const ROAD = { x: - 1, half: 2.5 }; // centre line and half width, metres
 export const PAVEMENT = { from: 1.5, to: 2.9, rise: 0.12 }; // east of the road
 export const DITCH = { x: - 4.7, floor: 0.55, bank: 0.3, depth: 1.4 }; // half width of the floor, width of a bank
 
+// The pipe under the road: a trench across the street, covered at street
+// level (the covers are colliders below). It opens in the ditch and in a
+// pit behind the pavement.
+export const PIPE = { z: 10.5, half: 0.45, from: DITCH.x, to: 3.3, depth: 1.0, pit: { x: 3.9, half: 0.6 } };
+const pipeAmount = ( x, z ) => smooth( PIPE.half + 0.06, PIPE.half, Math.abs( z - PIPE.z ) ) * smooth( PIPE.from - 0.3, PIPE.from, x ) * smooth( PIPE.pit.x + PIPE.pit.half + 0.5, PIPE.pit.x + PIPE.pit.half, x );
+const pitAmount = ( x, z ) => smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( x - PIPE.pit.x ) ) * smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( z - PIPE.z ) );
+
 /** 1 in the ditch's floor, 0 outside its banks. */
 export const ditchAmount = ( x ) => smooth( DITCH.floor + DITCH.bank, DITCH.floor, Math.abs( x - DITCH.x ) );
 /** 1 on the road and the pavement, 0 on soil. */
 export const pavedAmount = ( x ) => smooth( ROAD.x - ROAD.half - 0.08, ROAD.x - ROAD.half, x ) * smooth( PAVEMENT.to + 0.08, PAVEMENT.to, x );
 /** Where no grass grows: paved ground and the ditch. */
-export const bareAmount = ( x ) => Math.max( pavedAmount( x ), smooth( 0, 0.3, ditchAmount( x ) ) );
+export const bareAmount = ( x, z = 0 ) => Math.max( pavedAmount( x ), smooth( 0, 0.3, ditchAmount( x ) ), pitAmount( x, z ) );
 
 export function groundHeight( x, z ) {
 
@@ -41,12 +52,16 @@ export function groundHeight( x, z ) {
 	const street = - 0.03 * Math.min( 1, road * road ) * paved * ( 1 - kerb ) + PAVEMENT.rise * kerb;
 	// Lawns are never flat.
 	const lawn = ( 1 - paved ) * ( 0.03 * Math.sin( x * 1.1 + 0.4 ) * Math.cos( z * 0.7 ) + 0.05 * smooth( - 5.6, - 7, x ) );
-	return street + lawn - DITCH.depth * ditchAmount( x );
+	// The deepest cut wins: the ditch, or the pipe's trench and its pit.
+	const level = street + lawn;
+	return Math.min( level - DITCH.depth * ditchAmount( x ), level * ( 1 - Math.max( pipeAmount( x, z ), pitAmount( x, z ) ) ) - PIPE.depth * Math.max( pipeAmount( x, z ), pitAmount( x, z ) ) );
 
 }
 
-export function groundSurface( x ) {
+export function groundSurface( x, z = 0 ) {
 
+	if ( pitAmount( x, z ) > 0.5 ) return 'soil';
+	if ( pipeAmount( x, z ) > 0.5 && ditchAmount( x ) < 0.5 ) return 'concrete';
 	const d = ditchAmount( x );
 	if ( d > 0.85 ) return 'mud';
 	if ( d > 0.05 ) return 'wetGrass';
@@ -54,7 +69,7 @@ export function groundSurface( x ) {
 
 }
 
-const CAR_FLOOR = 0.2; // underside of the car's body above the road
+const CAR_FLOOR = 0.5; // underside of the mayor's tall 4x4 above the road: a prone body fits
 // What stands on the street. x, z: centre. w across, h up, d along.
 // `lift`: height of the underside above the ground level there (0: on it).
 // `at`: the ground level it is built on, when that is not the ground under
@@ -68,11 +83,21 @@ export const VILLAGE_LAYOUT = [
 	{ id: 'garage', kind: 'garage', x: 6.6, z: - 9.0, w: 4.0, h: 2.3, d: 5.0, surface: 'concrete', walkable: true },
 	{ id: 'bin', kind: 'bin', x: 4.2, z: - 7.2, w: 0.6, h: 1.0, d: 0.7, surface: 'plastic', walkable: true },
 	// The mayor's car, by the kerb: the body on its wheels, and the cabin on the body.
-	{ id: 'car', kind: 'car', x: 0.45, z: - 4.0, w: 1.75, h: 0.6, d: 4.2, at: CAR_FLOOR, surface: 'plastic', walkable: true },
-	{ id: 'carCabin', kind: 'carCabin', x: 0.45, z: - 3.75, w: 1.5, h: 0.5, d: 2.0, at: CAR_FLOOR + 0.6, surface: 'plastic', walkable: true },
+	{ id: 'car', kind: 'car', x: 0.45, z: - 4.0, w: 1.85, h: 0.7, d: 4.4, at: CAR_FLOOR, surface: 'plastic', walkable: true },
+	{ id: 'carCabin', kind: 'carCabin', x: 0.45, z: - 3.75, w: 1.6, h: 0.6, d: 2.2, at: CAR_FLOOR + 0.7, surface: 'plastic', walkable: true },
 	// The ditch: the slab of the drive, and the culvert.
 	{ id: 'slab', kind: 'slab', x: DITCH.x, z: - 1.0, w: 2.0, h: 0.16, d: 2.6, at: 0, lift: - 0.16, surface: 'concrete', walkable: true },
 	{ id: 'culvert', kind: 'slab', x: DITCH.x, z: 6.5, w: 2.0, h: 0.75, d: 4.0, at: 0, lift: - 0.75, surface: 'concrete', walkable: true },
+	// The covers of the pipe: the road, then the pavement. Level with the ground beside them.
+	{ id: 'pipeRoad', kind: 'roadPatch', x: ( PIPE.from + 0.55 + PAVEMENT.from ) / 2, z: PIPE.z, w: PAVEMENT.from - PIPE.from - 0.55, h: 0.3, d: 1.5, at: 0, lift: - 0.3, surface: 'concrete', walkable: true },
+	{ id: 'pipeWalk', kind: 'slab', x: ( PAVEMENT.from + PIPE.to ) / 2, z: PIPE.z, w: PIPE.to - PAVEMENT.from, h: 0.3 + PAVEMENT.rise, d: 1.5, at: PAVEMENT.rise, lift: - 0.3 - PAVEMENT.rise, surface: 'concrete', walkable: true },
+	// Ladders: thin, against a wall, never in the way.
+	{ id: 'ladderGarage', kind: 'ladder', x: 7.6, z: - 6.45, w: 0.5, h: 2.75, d: 0.08, surface: 'plywood', ladder: true },
+	{ id: 'ladderShed', kind: 'ladder', x: - 7.5, z: 9.55, w: 0.5, h: 2.4, d: 0.08, surface: 'plywood', ladder: true },
+	// Hedges: a body goes in, slowly, and is out of sight.
+	{ id: 'hedgeGarden', kind: 'hedge', x: 3.75, z: - 2.5, w: 0.9, h: 1.6, d: 5.0, surface: 'grass', passable: true, drag: 0.55 },
+	{ id: 'hedgeGate', kind: 'hedge', x: 4.4, z: 4.4, w: 1.6, h: 1.4, d: 1.1, surface: 'grass', passable: true, drag: 0.55 },
+	{ id: 'hedgeNeighbour', kind: 'hedge', x: - 6.2, z: 1.6, w: 1.0, h: 1.5, d: 3.4, surface: 'grass', passable: true, drag: 0.55 },
 	// The neighbour's side.
 	{ id: 'neighbour', kind: 'house', x: - 7.7, z: - 5.0, w: 2.4, h: 4.8, d: 8.0, surface: 'concrete' },
 	{ id: 'shed', kind: 'shed', x: - 7.5, z: 8.2, w: 2.2, h: 2.0, d: 2.6, surface: 'plywood', walkable: true },
@@ -93,7 +118,7 @@ export function buildVillageColliders() {
 		const base = ( o.at ?? groundHeight( o.x, o.z ) ) + ( o.lift ?? 0 );
 		// A thing set on uneven ground is sunk a little, so no gap shows under it.
 		const sink = o.at === undefined ? 0.04 : 0, h = o.h + sink;
-		return { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: base - sink + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: 0, surface: o.surface, walkable: !! o.walkable, vaultable: !! o.vaultable, size: [ o.w, h, o.d ] };
+		return { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: base - sink + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: 0, surface: o.surface, walkable: !! o.walkable, vaultable: !! o.vaultable, ladder: !! o.ladder, passable: !! o.passable, drag: o.drag, size: [ o.w, h, o.d ] };
 
 	} );
 

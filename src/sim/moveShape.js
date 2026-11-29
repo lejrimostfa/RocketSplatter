@@ -73,9 +73,11 @@ export function spanOf( c ) {
  * A walkable one is a layer. Its top at or below y + stepUp is a floor, so it
  * does not block. Its underside blocks only below y + room, the height the
  * posture needs under a layer (p.headroom). So a crouch ducks under a slab.
+ * A `ladder` or `passable` collider never blocks a body.
  */
 export function overlapsBand( c, y, height, p, room = height ) {
 
+	if ( c.ladder || c.passable ) return false;
 	const cyl = c.type === 'cyl';
 	const b = cyl ? c.center.y : c.center.y - c.half.y;
 	const t = cyl ? c.center.y + c.height : c.center.y + c.half.y;
