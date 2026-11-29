@@ -170,6 +170,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
   - The rivals are told apart by their clothes: a bright red jersey (the green one with red and green swapped where green leads) and sand trousers where ours are charcoal.
   - The Meshy rig ran the spine along the skin of the chest, 12 cm ahead of the middle of the trunk, and the leg joints 7 cm ahead of the legs. Fitted as they were, the trunk stood behind its own shoulders, which read as huge shoulders and a thin waist. The loader puts these joints back in the middle of their limb before the fit (`centreJoints`).
   - The two halves share every point of the middle seam with the same weights, so the body does not open when it is posed.
+  - Measured against the Meshy model, front view, at rest (`docs/captures/31-silhouettes-jeu-vs-meshy.png`): chest, waist and hips match within 2 cm. The game's skeleton puts the shoulders 3 cm higher and 3 cm wider, the hands 12 cm lower (upper arm 30 cm against 24) and the feet 7 cm closer together. So the shoulders read square and raised, and the arms long.
   - Not used: the Walk and Run clips that come with the rig, and the free clip library.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
 - The footprint of the body is a row of circles along the line of the hips, plus one for a lean. It is a plan shape: it does not know the height of each limb.
