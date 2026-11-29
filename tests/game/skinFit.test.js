@@ -130,6 +130,32 @@ describe( 'mirrorHalf', () => {
 
 	} );
 
+	it( 'gives the two copies of a point on the plane the same weights, so the halves cannot part', () => {
+
+		let seam = 0;
+		for ( let i = 0; i < n; i += 2 ) {
+
+			if ( Math.abs( m.positions[ i * 3 ] - X0 ) > 1e-6 ) continue;
+			seam ++;
+			const own = {}, copy = {};
+			for ( let k = 0; k < 4; k ++ ) { if ( m.skinWeight[ i * 4 + k ] > 0 ) own[ m.skinIndex[ i * 4 + k ] ] = m.skinWeight[ i * 4 + k ]; if ( m.skinWeight[ ( i + 1 ) * 4 + k ] > 0 ) copy[ m.skinIndex[ ( i + 1 ) * 4 + k ] ] = m.skinWeight[ ( i + 1 ) * 4 + k ]; }
+			expect( copy ).toEqual( own );
+			expect( Object.values( own ).reduce( ( a, b ) => a + b, 0 ) ).toBeCloseTo( 1, 6 );
+			// The two points are the same point, and their normals agree.
+			expect( m.positions[ ( i + 1 ) * 3 ] ).toBeCloseTo( m.positions[ i * 3 ], 6 );
+			expect( m.normals[ i * 3 ] ).toBe( 0 );
+
+		}
+
+		expect( seam ).toBe( 2 );
+		// One of them was cut from an edge weighted to the left arm: it now leans on both arms alike.
+		const k = [ ...Array( n / 2 ).keys() ].map( ( t ) => t * 2 ).find( ( i ) => Math.abs( m.positions[ i * 3 ] - X0 ) < 1e-6 && [ 0, 1, 2, 3 ].some( ( c ) => m.skinIndex[ i * 4 + c ] === L && m.skinWeight[ i * 4 + c ] > 0 ) );
+		const w = ( j ) => [ 0, 1, 2, 3 ].reduce( ( t, c ) => t + ( m.skinIndex[ k * 4 + c ] === j ? m.skinWeight[ k * 4 + c ] : 0 ), 0 );
+		expect( w( L ) ).toBeCloseTo( w( R ), 9 );
+		expect( w( L ) ).toBeGreaterThan( 0 );
+
+	} );
+
 	it( 'shares the colour texture and gives each half its own paint texels', () => {
 
 		for ( let i = 0; i < n; i += 2 ) {

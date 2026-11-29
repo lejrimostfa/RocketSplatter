@@ -87,14 +87,33 @@ export function mirrorHalf( { positions, normals, uvs, index, skinIndex, skinWei
 	const P = [], N = [], U = [], UP = [], SI = [], SW = [], I = [];
 	// Signed distance of a source vertex from the plane of the spine, positive on the kept side.
 	const dist = ( v ) => ( positions[ v * 3 ] - x0 ) * side;
+	// A point on the plane belongs to both halves. Its two copies must move
+	// as one, or the body opens along its middle as soon as it is posed. So
+	// such a point takes half of its weights from each side: what it had,
+	// and the same on the joints of the other side. Up to four joints are
+	// kept, never one of a pair without the other.
+	const shared = ( v ) => {
+
+		const acc = new Map();
+		for ( let k = 0; k < 4; k ++ ) { const j = skinIndex[ v * 4 + k ], w = skinWeight[ v * 4 + k ] / 2; if ( ! ( w > 0 ) ) continue; acc.set( j, ( acc.get( j ) || 0 ) + w ); acc.set( swap[ j ], ( acc.get( swap[ j ] ) || 0 ) + w ); }
+		let list = [ ...acc ].sort( ( a, b ) => b[ 1 ] - a[ 1 ] || a[ 0 ] - b[ 0 ] );
+		if ( list.length > 4 ) list = list.slice( 0, swap[ list[ 3 ][ 0 ] ] === list[ 4 ][ 0 ] ? 3 : 4 );
+		const sum = list.reduce( ( t, e ) => t + e[ 1 ], 0 ) || 1;
+		return [ 0, 1, 2, 3 ].map( ( k ) => ( list[ k ] ? [ list[ k ][ 0 ], list[ k ][ 1 ] / sum ] : [ 0, 0 ] ) );
+
+	};
+
 	// Adds one point and its copy across the plane. Returns the index of the point; the copy is the next one.
 	const push = ( x, y, z, nx, ny, nz, u, w, skinOf ) => {
 
-		const a = P.length / 3;
+		const a = P.length / 3, onPlane = Math.abs( x - x0 ) < 1e-7;
 		P.push( x, y, z, 2 * x0 - x, y, z );
+		// On the plane the surface runs straight across: its normal has no part along X.
+		if ( normals && onPlane ) { const l = Math.hypot( ny, nz ) || 1; nx = 0; ny /= l; nz /= l; }
 		if ( normals ) N.push( nx, ny, nz, - nx, ny, nz );
 		U.push( u, w, u, w );
 		UP.push( u / 2, w, u / 2 + 0.5, w );
+		if ( onPlane ) { const s = shared( skinOf ); for ( let c = 0; c < 2; c ++ ) for ( const [ j, sw ] of s ) { SI.push( j ); SW.push( sw ); } return a; }
 		for ( let k = 0; k < 4; k ++ ) { SI.push( skinIndex[ skinOf * 4 + k ] ); SW.push( skinWeight[ skinOf * 4 + k ] ); }
 		for ( let k = 0; k < 4; k ++ ) { SI.push( swap[ skinIndex[ skinOf * 4 + k ] ] ); SW.push( skinWeight[ skinOf * 4 + k ] ); }
 		return a;
