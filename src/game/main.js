@@ -162,7 +162,7 @@ async function start() {
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
-	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS[ p.team ], scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
@@ -223,7 +223,7 @@ async function start() {
 
 		}
 
-		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( p.team, ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
+		ballistics.fire( { shooterId: p.id, origin, dir, color: paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
 		p.ammo.spend();
 		p.cooldown = FIRE_INTERVAL;
 		return true;
