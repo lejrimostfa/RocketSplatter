@@ -24,10 +24,10 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="stats"></div>
 		<div class="notice" style="display:none;position:absolute;left:50%;top:56px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.6);color:#f4e8c8;font:13px/1.4 system-ui,sans-serif;text-align:center"></div>
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
-		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch. X: prone. Press again or run to leave. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
+		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch, hold it 1 s to lie down. Press again or run to get up. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
-			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone (press again or run to leave), Q E lean<br>Alt or F slide after a run, Space vault or climb, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
+			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>Alt or F slide after a run, Space vault or climb, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );

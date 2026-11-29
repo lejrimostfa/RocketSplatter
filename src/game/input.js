@@ -2,13 +2,14 @@
 // Keys are read by physical position (event.code), so the same hand shape
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
 //   move  W A S D        sprint  Shift       crouch  C or Ctrl (press)
-//   prone X (press)      lean    Q, E        slide   Alt or F (while running)
+//   prone C or Ctrl held 1 s   lean  Q, E    slide   Alt or F (while running)
 //   vault Space          fire    left mouse  wipe the visor  V
 //   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
-// Crouch, prone and the sight are switches: one press sets them, they stay
-// until the same key is pressed again or the player runs (Shift while
-// moving). Crouch and prone replace each other.
+// Crouch, prone and the sight are switches: they stay until the same key
+// is pressed again or the player runs (Shift while moving). C held for a
+// second lies the player down. A short press of C then goes one step up:
+// prone to crouch, crouch to standing.
 // The mouse is captured (pointer lock) on the first click. Some windows
 // refuse that: an embedded browser pane, a sandboxed frame. The game then
 // plays with a free mouse: moving it over the view turns the head, and
@@ -20,17 +21,40 @@
 // and the turn rates at the very edge, rad/s.
 const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
 
-/** The three switches. `press` flips one, `run` clears them all. */
+export const PRONE_HOLD = 1; // s the crouch key is held to lie down
+
+/**
+ * The three switches. `press` flips the sight, `crouchKey` is fed the state
+ * of the crouch key every frame, `run` clears them all.
+ */
 export function createToggles() {
 
 	const t = { aim: false, crouch: false, prone: false };
+	// held: seconds the crouch key has been down, -1 when it is up.
+	// fresh: this press already crouched a standing player.
+	let held = - 1, fresh = false;
 	return {
 		state: t,
-		press( name ) {
+		press( name ) { t[ name ] = ! t[ name ]; },
+		crouchKey( down, dt ) {
 
-			t[ name ] = ! t[ name ];
-			if ( name === 'crouch' && t.crouch ) t.prone = false;
-			if ( name === 'prone' && t.prone ) t.crouch = false;
+			if ( down && held < 0 ) {
+
+				held = 0; fresh = ! t.crouch && ! t.prone;
+				if ( fresh ) t.crouch = true;
+
+			} else if ( down && held < PRONE_HOLD ) {
+
+				held += dt;
+				if ( held >= PRONE_HOLD ) { t.prone = true; t.crouch = false; }
+
+			} else if ( ! down && held >= 0 ) {
+
+				// A short press goes one step up, unless it just crouched.
+				if ( held < PRONE_HOLD && ! fresh ) { t.crouch = t.prone; t.prone = false; }
+				held = - 1;
+
+			}
 
 		},
 		run() { t.aim = t.crouch = t.prone = false; },
@@ -110,8 +134,9 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 		}
 
 		if ( hit( 'KeyG' ) ) toggles.press( 'aim' );
-		if ( hit( 'KeyC', 'ControlLeft' ) ) toggles.press( 'crouch' );
-		if ( hit( 'KeyX' ) ) toggles.press( 'prone' );
+		// A press and a release inside one frame still count as a press.
+		if ( hit( 'KeyC', 'ControlLeft' ) ) toggles.crouchKey( true, 0 );
+		toggles.crouchKey( has( 'KeyC', 'ControlLeft' ), dt );
 		const sprint = has( 'ShiftLeft', 'ShiftRight' );
 		const move = {
 			moveX: ( has( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( has( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ),
