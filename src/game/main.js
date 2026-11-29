@@ -47,6 +47,7 @@ import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
+import { OUTSIDE_LAYER } from '../render/layers.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
@@ -464,7 +465,8 @@ export async function play( mode, prepared ) {
 		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); newRound(); },
 		demo() { demo = createDemo( { colliders } ); },
-		spectate( pos, target ) { spectate = pos ? { pos, target } : null; },
+		// An outside view also sees the player's own head (render/layers.js).
+		spectate( pos, target ) { spectate = pos ? { pos, target } : null; spectate ? camera.layers.enable( OUTSIDE_LAYER ) : camera.layers.disable( OUTSIDE_LAYER ); },
 		// Any input script with the shape of demo.js: ( player, dt ) -> { move, edges, done }.
 		script( fn ) { demo = fn; },
 		// The scene pass is drawn once per three.js frame, and three only

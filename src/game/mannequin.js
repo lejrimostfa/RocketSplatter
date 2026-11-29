@@ -15,6 +15,7 @@ import { createPoser, vaultEye, O } from './mannequinPose.js';
 import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, closestOnTube, secant } from './mannequinIK.js';
 import { createMarkerModel, createMarkerHold } from './markerModel.js';
 import { bestElbow, shareTwist, hingeFrames } from './armTwist.js';
+import { OUTSIDE_LAYER } from '../render/layers.js';
 
 const TWIST = 70 * Math.PI / 180;
 // Share of the hand's roll the forearm bone takes (armTwist.js). The wrist keeps the rest.
@@ -51,6 +52,25 @@ function skinAnchors( skin, anchors ) {
 	}
 
 	return out;
+
+}
+
+/** The triangles of the skin that the headless body left out, on the body's skeleton. */
+function headMesh( skin, body ) {
+
+	const all = skin.geometry.index.array, kept = new Set(), h = skin.headlessIndex, key = ( a, b, c ) => a + ',' + b + ',' + c;
+	for ( let i = 0; i < h.length; i += 3 ) kept.add( key( h[ i ], h[ i + 1 ], h[ i + 2 ] ) );
+	const rest = [];
+	for ( let i = 0; i < all.length; i += 3 ) if ( ! kept.has( key( all[ i ], all[ i + 1 ], all[ i + 2 ] ) ) ) rest.push( all[ i ], all[ i + 1 ], all[ i + 2 ] );
+	const g = skin.geometry.clone();
+	g.setIndex( new THREE.BufferAttribute( Uint32Array.from( rest ), 1 ) );
+	const m = new THREE.SkinnedMesh( g, body.material );
+	m.name = 'head';
+	m.castShadow = m.receiveShadow = true;
+	m.frustumCulled = false;
+	m.layers.set( OUTSIDE_LAYER );
+	m.bind( body.skeleton, body.bindMatrix );
+	return m;
 
 }
 
@@ -98,6 +118,11 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const skinInv = skin ? skin.fit.map( ( j ) => { const a = j.matrix; return new THREE.Matrix4().set( a[ 0 ], a[ 1 ], a[ 2 ], a[ 3 ], a[ 4 ], a[ 5 ], a[ 6 ], a[ 7 ], a[ 8 ], a[ 9 ], a[ 10 ], a[ 11 ], 0, 0, 0, 1 ).premultiply( skeleton.boneInverses[ boneIdx[ j.bone ] ] ); } ) : null;
 	if ( skin ) mesh.bind( new THREE.Skeleton( skin.fit.map( ( j ) => bones[ j.bone ] ), skinInv ), new THREE.Matrix4() );
 	else mesh.bind( skeleton );
+	// First person: the head left out of the body is drawn on its own, on
+	// OUTSIDE_LAYER. The player's own camera does not see that layer, the
+	// sun's shadow and any outside view (game.spectate) do.
+	const head = skin && hideHead ? headMesh( skin, mesh ) : null;
+	if ( head ) root.add( head );
 	if ( skin ) anchors = skinAnchors( skin, anchors );
 	const marker = markerModel.object, hold = createMarkerHold( markerModel, ARMS );
 	bones.handR.add( marker );
@@ -399,7 +424,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	return {
 		root, mesh, geometry, atlasMetres, segments, anchors, skeleton, bones, marker, markerModel,
-		setMaterial( material ) { mesh.material = material; },
+		setMaterial( material ) { mesh.material = material; if ( head ) head.material = material; },
 		pose, hitCapsules, restFromWorld,
 		eyeWorld: ( target = V() ) => target.copy( EYE_LOCAL ).applyMatrix4( bones.head.matrixWorld ),
 		headQuaternion: ( target = new THREE.Quaternion() ) => bones.head.getWorldQuaternion( target ),
