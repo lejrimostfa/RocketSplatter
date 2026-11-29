@@ -1,35 +1,64 @@
 // The switches behind crouch, prone and the sight (src/game/input.js).
 import { describe, it, expect } from 'vitest';
-import { createToggles } from '../../src/game/input.js';
+import { createToggles, PRONE_HOLD } from '../../src/game/input.js';
+
+// Holds the crouch key for `seconds`, then lets go.
+const hold = ( t, seconds, dt = 1 / 60 ) => { for ( let s = 0; s < seconds; s += dt ) t.crouchKey( true, dt ); };
+const tap = ( t ) => { hold( t, 0.1 ); t.crouchKey( false, 1 / 60 ); };
 
 describe( 'createToggles', () => {
 
-	it( 'holds a switch until the same press comes again', () => {
+	it( 'holds the sight until the same press comes again', () => {
 
 		const t = createToggles();
-		t.press( 'aim' ); t.press( 'crouch' );
-		expect( t.state ).toEqual( { aim: true, crouch: true, prone: false } );
 		t.press( 'aim' );
-		expect( t.state ).toEqual( { aim: false, crouch: true, prone: false } );
-		t.press( 'crouch' );
-		expect( t.state.crouch ).toBe( false );
+		expect( t.state.aim ).toBe( true );
+		t.press( 'aim' );
+		expect( t.state.aim ).toBe( false );
 
 	} );
 
-	it( 'lets crouch and prone replace each other', () => {
+	it( 'crouches on a press, stays crouched, stands on the next press', () => {
 
 		const t = createToggles();
-		t.press( 'crouch' ); t.press( 'prone' );
-		expect( t.state ).toEqual( { aim: false, crouch: false, prone: true } );
-		t.press( 'crouch' );
+		t.crouchKey( true, 0 );
+		expect( t.state.crouch ).toBe( true );
+		t.crouchKey( false, 1 / 60 );
 		expect( t.state ).toEqual( { aim: false, crouch: true, prone: false } );
+		tap( t );
+		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
+
+	} );
+
+	it( 'lies down when the key is held, from standing or from a crouch', () => {
+
+		const t = createToggles();
+		hold( t, PRONE_HOLD - 0.1 );
+		expect( t.state ).toEqual( { aim: false, crouch: true, prone: false } );
+		hold( t, 0.2 ); t.crouchKey( false, 1 / 60 );
+		expect( t.state ).toEqual( { aim: false, crouch: false, prone: true } );
+
+		const u = createToggles();
+		tap( u ); hold( u, PRONE_HOLD + 0.1 ); u.crouchKey( false, 1 / 60 );
+		expect( u.state.prone ).toBe( true );
+
+	} );
+
+	it( 'goes one step up on each short press: prone, crouch, standing', () => {
+
+		const t = createToggles();
+		hold( t, PRONE_HOLD + 0.1 ); t.crouchKey( false, 1 / 60 );
+		tap( t );
+		expect( t.state ).toEqual( { aim: false, crouch: true, prone: false } );
+		tap( t );
+		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
 
 	} );
 
 	it( 'clears everything on a run', () => {
 
 		const t = createToggles();
-		t.press( 'aim' ); t.press( 'prone' ); t.run();
+		t.press( 'aim' ); hold( t, PRONE_HOLD + 0.1 ); t.crouchKey( false, 1 / 60 ); t.run();
 		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
 
 	} );
