@@ -13,12 +13,15 @@ import { roundRect, tubeFrame, closestOnTube } from './mannequinIK.js';
 const V = ( x, y, z ) => new THREE.Vector3( x, y, z );
 const PAD = 0.004, CAP_STEPS = 4, ROW = 0.07, ARC_STEPS = 3;
 const SPLAY = 10 * Math.PI / 180;
-export const LEN = { thigh: 0.46, shin: 0.47, upperArm: 0.3, lowerArm: 0.27, hand: 0.17 };
+// The arms are those of the generated body (paintballer.js), measured on its
+// rig at the game's scale: shoulder joints 18.8 cm from the middle, 1.437 m
+// up, upper arm 24 cm, forearm 25 cm. So the fit does not stretch them.
+export const LEN = { thigh: 0.46, shin: 0.47, upperArm: 0.24, lowerArm: 0.25, hand: 0.17 };
 
 /** Arm joints of one side (sx = -1 left, 1 right). */
 function arm( sx ) {
 
-	const s = V( sx * 0.215, 1.47, 0 ), d = V( sx * Math.sin( SPLAY ), - Math.cos( SPLAY ), 0 );
+	const s = V( sx * 0.188, 1.437, 0 ), d = V( sx * Math.sin( SPLAY ), - Math.cos( SPLAY ), 0 );
 	const e = s.clone().addScaledVector( d, LEN.upperArm ), w = e.clone().addScaledVector( d, LEN.lowerArm );
 	return { s, e, w, d, palm: V( - sx * Math.cos( SPLAY ), - Math.sin( SPLAY ), 0 ) };
 

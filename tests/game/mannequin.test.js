@@ -367,6 +367,20 @@ describe( 'mannequin pose', () => {
 
 	} );
 
+	it( 'keeps both hands on their grips in every hold, sighting or not, 40 degrees up or down', () => {
+
+		const zero = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 };
+		for ( const name of [ 'stand', 'walk', 'crouch', 'prone', 'lean' ] ) for ( const pitch of [ - 0.7, 0, 0.7 ] ) for ( const sight of [ 0, 1 ] ) {
+
+			const s = POSES[ name ];
+			for ( let i = 0; i < 3; i ++ ) m.pose( s, 1, { aimYaw: s.yaw, aimPitch: pitch, marker: { ...zero, sight } } );
+			const miss = m.debug().armReachError;
+			expect( Math.max( miss.L, miss.R ), `${ name } pitch ${ pitch } sight ${ sight }` ).toBeLessThan( 0.002 );
+
+		}
+
+	} );
+
 	it( 'points the barrel along the aim within 2 degrees when the offsets are 0', () => {
 
 		for ( const name of [ 'stand', 'walk', 'crouch', 'prone', 'slide', 'lean' ] ) for ( const yaw of [ - 2.5, 0.4, 1.2 ] ) for ( const pitch of [ - 0.6, 0, 0.5 ] ) {

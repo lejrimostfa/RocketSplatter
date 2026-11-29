@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { FIELD, groundHeight, buildColliders } from '../../src/game/field.js';
+import { FIELD, groundHeight, buildColliders, laneCentre } from '../../src/game/field.js';
 import { placeFirs } from '../../src/game/trees.js';
-import { OUTER, outside, outerHeight, woodAmount, treeShade } from '../../src/game/outerGround.js';
+import { OUTER, outside, outerHeight, outerLane, woodAmount, treeShade } from '../../src/game/outerGround.js';
 import { placeUnderstory, UNDERSTORY } from '../../src/game/understory.js';
 import { contactShade } from '../../src/game/wear.js';
 import { PRESS_DEPTH } from '../../src/game/ground.js';
@@ -136,6 +136,34 @@ describe( 'contact shade on the ground', () => {
 			expect( v ).toBeGreaterThan( 0 ); expect( v ).toBeLessThanOrEqual( 1 );
 
 		}
+
+	} );
+
+} );
+
+describe( 'lane past the nets', () => {
+
+	it( 'runs on beyond the end nets and fades out', () => {
+
+		const z = FIELD.halfZ + 0.5, x = laneCentre( z );
+		expect( outerLane( x, z ) ).toBeGreaterThan( 0.8 );
+		expect( outerLane( laneCentre( FIELD.halfZ + OUTER.laneFade ), FIELD.halfZ + OUTER.laneFade ) ).toBeCloseTo( 0, 6 );
+		expect( outerLane( x + 4, z ) ).toBeCloseTo( 0, 6 );
+
+	} );
+
+	it( 'keeps its ditch a little way out, then the ground fills it', () => {
+
+		const z1 = FIELD.halfZ + 1.5, z2 = FIELD.halfZ + OUTER.laneFade + 1;
+		// In the ditch: lower than the same relief with no lane.
+		expect( outerHeight( laneCentre( z1 ), z1 ) ).toBeLessThan( groundHeight( laneCentre( z1 ), z1 ) + 0.09 - 0.05 );
+		expect( outerHeight( laneCentre( z2 ), z2 ) ).toBeCloseTo( groundHeight( laneCentre( z2 ), z2 ) + 0.09, 6 );
+
+	} );
+
+	it( 'has no ferns or logs on it', () => {
+
+		for ( const t of placeUnderstory( { spots: firs } ) ) expect( outerLane( t.x, t.z ) ).toBeLessThanOrEqual( 0.25 );
 
 	} );
 

@@ -25,7 +25,20 @@ import { applyPaint } from '../paint/applyPaint.js';
 
 export const PRESS_DEPTH = 0.07; // metres at press = 1
 
-const MUD = { family: 'ground', mode: 'mud', intent: 'wet churned mud of a paintball lane', grain_mm: 60, color: '#4a3622', color2: '#62492f', color3: '#1e150d', crack_mm: 2, curl: 0.15, wet: 0.9, roughness: 0.6, wetness: 0.5, seed: 4 };
+// The lane and its puddles as shader masks, shared with outerGround.js so
+// the lane runs on past the nets. p: world xz.
+export const laneMask = ( p ) => smoothstep( 2.0, 1.25, abs( p.x.sub( sin( p.y.mul( 0.22 ) ).mul( 1.1 ).sub( 1.0 ) ) ).add( valueNoise( p.mul( 1.7 ) ).sub( 0.5 ).mul( 0.7 ) ) );
+export const puddleMask = ( lane, p ) => lane.mul( smoothstep( 0.6, 0.7, valueNoise( p.mul( 0.5 ).add( 3.7 ) ) ) );
+// Standing water: darker, glossy, flat.
+export function wetPuddles( m, puddle ) {
+
+	m.colorNode = mix( m.colorNode, m.colorNode.mul( 0.32 ), puddle );
+	m.roughnessNode = mix( m.roughnessNode, float( 0.03 ), puddle );
+	m.normalNode = mix( m.normalNode, normalView, puddle ).normalize();
+
+}
+
+export const MUD = { family: 'ground', mode: 'mud', intent: 'wet churned mud of a paintball lane', grain_mm: 60, color: '#4a3622', color2: '#62492f', color3: '#1e150d', crack_mm: 2, curl: 0.15, wet: 0.9, roughness: 0.6, wetness: 0.5, seed: 4 };
 
 // site: another dress for another place (villageProps.js villageGround):
 // { matter, mask( p ), dense: [ x0, x1 ], finish( material, p ), profile }.
@@ -79,7 +92,7 @@ export function createGround( { scene, painter, photo = null, contact = null, si
 	const layer = painter.createLayer( { name: 'ground', geometry: flat, width, height, texelM: Math.max( 2 * X / width, 2 * Z / height ), bandTexels: 2 } );
 
 	const p = positionWorld.xz;
-	const lane = site ? site.mask( p ) : smoothstep( 2.0, 1.25, abs( p.x.sub( sin( p.y.mul( 0.22 ) ).mul( 1.1 ).sub( 1.0 ) ) ).add( valueNoise( p.mul( 1.7 ) ).sub( 0.5 ).mul( 0.7 ) ) );
+	const lane = site ? site.mask( p ) : laneMask( p );
 	const bare = mix( vec3( 0.105, 0.078, 0.048 ), vec3( 0.13, 0.15, 0.06 ), valueNoise( p.mul( 1.3 ) ) ).mul( valueNoise( p.mul( 19 ) ).mul( 0.5 ).add( 0.75 ) );
 	// Under the blades: the photo, darker than in the open, in slow patches.
 	const leaf = photo?.sample( p );
@@ -88,11 +101,9 @@ export function createGround( { scene, painter, photo = null, contact = null, si
 	const m = ix.material;
 
 	// Puddles: standing water in the low spots of the lane.
-	const puddle = site ? float( 0 ) : lane.mul( smoothstep( 0.6, 0.7, valueNoise( p.mul( 0.5 ).add( 3.7 ) ) ) );
+	const puddle = site ? float( 0 ) : puddleMask( lane, p );
 	site?.finish?.( m, p );
-	m.colorNode = mix( m.colorNode, m.colorNode.mul( 0.32 ), puddle );
-	m.roughnessNode = mix( m.roughnessNode, float( 0.03 ), puddle );
-	m.normalNode = mix( m.normalNode, normalView, puddle ).normalize();
+	wetPuddles( m, puddle );
 
 	// Pressed ground: darker and wetter, bent, and really lower in the lane.
 	const press = texture( layer.state.texture, uv() ).b;

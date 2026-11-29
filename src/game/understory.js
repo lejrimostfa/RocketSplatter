@@ -12,7 +12,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../sim/rng.js';
 import { FIELD } from './field.js';
-import { outside, outerHeight, treeShade } from './outerGround.js';
+import { outside, outerHeight, outerLane, treeShade } from './outerGround.js';
 
 export const UNDERSTORY = {
 	fern: { count: 170, kinds: [ 'fern_a', 'fern_b', 'fern_c', 'fern_d' ], scale: [ 0.7, 1.35 ], from: 0.7, depth: 20 },
@@ -42,7 +42,8 @@ export function placeUnderstory( { seed = 53, spots = [], field = FIELD, sets = 
 
 			}
 
-			if ( outside( x, z, field ) < set.from ) continue;
+			// Nothing grows or lies on the trodden lane past the nets.
+			if ( outside( x, z, field ) < set.from || outerLane( x, z ) > 0.25 ) continue;
 			out.push( { kind: set.kinds[ Math.floor( rnd() * set.kinds.length ) ], x, z, yaw: rnd() * Math.PI * 2, scale: set.scale[ 0 ] + rnd() * ( set.scale[ 1 ] - set.scale[ 0 ] ) } );
 			n ++;
 
