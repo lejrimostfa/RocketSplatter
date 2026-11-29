@@ -1,9 +1,9 @@
-// Helpers of the adult tests: a child record as the game sends it, a run
+// Helpers of the adult tests (the sentry automaton, ai/warden.js): a child record as the game sends it, a run
 // loop that feeds frames to think() and moves the body (the kinematic mover
 // of mockWorld.js, or the real mover), and the real village street.
 // Not a test file: the adult tests import it.
 
-import { createAdult } from '../../src/ai/adult.js';
+import { createWarden } from '../../src/ai/warden.js';
 import { makeRng } from '../../src/ai/botParams.js';
 import { createWorld } from '../../src/sim/world.js';
 import { createMover } from '../../src/sim/movement.js';
@@ -20,7 +20,7 @@ export function kid( x, z, extra = {} ) {
 
 export function adult( world, o = {} ) {
 
-	return createAdult( { id: 'mayor', world, route: o.route || [ { x: 0, z: 0, wait: 1000 } ], rng: makeRng( o.seed ?? 1 ), params: o.params, nav: o.nav } );
+	return createWarden( { id: 'mayor', world, route: o.route || [ { x: 0, z: 0, wait: 1000 } ], rng: makeRng( o.seed ?? 1 ), params: o.params, nav: o.nav } );
 
 }
 

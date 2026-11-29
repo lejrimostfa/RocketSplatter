@@ -3,7 +3,7 @@
 // back home before the clock runs out. It names an outcome, not a way.
 //
 // This file keeps the logical side of the street, small enough for an
-// inhabitant to reason on (ai/adult.js):
+// inhabitant to reason on (ai/warden.js):
 //   sounds    what was just heard, each with the distance it carries
 //   evidence  what stays: paint marks, muddy footprints, wet soap patches
 //   slicks    soapy ground, slippery for a while

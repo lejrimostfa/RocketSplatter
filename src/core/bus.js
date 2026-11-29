@@ -41,7 +41,7 @@
 //   ballChanged       { playerId, kind: 'paint' | 'soap' }
 //   childCaught       { count, lost }
 //   prankEnded        { result: 'home' | 'timeout', seen, caught, left }
-//   adultNoticed      { adultId, type, ... }   what an inhabitant reports (splat.js, ai/adult.js)
+//   adultNoticed      { adultId, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 
 export function createBus() {

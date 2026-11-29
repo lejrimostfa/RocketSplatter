@@ -2,7 +2,7 @@
 // village lines. A seeded pick avoids saying the same line twice in a row,
 // and a gap of lineGap seconds keeps him from talking over himself: a line
 // asked for too soon is dropped. The game shows and voices the `said` event.
-// Event bus: none. adultModes.js calls say(), adult.js returns the events.
+// Event bus: none. warden.js calls say() and returns the events.
 
 export const ADULT_LINES = Object.freeze( {
 	heard: [ 'Hello? Who is there?', 'What was that?', 'Hm? Is someone out there?', 'That had better be the cat.' ],

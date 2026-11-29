@@ -20,7 +20,7 @@
 // close and central, and drains when not. He hears shots, impacts and steps
 // at their loudness (prank.js), a wall halves it. He sees paint on his car.
 // He knows nothing else: no footprint trails, no random search spots.
-// Same interface as adult.js: think( dt, self, frame ) -> { input, events }.
+// think( dt, self, frame ) -> { input, events }: input for the mover, events for splat.js.
 // Event bus: none. splat.js forwards the events (sawChild, lostChild,
 // gaveUp, caught, heard, sawEvidence, modeChanged, said).
 
@@ -44,7 +44,9 @@ export const WARDEN_DEFAULTS = Object.freeze( {
 	periphFull: 0.45, periphEdge: 0.35, // full gain within this share of the half cone, this gain at its edge
 	searchGain: 2, // gauge gain while searching
 	ponderTime: 2, lookEach: 1, lookDeg: 60, loseTime: 1.5, searchTime: 8, scoldTime: 3, afterCatchGrace: 3,
-	walkStick: 0.27, checkStick: 0.36, jogStick: 0.6,
+	walkStick: 0.3, checkStick: 0.36, jogStick: 0.6,
+	// Clearance from walls. At a walk, 0.35 made the gate too tight for the planner: he slid into its corner.
+	bodyRadius: 0.3,
 } );
 
 const pt = ( p ) => ( { x: p.x, y: Number.isFinite( p.y ) ? p.y : 0, z: p.z } );

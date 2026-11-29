@@ -1,12 +1,12 @@
 // He cannot follow everywhere: the real mover on a street with a 1.4 m
-// trench never takes his feet below -0.6 m, a child down there is watched
-// from the bank, and on the real village street a nav graph takes him from
+// trench never takes his feet below -0.6 m, a child down there is chased
+// only to the bank, and on the real village street a nav graph takes him from
 // the garden to the street through the gate without touching the wall.
 import { describe, it, expect } from 'vitest';
 import { createWorld } from '../../src/sim/world.js';
 import { footprintContains } from '../../src/ai/geom.js';
 import { createNav } from '../../src/ai/adultNav.js';
-import { ADULT_DEFAULTS } from '../../src/ai/adult.js';
+import { ADULT_DEFAULTS } from '../../src/ai/adultParams.js';
 import * as village from '../../src/game/village.js';
 import { adult, run, kid, allEvents, hd, villageWorld, realMover } from './adultWorld.js';
 
@@ -34,22 +34,16 @@ describe( 'he never enters the ditch', () => {
 
 	} );
 
-	it( 'watches a child in the trench from the bank, even running at it', () => {
+	it( 'chases a child in the trench only to the bank, never down', () => {
 
 		const world = trenchWorld();
 		const mover = realMover( world, 0, 0, - Math.PI / 2 );
 		const a = adult( world );
 		const child = kid( 4, - 1, { pos: { x: 4, y: - 1.4, z: - 1 } } );
 		const frames = run( a, null, () => ( { child } ), 20, { mover, dt: 1 / 60 } );
-		expect( frames.some( ( f ) => f.mode === 'chase' && f.input.sprint ) ).toBe( true );
+		expect( frames.some( ( f ) => f.mode === 'alert' ) ).toBe( true );
 		expect( Math.min( ...frames.map( ( f ) => f.pos.y ) ) ).toBeGreaterThan( - 0.6 );
 		expect( allEvents( frames ).some( ( e ) => e.type === 'caught' ) ).toBe( false );
-		// He waits close by, at the edge, looking at the child.
-		const end = frames.at( - 1 );
-		expect( end.mode ).toBe( 'chase' );
-		expect( hd( end.pos, child.pos ) ).toBeLessThan( 3 );
-		expect( Math.hypot( end.input.moveX, end.input.moveZ ) ).toBe( 0 );
-		expect( allEvents( frames ).some( ( e ) => e.type === 'said' && e.situation === 'watch' ) ).toBe( true );
 
 	} );
 

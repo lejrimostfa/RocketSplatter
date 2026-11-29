@@ -2,7 +2,7 @@
 // senses, his moods and his walk lives here, so a test or a difficulty
 // setting overrides one value without touching the logic.
 // Units: metres, seconds, degrees where the name says Deg, 0..1 for alert.
-// Event bus: none. adult.js merges these with the params given to createAdult.
+// Event bus: none. warden.js (WARDEN_DEFAULTS) builds on these and overrides sight and pace.
 
 export const ADULT_DEFAULTS = Object.freeze( {
 

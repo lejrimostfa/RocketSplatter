@@ -127,7 +127,7 @@ export function buildVillageColliders() {
 export const VILLAGE_SPAWN = { x: ROAD.x, z: 12.2, yaw: 0 };
 
 // Where an adult can walk, as a small graph: the mayor's brain paths over
-// it (ai/adult.js). `exit`: a way out a child may have taken, worth a look.
+// it (ai/warden.js). `exit`: a way out a child may have taken, worth a look.
 // `hide`: a place a child may be hiding in or under. He never leaves the
 // street level, so no node is in the ditch, on a roof or in the pipe.
 const node = ( id, x, z, o = {} ) => ( { id, x, z, ...o } );
@@ -166,6 +166,6 @@ export const MAYOR = {
 		stop( 'door', 5, Math.PI / 4 ), stop( 'walkCar', 4, Math.PI / 2 ), stop( 'roadNorth', 3, Math.PI ),
 		stop( 'roadCar', 3, - Math.PI / 2 ), stop( 'gateOut', 3, Math.PI ),
 	],
-	// A calm stroll, about 1.4 m/s: the pace his Walk clip is made for (villager.js).
-	params: { walkStick: 0.27 },
+	// A calm stroll, about 1.45 m/s: near the pace his Walk clip is made for (villager.js).
+	params: { walkStick: 0.3 },
 };

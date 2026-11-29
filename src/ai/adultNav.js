@@ -6,7 +6,7 @@
 // path() plans over the optional nav graph (Dijkstra), approach() finds the
 // nearest reachable point with a view of a place he cannot reach, and
 // spotsNear() lists the hiding places and exits flagged in the graph.
-// Event bus: none. adult.js creates it, adultSteer.js and adultModes.js call it.
+// Event bus: none. warden.js creates it, adultSteer.js calls it.
 
 import { footprintContains, hdist } from './geom.js';
 

@@ -4,7 +4,7 @@
 // vault key stays up). Then a guard looks ahead, as far as he needs to stop,
 // and turns him away from low ground, so he never steps into the ditch.
 // A goal he makes no progress toward for stuckTime is reported as stuck.
-// Event bus: none. adult.js calls step() once per think().
+// Event bus: none. warden.js calls step() once per think().
 
 import { planMove } from './botMove.js';
 import { firstBlocker, hdist } from './geom.js';

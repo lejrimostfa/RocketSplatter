@@ -10,7 +10,7 @@
 // is off by a seeded error that grows with the distance.
 // Evidence: a mark is seen within its range, in view and in line of sight,
 // once: the seen ids are remembered.
-// Event bus: none. adult.js calls these each think().
+// Event bus: none. warden.js calls these each think().
 
 import { DEG, gaussian } from './aiming.js';
 

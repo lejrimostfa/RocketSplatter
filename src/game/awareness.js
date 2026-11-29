@@ -2,7 +2,7 @@
 //   unaware     on his round, nothing noticed
 //   suspicious  something caught his eye or ear: he looks, investigates,
 //               searches, or is starting to notice the child
-//   seen        he sees the child: chase, or standing over a caught child
+//   seen        he sees the child: alert, or standing over a caught child
 // awarenessOf() reads his brain's state. createAwarenessMark() hangs a "?"
 // or "!" over his head, seen through walls, so a hiding child knows too.
 // The HUD eye (hud.js) shows the same level.
@@ -11,15 +11,15 @@
 
 import * as THREE from 'three/webgpu';
 
-// Moods of ai/warden.js (and of the older ai/adult.js).
-const SUSPICIOUS = new Set( [ 'suspicious', 'check', 'search', 'curious', 'investigate' ] );
-const SEEN = new Set( [ 'alert', 'scold', 'chase' ] );
+// Moods of ai/warden.js.
+const SUSPICIOUS = new Set( [ 'suspicious', 'check', 'search' ] );
+const SEEN = new Set( [ 'alert', 'scold' ] );
 
-/** @param {{ mode: string, notice: number }} state  of ai/adult.js. glimpse: notice at which he turns to look. */
-export function awarenessOf( state, glimpse = 0.35 ) {
+/** @param {{ mode: string, notice: number }} state  of ai/warden.js. suspectAt: notice from which he is suspicious. */
+export function awarenessOf( state, suspectAt = 0.25 ) {
 
 	if ( SEEN.has( state.mode ) ) return 'seen';
-	if ( SUSPICIOUS.has( state.mode ) || state.notice >= glimpse ) return 'suspicious';
+	if ( SUSPICIOUS.has( state.mode ) || state.notice >= suspectAt ) return 'suspicious';
 	return 'unaware';
 
 }
