@@ -1,8 +1,10 @@
 // Cover and scenery of the outdoor field, built from the colliders of
 // field.js so that what is drawn is what the simulation hits.
 //   bunker  inflatable can: Infinitex vinyl, deformer, its own PaintLayer
-//   wall    low plywood barrier to vault: Infinitex plywood, PaintLayer
-//   panel   plywood barricade on posts: same
+//   wall    low plywood barrier or crate to vault: Infinitex plywood,
+//           PaintLayer, yellow bumpers on the top edges (coverTrim.js)
+//   panel   plywood barricade on posts: same, in a steel frame
+// Every box has its edges rounded in the shader (geo/bevel.js).
 //   net     safety netting on poles: a procedural mesh pattern, no paint
 //   target  white board on a post, rings every 5 cm, its own PaintLayer
 // Every painted prop takes mud too (applyPaint mud: true), so a muddy
@@ -21,6 +23,9 @@ import { FIELD, TARGET, groundHeight } from './field.js';
 import { BULL } from './range.js';
 import { mulberry } from '../paint/stamp.js';
 import { wearOutdoors, aboveGround } from './wear.js';
+import { roundEdges } from '../geo/bevel.js';
+import { trimCover } from './coverTrim.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6, streaked: 0.45, streaked_mm: 14 };
 const BOARD = { family: 'plastic', intent: 'white corrugated plastic board of a shooting target', color: '#e9e7df', roughness: 0.55, orange_peel: 0.2, scratches: 0.3, scuffs: 0.3, dust: 0.3, swirl: 0.1 };
@@ -71,14 +76,18 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 			const ix = createMaterial( { ...PLYWOOD, seed: seed ++ }, { coords: coords() } );
 			wearOutdoors( ix.material, aboveGround( h / 2 ), { seed } );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plywood', mud: true } );
+			// Sanded edges, then the trims (coverTrim.js): yellow bumpers on
+			// what can be vaulted, a steel frame on the tall panels.
+			roundEdges( ix.material, c.size, 0.015 );
 			const mesh = new THREE.Mesh( box.geometry, ix.material );
 			mesh.position.set( c.center.x, c.center.y, c.center.z );
 			mesh.rotation.y = c.yaw;
 			mesh.castShadow = mesh.receiveShadow = true;
 			scene.add( mesh );
+			trimCover( mesh, c );
 			if ( c.kind === 'panel' ) for ( const sx of [ - 0.42, 0.42 ] ) {
 
-				const post = new THREE.Mesh( new THREE.BoxGeometry( 0.07, h + 0.5, 0.07 ), postMat );
+				const post = new THREE.Mesh( new RoundedBoxGeometry( 0.07, h + 0.5, 0.07, 2, 0.012 ), postMat );
 				post.position.set( sx * w, - 0.2, - d / 2 - 0.04 );
 				post.castShadow = post.receiveShadow = true;
 				mesh.add( post );
@@ -103,6 +112,7 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 			const ink = max( rings, smoothstep( float( BULL ).sub( px ), float( BULL ).add( px ), r ).oneMinus() );
 			ix.material.colorNode = mix( ix.material.colorNode, vec3( 0.02, 0.02, 0.025 ), ink.mul( 0.92 ) );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plastic' } );
+			roundEdges( ix.material, c.size, 0.006 );
 			// The board hangs on a hinge at the ground, so it can fall on its
 			// back. The hinge slides along X for a board on a rail.
 			const hinge = new THREE.Group();
@@ -111,7 +121,7 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 			const mesh = new THREE.Mesh( box.geometry, ix.material );
 			mesh.position.set( 0, c.home.y - c.home.ground, 0 );
 			mesh.castShadow = mesh.receiveShadow = true;
-			const post = new THREE.Mesh( new THREE.BoxGeometry( 0.05, c.lift + h, 0.05 ), postMat );
+			const post = new THREE.Mesh( new RoundedBoxGeometry( 0.05, c.lift + h, 0.05, 2, 0.01 ), postMat );
 			post.position.set( 0, - c.lift / 2, - d / 2 - 0.03 );
 			post.castShadow = post.receiveShadow = true;
 			mesh.add( post );

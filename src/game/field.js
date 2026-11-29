@@ -68,8 +68,8 @@ const LAYOUT = [
 	// not vaulted, as on a real field.
 	{ id: 'lowWallC', kind: 'wall', x: 6.3, z: 4.0, w: 1.8, h: 1.05, d: 0.3, yaw: - 0.3, vaultable: true },
 	{ id: 'lowWallD', kind: 'wall', x: 2.0, z: 9.6, w: 1.8, h: 0.95, d: 0.3, yaw: 0.1, vaultable: true },
-	{ id: 'crateA', kind: 'wall', x: - 6.2, z: 0.5, w: 1.0, h: 1.0, d: 0.9, yaw: 0.35, vaultable: true },
-	{ id: 'crateB', kind: 'wall', x: 0.8, z: - 10.0, w: 0.9, h: 1.1, d: 0.9, yaw: - 0.5, vaultable: true },
+	{ id: 'crateA', kind: 'wall', look: 'crate', x: - 6.2, z: 0.5, w: 1.0, h: 1.0, d: 0.9, yaw: 0.35, vaultable: true },
+	{ id: 'crateB', kind: 'wall', look: 'crate', x: 0.8, z: - 10.0, w: 0.9, h: 1.1, d: 0.9, yaw: - 0.5, vaultable: true },
 	{ id: 'barricade', kind: 'panel', x: 4.6, z: 7.0, w: 2.4, h: 1.5, d: 0.04, yaw: 0.3 },
 	{ id: 'barricadeB', kind: 'panel', x: - 5.2, z: 6.2, w: 2.0, h: 1.5, d: 0.04, yaw: - 0.35 },
 	{ id: 'barricadeC', kind: 'panel', x: - 3.6, z: - 9.6, w: 2.4, h: 1.5, d: 0.04, yaw: 0.15 },
@@ -122,7 +122,7 @@ export function buildColliders( mode = 'match' ) {
 		// `home` is where the board stands. range.js moves `center` with the board, and parks it out of reach while the board is down.
 		if ( o.kind === 'target' ) out.push( { id: o.id, kind: o.kind, label: o.label, type: 'box', center: { x: o.x, y: y + o.lift + o.h / 2, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plastic', vaultable: false, size: [ o.w, o.h, o.d ], lift: o.lift, rail: o.rail ?? 0, speed: o.speed ?? 0, stay: !! o.stay, home: { x: o.x, y: y + o.lift + o.h / 2, z: o.z, ground: y } } );
 		else if ( o.kind === 'bunker' ) out.push( { id: o.id, kind: o.kind, type: 'cyl', center: { x: o.x, y: y - 0.03, z: o.z }, radius: o.radius, height: o.height, surface: 'vinyl', soft: true, color: o.color } );
-		else out.push( { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: y + o.h / 2 - 0.02, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plywood', vaultable: !! o.vaultable, size: [ o.w, o.h, o.d ] } );
+		else out.push( { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: y + o.h / 2 - 0.02, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plywood', vaultable: !! o.vaultable, look: o.look, size: [ o.w, o.h, o.d ] } );
 
 	}
 

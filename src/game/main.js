@@ -46,6 +46,7 @@ import { createAmmo } from './ammo.js';
 import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 import { LOCAL_ID } from './prepare.js';
+import { createVaultHint } from './vaultHint.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
@@ -100,6 +101,8 @@ export async function play( mode, prepared ) {
 	// clock keep the round live, so the marker fires as in a match.
 	if ( solo ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
 	const range = mode === 'range' ? createRange( { bus, colliders, localId: you.id } ) : null;
+	// "Space: vault" on the HUD while a vaultable cover is in reach ahead.
+	const vaultHint = createVaultHint( { bus, world, colliders, playerId: you.id } );
 	// A board that rises again is a clean board.
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
@@ -255,6 +258,7 @@ export async function play( mode, prepared ) {
 		const hopper = you.mannequin.markerModel?.hopper;
 		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
+		vaultHint.update( live && you.alive ? you.mover.state : { mode: 'off' }, you.mover.params );
 
 		// Bots: same mover, same marker, their own eyes.
 		for ( const { player: p, brain } of bots ) {

@@ -4,6 +4,7 @@
 //   hitAdjudicated     a short line for the shooter (hit, or bounce: no hit)
 //   playerEliminated   a full-width banner for the local player, a short
 //                      line for the others
+//   vaultHintChanged   "Space: vault", in the yellow of the bumpers
 
 export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
@@ -25,6 +26,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="notice" style="display:none;position:absolute;left:50%;top:56px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.6);color:#f4e8c8;font:13px/1.4 system-ui,sans-serif;text-align:center"></div>
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
 		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch, hold it 1 s to lie down. Press again or run to get up. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
+		<div class="vault" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Space: vault</div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
@@ -62,6 +64,8 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	const clock = ( t ) => `${ Math.floor( t / 60 ) }:${ String( Math.floor( t % 60 ) ).padStart( 2, '0' ) }`;
 	const showPrank = () => { score.textContent = `${ clock( prank.left ) }   ${ prank.marked ? 'Car painted. Get home, where you started.' : 'Put paint on the mayor\'s car, then get home.' }   Ball: ${ prank.ball } (B)`; };
 	const offs = [
+		// vaultHint.js: a vaultable cover in reach ahead.
+		bus.on( 'vaultHintChanged', ( e ) => { if ( e.playerId === localId ) q( '.vault' ).style.display = e.colliderId ? '' : 'none'; } ),
 		bus.on( 'ammoChanged', ( e ) => { if ( e.playerId === localId ) { load = e; showAmmo(); } } ),
 		// SPLAT!, the outing (prank.js, splat.js): the target and the clock on
 		// the score line, the mayor's words and what happens in the feed, the
