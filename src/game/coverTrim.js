@@ -6,6 +6,9 @@
 //   crate      dark stained battens on the four upright corners.
 //   panel      a galvanised steel channel over the top and both sides: a
 //              tall barricade is framed in grey and has no yellow.
+//   coping    the village's garden walls: a pale stone slab on the top,
+//              a little wider than the brick. On the street it is the sign
+//              of a wall to vault; a bumper would not belong there.
 // The trims sit on the edges, half in the board, so they add about a
 // centimetre to what is drawn and nothing to the collider. They take no
 // paint: a ball that breaks there marks the board just under them.
@@ -18,7 +21,11 @@ export const TRIM = {
 	bumper: { radius: 0.024, color: 0xe8b419, roughness: 0.62 },
 	batten: { size: 0.05, color: 0x4a3524, roughness: 0.8 },
 	channel: { size: 0.03, lip: 0.012, color: 0x9ea3a6, roughness: 0.38, metalness: 0.9 },
+	coping: { height: 0.05, over: 0.03, color: 0xc9c1af, roughness: 0.85 },
 };
+
+/** A box with rounded edges, for small parts. r is held under half the thinnest side. */
+export const roundedBox = ( w, h, d, r = 0.008 ) => new RoundedBoxGeometry( w, h, d, 2, Math.min( r, 0.45 * Math.min( w, h, d ) ) );
 
 let shared = null;
 function materials() {
@@ -27,6 +34,7 @@ function materials() {
 		bumper: new THREE.MeshStandardNodeMaterial( { color: TRIM.bumper.color, roughness: TRIM.bumper.roughness } ),
 		batten: new THREE.MeshStandardNodeMaterial( { color: TRIM.batten.color, roughness: TRIM.batten.roughness } ),
 		channel: new THREE.MeshStandardNodeMaterial( { color: TRIM.channel.color, roughness: TRIM.channel.roughness, metalness: TRIM.channel.metalness } ),
+		coping: new THREE.MeshStandardNodeMaterial( { color: TRIM.coping.color, roughness: TRIM.coping.roughness } ),
 	};
 	return shared;
 
@@ -86,5 +94,15 @@ export function trimCover( mesh, c ) {
 	}
 
 	return added;
+
+}
+
+/** The stone coping of a garden wall, on the top of `mesh` (size c.size). */
+export function copeWall( mesh, c ) {
+
+	const [ w, h, d ] = c.size, T = TRIM.coping;
+	// Most of it in the brick: it shows 1 cm above the collider's top.
+	piece( mesh, roundedBox( w + 2 * T.over, T.height, d + T.over, 0.012 ), materials().coping, 0, h / 2 + 0.01 - T.height / 2, 0 );
+	return [ 'coping' ];
 
 }

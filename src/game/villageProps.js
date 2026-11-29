@@ -24,6 +24,8 @@ import { uv, vec2, vec3, float, mix, smoothstep, abs, positionWorld } from 'thre
 import { createMaterial } from 'infinitex';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
+import { roundEdges } from '../geo/bevel.js';
+import { trimCover, copeWall, roundedBox } from './coverTrim.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { wearOutdoors, aboveGround } from './wear.js';
@@ -38,19 +40,20 @@ const PLANKS = { family: 'wood', intent: 'weathered pine planks of a garden shed
 const plastic = ( color, intent, roughness = 0.45 ) => ( { family: 'plastic', intent, color, roughness, orange_peel: 0.25, scratches: 0.35, scuffs: 0.3, dust: 0.35 } );
 
 // Per kind: the matter, how paint behaves on it, metres per texel wanted,
-// and the largest side of its paint layer in texels (1024 when not given).
+// the largest side of its paint layer in texels (1024 when not given), and
+// the radius its edges are rounded to (geo/bevel.js): a car is all curves.
 const KINDS = {
-	house: { spec: PLASTER, profile: 'concrete', texel: 0.012, cap: 768 },
-	garage: { spec: PLASTER, profile: 'concrete', texel: 0.008 },
-	gardenWall: { spec: BRICK, profile: 'concrete', texel: 0.008 },
-	stoneWall: { spec: BRICK, profile: 'concrete', texel: 0.03, cap: 512 },
-	slab: { spec: CONCRETE, profile: 'concrete', texel: 0.006 },
-	roadPatch: { spec: ASPHALT, profile: 'concrete', texel: 0.008 },
-	bin: { spec: plastic( '#2f6b3a', 'green wheeled household bin' ), profile: 'plastic', texel: 0.004 },
-	car: { spec: { ...plastic( '#14284a', 'spotless dark blue car paint, clear coated', 0.14 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0.1 }, profile: 'plastic', texel: 0.005 },
-	carCabin: { spec: { ...plastic( '#0c0f14', 'dark tinted car glass', 0.06 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0 }, profile: 'plastic', texel: 0.005 },
-	shed: { spec: PLANKS, profile: 'plywood', texel: 0.008 },
-	crate: { spec: PLANKS, profile: 'plywood', texel: 0.004 },
+	house: { spec: PLASTER, profile: 'concrete', texel: 0.012, cap: 768, round: 0.03 },
+	garage: { spec: PLASTER, profile: 'concrete', texel: 0.008, round: 0.03 },
+	gardenWall: { spec: BRICK, profile: 'concrete', texel: 0.008, round: 0.02 },
+	stoneWall: { spec: BRICK, profile: 'concrete', texel: 0.03, cap: 512, round: 0.03 },
+	slab: { spec: CONCRETE, profile: 'concrete', texel: 0.006, round: 0.015 },
+	roadPatch: { spec: ASPHALT, profile: 'concrete', texel: 0.008, round: 0.01 },
+	bin: { spec: plastic( '#2f6b3a', 'green wheeled household bin' ), profile: 'plastic', texel: 0.004, round: 0.04 },
+	car: { spec: { ...plastic( '#14284a', 'spotless dark blue car paint, clear coated', 0.14 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0.1 }, profile: 'plastic', texel: 0.005, round: 0.07 },
+	carCabin: { spec: { ...plastic( '#0c0f14', 'dark tinted car glass', 0.06 ), dust: 0, scuffs: 0, scratches: 0.05, orange_peel: 0 }, profile: 'plastic', texel: 0.005, round: 0.05 },
+	shed: { spec: PLANKS, profile: 'plywood', texel: 0.008, round: 0.02 },
+	crate: { spec: PLANKS, profile: 'plywood', texel: 0.004, round: 0.015 },
 };
 
 /** The dress of the street's ground, for createGround( { site } ). */
@@ -88,7 +91,7 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 
 		const [ w, h ] = c.size, g = new THREE.Group();
 		g.position.set( c.center.x, c.center.y, c.center.z );
-		for ( const sx of [ - 1, 1 ] ) part( g, new THREE.BoxGeometry( 0.045, h, 0.07 ), wood, sx * w / 2, 0, 0 );
+		for ( const sx of [ - 1, 1 ] ) part( g, roundedBox( 0.045, h, 0.07 ), wood, sx * w / 2, 0, 0 );
 		for ( let y = - h / 2 + 0.28; y < h / 2 - 0.1; y += 0.28 ) part( g, new THREE.CylinderGeometry( 0.017, 0.017, w, 8 ), wood, 0, y, 0 ).rotation.z = Math.PI / 2;
 		g.name = c.id;
 		group.add( g );
@@ -101,7 +104,7 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 	function hedge( c ) {
 
 		const [ w, h, d ] = c.size, count = Math.round( 900 * ( w * h + d * h + w * d ) ), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3();
-		part( group, new THREE.BoxGeometry( w - 0.16, h - 0.1, d - 0.16 ), flat( 0x0b1a08, 1 ), c.center.x, c.center.y - 0.05, c.center.z ).castShadow = true;
+		part( group, roundedBox( w - 0.16, h - 0.1, d - 0.16 ), flat( 0x0b1a08, 1 ), c.center.x, c.center.y - 0.05, c.center.z ).castShadow = true;
 		const leaves = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.07, 0.045 ), leafMat, count );
 		let r = 7 + c.center.x * 13;
 		const rnd = () => ( ( r = ( r * 16807 + 11 ) % 2147483647 ) / 2147483647 + 1 ) % 1;
@@ -147,9 +150,13 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 		const ix = createMaterial( { ...K.spec, seed: seed ++ }, { coords: coords() } );
 		if ( c.kind !== 'car' && c.kind !== 'carCabin' ) wearOutdoors( ix.material, aboveGround( h / 2 ), { seed } );
 		applyPaint( ix, layer, { coords: coords(), profile: K.profile, mud: true } );
+		roundEdges( ix.material, c.size, K.round );
 		const mesh = part( group, box.geometry, ix.material, c.center.x, c.center.y, c.center.z );
 		mesh.rotation.y = c.yaw;
 		mesh.name = c.id;
+		// A wall that can be vaulted wears a stone coping; a crate, battens.
+		if ( c.vaultable ) copeWall( mesh, c );
+		if ( c.kind === 'crate' ) trimCover( mesh, { ...c, vaultable: false, look: 'crate' } );
 		paintables[ c.id ] = new Paintable( { name: c.id, mesh, layer, painter, surface: c.surface } );
 
 		// Decor on the box, in its own frame. The street is at -X for the mayor's side, +X for the neighbour's.
@@ -158,23 +165,23 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 
 			// A pitched roof with eaves, its ridge along the street.
 			const rise = 1.6, over = 0.35, shape = new THREE.Shape( [ new THREE.Vector2( - w / 2 - over, 0 ), new THREE.Vector2( w / 2 + over, 0 ), new THREE.Vector2( 0, rise ) ] );
-			const roof = part( mesh, new THREE.ExtrudeGeometry( shape, { depth: d + 2 * over, bevelEnabled: false } ), tiles, 0, h / 2, - d / 2 - over );
+			const roof = part( mesh, new THREE.ExtrudeGeometry( shape, { depth: d + 2 * over, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 } ), tiles, 0, h / 2, - d / 2 - over );
 			roof.name = 'roof';
 			for ( const [ z, y, ww, hh, mat ] of [ [ - d * 0.28, 0.3, 1.0, 1.2, glass ], [ d * 0.28, 0.3, 1.0, 1.2, glass ], [ - d * 0.28, 2.6 - h / 2 + 0.6, 0.9, 1.1, glass ], [ d * 0.28, 2.6 - h / 2 + 0.6, 0.9, 1.1, glass ], [ 0, - h / 2 + 1.05, 0.95, 2.05, door ] ] ) {
 
-				part( mesh, new THREE.BoxGeometry( 0.06, hh + 0.12, ww + 0.12 ), frame, side * ( w / 2 + 0.005 ), y, z );
-				part( mesh, new THREE.BoxGeometry( 0.08, hh, ww ), mat, side * ( w / 2 + 0.01 ), y, z );
+				part( mesh, roundedBox( 0.06, hh + 0.12, ww + 0.12 ), frame, side * ( w / 2 + 0.005 ), y, z );
+				part( mesh, roundedBox( 0.08, hh, ww ), mat, side * ( w / 2 + 0.01 ), y, z );
 
 			}
 
 		} else if ( c.kind === 'garage' ) {
 
-			part( mesh, new THREE.BoxGeometry( 0.06, h * 0.82, d * 0.6 ), steel, side * ( w / 2 + 0.01 ), - h * 0.09, 0 );
-			part( mesh, new THREE.BoxGeometry( w + 0.16, 0.08, d + 0.16 ), flat( 0x55534e, 0.9 ), 0, h / 2 + 0.03, 0 ).name = 'roofEdge';
+			part( mesh, roundedBox( 0.06, h * 0.82, d * 0.6 ), steel, side * ( w / 2 + 0.01 ), - h * 0.09, 0 );
+			part( mesh, roundedBox( w + 0.16, 0.08, d + 0.16 ), flat( 0x55534e, 0.9 ), 0, h / 2 + 0.03, 0 ).name = 'roofEdge';
 
 		} else if ( c.kind === 'bin' ) {
 
-			part( mesh, new THREE.BoxGeometry( w + 0.05, 0.05, d + 0.07 ), flat( 0x24552e, 0.5 ), 0, h / 2 + 0.02, 0 );
+			part( mesh, roundedBox( w + 0.05, 0.05, d + 0.07 ), flat( 0x24552e, 0.5 ), 0, h / 2 + 0.02, 0 );
 			for ( const sx of [ - 1, 1 ] ) part( mesh, new THREE.CylinderGeometry( 0.1, 0.1, 0.05, 14 ), rubber, sx * ( w / 2 - 0.02 ), - h / 2 + 0.1, d / 2 - 0.05 ).rotation.z = Math.PI / 2;
 
 		} else if ( c.kind === 'car' ) {
@@ -186,7 +193,7 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 
 			}
 
-			for ( const sx of [ - 1, 1 ] ) for ( const [ sz, col ] of [ [ - 1, 0xf2f0e4 ], [ 1, 0x8e1410 ] ] ) part( mesh, new THREE.BoxGeometry( 0.34, 0.12, 0.03 ), flat( col, 0.2 ), sx * ( w / 2 - 0.3 ), 0.08, sz * ( d / 2 + 0.005 ) );
+			for ( const sx of [ - 1, 1 ] ) for ( const [ sz, col ] of [ [ - 1, 0xf2f0e4 ], [ 1, 0x8e1410 ] ] ) part( mesh, roundedBox( 0.34, 0.12, 0.03 ), flat( col, 0.2 ), sx * ( w / 2 - 0.3 ), 0.08, sz * ( d / 2 + 0.005 ) );
 
 		}
 
