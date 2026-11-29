@@ -1,0 +1,953 @@
+{
+ "pass": false,
+ "failed": [
+  "ground_lock:Run",
+  "ground_lock:Walk"
+ ],
+ "checks": [
+  {
+   "check": "clip_coverage:Idle",
+   "pass": true,
+   "metrics": {
+    "coverage_pct": 100.0
+   },
+   "thresholds": {
+    "coverage_pct": {
+     "min": 80.0
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "anim_lib.coverage",
+   "at": "2026-11-29 16:17:40"
+  },
+  {
+   "check": "clip_coverage:Run",
+   "pass": true,
+   "metrics": {
+    "coverage_pct": 100.0
+   },
+   "thresholds": {
+    "coverage_pct": {
+     "min": 80.0
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "anim_lib.coverage",
+   "at": "2026-11-29 16:17:43"
+  },
+  {
+   "check": "clip_coverage:Walk",
+   "pass": true,
+   "metrics": {
+    "coverage_pct": 100.0
+   },
+   "thresholds": {
+    "coverage_pct": {
+     "min": 80.0
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "anim_lib.coverage",
+   "at": "2026-11-29 16:17:46"
+  },
+  {
+   "check": "deformation:Idle",
+   "pass": true,
+   "metrics": {
+    "p05_ratio": 0.61,
+    "crushed_pct": 0.15,
+    "worst_frame": 30
+   },
+   "thresholds": {
+    "crushed_pct": {
+     "max": 1.5
+    },
+    "p05_ratio": {
+     "min": 0.4
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_mesh.deformation_report",
+   "at": "2026-11-29 16:17:46"
+  },
+  {
+   "check": "deformation:Run",
+   "pass": true,
+   "metrics": {
+    "p05_ratio": 0.51,
+    "crushed_pct": 0.46,
+    "worst_frame": 9
+   },
+   "thresholds": {
+    "crushed_pct": {
+     "max": 1.5
+    },
+    "p05_ratio": {
+     "min": 0.4
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_mesh.deformation_report",
+   "at": "2026-11-29 16:17:46"
+  },
+  {
+   "check": "deformation:Walk",
+   "pass": true,
+   "metrics": {
+    "p05_ratio": 0.63,
+    "crushed_pct": 0.2,
+    "worst_frame": 12
+   },
+   "thresholds": {
+    "crushed_pct": {
+     "max": 1.5
+    },
+    "p05_ratio": {
+     "min": 0.4
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_mesh.deformation_report",
+   "at": "2026-11-29 16:17:46"
+  },
+  {
+   "check": "foot_slide:Idle",
+   "pass": true,
+   "metrics": {
+    "slide_cm": 4.27,
+    "slide_mean_cm": 3.4,
+    "stances": 2,
+    "root_motion": false,
+    "loop": true,
+    "belt_cm_s": 1.4,
+    "worst_foot": "r",
+    "worst_frame": 24
+   },
+   "thresholds": {
+    "slide_cm": {
+     "max": 6.0
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_footslide.foot_slide_report",
+   "at": "2026-11-29 16:17:47"
+  },
+  {
+   "check": "foot_slide:Run",
+   "pass": true,
+   "metrics": {
+    "slide_cm": 1.09,
+    "slide_mean_cm": 1.09,
+    "stances": 1,
+    "root_motion": false,
+    "loop": true,
+    "belt_cm_s": 510.1,
+    "worst_foot": "r",
+    "worst_frame": 13
+   },
+   "thresholds": {
+    "slide_cm": {
+     "max": 6.0
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_footslide.foot_slide_report",
+   "at": "2026-11-29 16:17:47"
+  },
+  {
+   "check": "foot_slide:Walk",
+   "pass": true,
+   "metrics": {
+    "slide_cm": 0.35,
+    "slide_mean_cm": 0.33,
+    "stances": 2,
+    "root_motion": false,
+    "loop": false,
+    "belt_cm_s": 145.6,
+    "worst_foot": "r",
+    "worst_frame": 21
+   },
+   "thresholds": {
+    "slide_cm": {}
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_footslide.foot_slide_report",
+   "at": "2026-11-29 16:17:47"
+  },
+  {
+   "check": "frame_jump",
+   "pass": true,
+   "metrics": {
+    "max_mean_rgb_diff": 6.34
+   },
+   "thresholds": {
+    "max_mean_rgb_diff": {
+     "max": 45.0
+    },
+    "warn_only": true
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0019.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0038.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0057.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0076.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0095.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0003.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0006.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0008.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0011.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0014.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0005.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0009.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0014.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0018.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0023.png"
+   ],
+   "tool": "animation_contact_sheet",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "ground_lock:Idle",
+   "pass": true,
+   "metrics": {
+    "sink_m": 0.0008,
+    "float_m": 0.0027,
+    "loop": true,
+    "ground_shift_m": 0.0
+   },
+   "thresholds": {
+    "max_gap_m": {
+     "max": 0.005
+    },
+    "sink_m": {
+     "max": 0.005
+    },
+    "float_m": {
+     "max": 0.005
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "qa.review_scene",
+   "at": "2026-11-29 16:17:41"
+  },
+  {
+   "check": "ground_lock:Run",
+   "pass": false,
+   "metrics": {
+    "sink_m": 0.0,
+    "float_m": 0.0978,
+    "loop": true,
+    "ground_shift_m": 0.0
+   },
+   "thresholds": {
+    "max_gap_m": {
+     "max": 0.005
+    },
+    "sink_m": {
+     "max": 0.005
+    },
+    "float_m": {
+     "max": 0.005
+    }
+   },
+   "failures": [
+    "float_m 0.0978 > 0.005"
+   ],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "qa.review_scene",
+   "at": "2026-11-29 16:17:43"
+  },
+  {
+   "check": "ground_lock:Walk",
+   "pass": false,
+   "metrics": {
+    "sink_m": 0.0,
+    "float_m": 0.0275,
+    "loop": true,
+    "ground_shift_m": 0.0
+   },
+   "thresholds": {
+    "max_gap_m": {
+     "max": 0.005
+    },
+    "sink_m": {
+     "max": 0.005
+    },
+    "float_m": {
+     "max": 0.005
+    }
+   },
+   "failures": [
+    "float_m 0.0275 > 0.005"
+   ],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "qa.review_scene",
+   "at": "2026-11-29 16:17:46"
+  },
+  {
+   "check": "pose_stretch:arms_forward",
+   "pass": true,
+   "metrics": {
+    "stretch_max": 1.64,
+    "stretch_p999": 1.36,
+    "over2_pct": 0.0,
+    "longest_edge": {
+     "mesh": "char1",
+     "ratio": 1.64,
+     "rest_cm": 2.63,
+     "posed_cm": 4.32,
+     "bones": [
+      "LeftShoulder",
+      "LeftShoulder"
+     ]
+    },
+    "worst_vertices": [
+     {
+      "mesh": "char1",
+      "vertex": 1962,
+      "ratio": 1.64,
+      "bone": "LeftShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1973,
+      "ratio": 1.64,
+      "bone": "LeftShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1968,
+      "ratio": 1.57,
+      "bone": "LeftShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1953,
+      "ratio": 1.57,
+      "bone": "Spine01"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1952,
+      "ratio": 1.57,
+      "bone": "Spine01"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1969,
+      "ratio": 1.57,
+      "bone": "LeftShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2591,
+      "ratio": 1.47,
+      "bone": "LeftShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2589,
+      "ratio": 1.47,
+      "bone": "Spine01"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 3931,
+      "ratio": 1.44,
+      "bone": "Spine01"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2320,
+      "ratio": 1.44,
+      "bone": "RightShoulder"
+     }
+    ],
+    "renders": [
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/arms_forward/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/arms_forward/left.png"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_poses.pose_test",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "pose_stretch:arms_up",
+   "pass": true,
+   "metrics": {
+    "stretch_max": 3.23,
+    "stretch_p999": 2.65,
+    "over2_pct": 0.402,
+    "longest_edge": {
+     "mesh": "char1",
+     "ratio": 3.23,
+     "rest_cm": 5.55,
+     "posed_cm": 17.91,
+     "bones": [
+      "RightArm",
+      "Hips"
+     ]
+    },
+    "worst_vertices": [
+     {
+      "mesh": "char1",
+      "vertex": 4211,
+      "ratio": 3.23,
+      "bone": "Hips"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 4212,
+      "ratio": 3.23,
+      "bone": "Hips"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 3876,
+      "ratio": 3.23,
+      "bone": "RightArm"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 3875,
+      "ratio": 3.23,
+      "bone": "RightArm"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2608,
+      "ratio": 3.19,
+      "bone": "LeftArm"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2455,
+      "ratio": 3.19,
+      "bone": "Hips"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2609,
+      "ratio": 3.03,
+      "bone": "LeftArm"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2598,
+      "ratio": 3.03,
+      "bone": "Spine02"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2600,
+      "ratio": 3.03,
+      "bone": "Spine02"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2459,
+      "ratio": 2.93,
+      "bone": "LeftArm"
+     }
+    ],
+    "renders": [
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/arms_up/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/arms_up/left.png"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_poses.pose_test",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "pose_stretch:head_turn",
+   "pass": true,
+   "metrics": {
+    "stretch_max": 2.69,
+    "stretch_p999": 1.87,
+    "over2_pct": 0.066,
+    "longest_edge": {
+     "mesh": "char1",
+     "ratio": 2.69,
+     "rest_cm": 0.68,
+     "posed_cm": 1.82,
+     "bones": [
+      "RightShoulder",
+      "RightShoulder"
+     ]
+    },
+    "worst_vertices": [
+     {
+      "mesh": "char1",
+      "vertex": 2069,
+      "ratio": 2.69,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2065,
+      "ratio": 2.69,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2078,
+      "ratio": 2.63,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2063,
+      "ratio": 2.63,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2210,
+      "ratio": 2.43,
+      "bone": "Head"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2064,
+      "ratio": 2.43,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2209,
+      "ratio": 2.43,
+      "bone": "Head"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2089,
+      "ratio": 2.41,
+      "bone": "RightShoulder"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1752,
+      "ratio": 2.18,
+      "bone": "Head"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 1751,
+      "ratio": 2.18,
+      "bone": "Head"
+     }
+    ],
+    "renders": [
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/head_turn/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/head_turn/left.png"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_poses.pose_test",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "pose_stretch:step_left",
+   "pass": true,
+   "metrics": {
+    "stretch_max": 1.79,
+    "stretch_p999": 1.43,
+    "over2_pct": 0.0,
+    "longest_edge": {
+     "mesh": "char1",
+     "ratio": 1.79,
+     "rest_cm": 2.86,
+     "posed_cm": 5.1,
+     "bones": [
+      "LeftUpLeg",
+      "LeftUpLeg"
+     ]
+    },
+    "worst_vertices": [
+     {
+      "mesh": "char1",
+      "vertex": 5822,
+      "ratio": 1.79,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5826,
+      "ratio": 1.79,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5950,
+      "ratio": 1.79,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5953,
+      "ratio": 1.79,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6649,
+      "ratio": 1.61,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6648,
+      "ratio": 1.61,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6852,
+      "ratio": 1.61,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6853,
+      "ratio": 1.61,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2608,
+      "ratio": 1.51,
+      "bone": "LeftArm"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 2455,
+      "ratio": 1.51,
+      "bone": "Hips"
+     }
+    ],
+    "renders": [
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_left/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_left/left.png"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_poses.pose_test",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "pose_stretch:step_right",
+   "pass": true,
+   "metrics": {
+    "stretch_max": 1.82,
+    "stretch_p999": 1.39,
+    "over2_pct": 0.0,
+    "longest_edge": {
+     "mesh": "char1",
+     "ratio": 1.82,
+     "rest_cm": 1.51,
+     "posed_cm": 2.74,
+     "bones": [
+      "RightUpLeg",
+      "RightUpLeg"
+     ]
+    },
+    "worst_vertices": [
+     {
+      "mesh": "char1",
+      "vertex": 6864,
+      "ratio": 1.82,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6775,
+      "ratio": 1.82,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6773,
+      "ratio": 1.82,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6867,
+      "ratio": 1.82,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5863,
+      "ratio": 1.64,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5742,
+      "ratio": 1.64,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5858,
+      "ratio": 1.55,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 5654,
+      "ratio": 1.55,
+      "bone": "LeftUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6776,
+      "ratio": 1.5,
+      "bone": "RightUpLeg"
+     },
+     {
+      "mesh": "char1",
+      "vertex": 6858,
+      "ratio": 1.5,
+      "bone": "RightUpLeg"
+     }
+    ],
+    "renders": [
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_right/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_right/left.png"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_poses.pose_test",
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "check": "stretch:Idle",
+   "pass": true,
+   "metrics": {
+    "stretch_p999": 1.85,
+    "stretch_max": 2.43,
+    "over2_pct": 0.061,
+    "worst_frame": 46,
+    "worst_mesh": "char1",
+    "worst_bones": [
+     "LeftShoulder",
+     "LeftShoulder"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_stretch.stretch_report",
+   "at": "2026-11-29 16:17:47"
+  },
+  {
+   "check": "stretch:Run",
+   "pass": true,
+   "metrics": {
+    "stretch_p999": 2.29,
+    "stretch_max": 3.72,
+    "over2_pct": 0.209,
+    "worst_frame": 0,
+    "worst_mesh": "char1",
+    "worst_bones": [
+     "RightToeBase",
+     "RightToeBase"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_stretch.stretch_report",
+   "at": "2026-11-29 16:17:47"
+  },
+  {
+   "check": "stretch:Walk",
+   "pass": true,
+   "metrics": {
+    "stretch_p999": 1.63,
+    "stretch_max": 3.22,
+    "over2_pct": 0.055,
+    "worst_frame": 8,
+    "worst_mesh": "char1",
+    "worst_bones": [
+     "RightToeBase",
+     "RightToeBase"
+    ]
+   },
+   "thresholds": {
+    "stretch_p999": {
+     "max": 6.5
+    },
+    "stretch_max": {
+     "max": 20.0
+    },
+    "over2_pct": {
+     "max": 2.5
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ],
+   "tool": "bp_stretch.stretch_report",
+   "at": "2026-11-29 16:17:47"
+  }
+ ]
+}

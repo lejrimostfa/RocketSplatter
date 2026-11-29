@@ -1,0 +1,103 @@
+{
+ "check": "pose_stretch:step_left",
+ "pass": true,
+ "metrics": {
+  "stretch_max": 1.79,
+  "stretch_p999": 1.43,
+  "over2_pct": 0.0,
+  "longest_edge": {
+   "mesh": "char1",
+   "ratio": 1.79,
+   "rest_cm": 2.86,
+   "posed_cm": 5.1,
+   "bones": [
+    "LeftUpLeg",
+    "LeftUpLeg"
+   ]
+  },
+  "worst_vertices": [
+   {
+    "mesh": "char1",
+    "vertex": 5822,
+    "ratio": 1.79,
+    "bone": "LeftUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 5826,
+    "ratio": 1.79,
+    "bone": "LeftUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 5950,
+    "ratio": 1.79,
+    "bone": "LeftUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 5953,
+    "ratio": 1.79,
+    "bone": "LeftUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 6649,
+    "ratio": 1.61,
+    "bone": "RightUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 6648,
+    "ratio": 1.61,
+    "bone": "RightUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 6852,
+    "ratio": 1.61,
+    "bone": "RightUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 6853,
+    "ratio": 1.61,
+    "bone": "RightUpLeg"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2608,
+    "ratio": 1.51,
+    "bone": "LeftArm"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2455,
+    "ratio": 1.51,
+    "bone": "Hips"
+   }
+  ],
+  "renders": [
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_left/front.png",
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/poses/step_left/left.png"
+  ]
+ },
+ "thresholds": {
+  "stretch_p999": {
+   "max": 6.5
+  },
+  "stretch_max": {
+   "max": 20.0
+  },
+  "over2_pct": {
+   "max": 2.5
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_poses.pose_test",
+ "at": "2026-11-29 16:17:48"
+}

@@ -1,0 +1,43 @@
+{
+ "check": "frame_jump",
+ "pass": true,
+ "metrics": {
+  "max_mean_rgb_diff": 6.32
+ },
+ "thresholds": {
+  "max_mean_rgb_diff": {
+   "max": 45.0
+  },
+  "warn_only": true
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0000.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0012.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0024.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0035.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0047.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Idle/f_0059.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0000.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0019.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0038.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0058.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0077.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/LookAround/f_0096.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0000.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0003.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0006.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0008.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0011.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Run/f_0014.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0000.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0005.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0009.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0014.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0018.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/clips/Walk/f_0023.png"
+ ],
+ "tool": "animation_contact_sheet",
+ "at": "2026-11-29 16:18:10"
+}

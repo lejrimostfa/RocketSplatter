@@ -1,0 +1,33 @@
+{
+ "check": "stretch:Idle",
+ "pass": true,
+ "metrics": {
+  "stretch_p999": 2.38,
+  "stretch_max": 2.87,
+  "over2_pct": 0.314,
+  "worst_frame": 20,
+  "worst_mesh": "char1",
+  "worst_bones": [
+   "RightArm",
+   "Hips"
+  ]
+ },
+ "thresholds": {
+  "stretch_p999": {
+   "max": 6.5
+  },
+  "stretch_max": {
+   "max": 20.0
+  },
+  "over2_pct": {
+   "max": 2.5
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_stretch.stretch_report",
+ "at": "2026-11-29 16:18:08"
+}

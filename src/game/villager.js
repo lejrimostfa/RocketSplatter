@@ -1,0 +1,108 @@
+// A villager's visible body: a rigged person from Meshy
+// (assets/generated/mayor) with four clips, played by speed and mood.
+// The mayor keeps his player (mover, hidden mannequin for hit capsules and
+// paint, brain). This body only follows him: it stands where he stands,
+// turns where he faces and picks a clip:
+//   Idle        standing still, calm (UAL Idle_Loop retargeted)
+//   LookAround  standing still while he searches or looks round
+//   Walk, Run   moving; the clip's pace follows his speed
+// A police officer would keep the paintball body and its stance.
+// Event bus: listens to adultNoticed { adultId, type: 'modeChanged', mode }
+// for the mood. Emits nothing.
+
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+
+// Speeds at which the clips look right, in m/s, measured in Blender from
+// how far a planted foot slides back per step: Walk 1.46, Run 2.6 to 3.2.
+const WALK_PACE = 1.4, RUN_PACE = 3.0;
+// Above MOVE_FROM he walks, above RUN_FROM he runs. His routine pace
+// (2.2 m/s) stays a brisk walk.
+const MOVE_FROM = 0.2, RUN_FROM = 2.6;
+const FADE = 0.3;
+// Moods in which a still mayor looks round instead of waiting.
+const LOOKING = new Set( [ 'search', 'investigate', 'curious' ] );
+
+let cache = null;
+
+/** Loads the GLB once. @returns {Promise<{ scene, animations }>} */
+export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/mayor.glb` ) {
+
+	cache ??= new GLTFLoader().loadAsync( url ).then( ( gltf ) => {
+
+		// The clips move in place: the mover moves him. Any forward drift of
+		// the hips is taken out so the feet do not run ahead of the body.
+		for ( const clip of gltf.animations ) for ( const tr of clip.tracks ) {
+
+			if ( ! /hips\.position$/i.test( tr.name ) ) continue;
+			const v = tr.values, x0 = v[ 0 ], z0 = v[ 2 ];
+			for ( let i = 0; i < v.length; i += 3 ) { v[ i ] = x0; v[ i + 2 ] = z0; }
+
+		}
+
+		return gltf;
+
+	} );
+	return cache;
+
+}
+
+/**
+ * @param {object} o
+ * @param {THREE.Scene} o.scene
+ * @param {object} o.bus
+ * @param {string} o.adultId   the adult whose moods this body shows
+ * @param {object} o.gltf      from loadVillager()
+ * @param {number} [o.height]  standing height in metres
+ */
+export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76 } ) {
+
+	const root = new THREE.Group();
+	const model = cloneSkinned( gltf.scene );
+	model.traverse( ( m ) => { if ( m.isMesh ) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } } );
+	// The export is grounded; its size is set to the stated height.
+	const box = new THREE.Box3().setFromObject( model ), h = box.max.y - box.min.y;
+	if ( h > 0.1 ) model.scale.setScalar( height / h );
+	model.position.y = - box.min.y * model.scale.y;
+	// The model faces +Z; the game's yaw 0 faces -Z.
+	model.rotation.y = Math.PI;
+	root.add( model );
+	scene.add( root );
+
+	const mixer = new THREE.AnimationMixer( model );
+	const actions = {};
+	for ( const clip of gltf.animations ) actions[ clip.name ] = mixer.clipAction( clip );
+	let current = null, mood = 'routine';
+	const play = ( name ) => {
+
+		const next = actions[ name ] ?? actions.Idle;
+		if ( ! next || next === current ) return;
+		next.reset().setEffectiveWeight( 1 ).fadeIn( FADE ).play();
+		current?.fadeOut( FADE );
+		current = next;
+
+	};
+	play( 'Idle' );
+
+	const off = bus.on( 'adultNoticed', ( e ) => { if ( e.adultId === adultId && e.type === 'modeChanged' ) mood = e.mode; } );
+
+	return {
+		root,
+		/** Follows the mover state. yaw: the way he faces (0 = -Z). */
+		update( dt, st, yaw ) {
+
+			const speed = Math.hypot( st.vel?.x ?? 0, st.vel?.z ?? 0 );
+			root.position.set( st.pos.x, st.pos.y, st.pos.z );
+			root.rotation.y = yaw;
+			if ( speed > RUN_FROM ) { play( 'Run' ); current.timeScale = THREE.MathUtils.clamp( speed / RUN_PACE, 0.8, 2 ); }
+			else if ( speed > MOVE_FROM ) { play( 'Walk' ); current.timeScale = THREE.MathUtils.clamp( speed / WALK_PACE, 0.5, 1.6 ); }
+			else { play( LOOKING.has( mood ) ? 'LookAround' : 'Idle' ); current.timeScale = 1; }
+			mixer.update( dt );
+
+		},
+		reset() { mood = 'routine'; },
+		dispose() { off?.(); mixer.stopAllAction(); root.removeFromParent(); },
+	};
+
+}

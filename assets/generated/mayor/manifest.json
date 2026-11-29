@@ -1,0 +1,340 @@
+{
+ "asset": "mayor",
+ "steps": [
+  {
+   "step": "00_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/concept.png",
+     "Character turnaround sheet of the mayor of a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, man in his late fifties, slightly heavy build, 1.76 m, short grey hair, clean shaven, glasses. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone, no hat. Bare hands, relaxed, fingers together, thumb apart. Navy blue two-piece suit, jacket buttoned, white shirt, a plain burgundy tie, a small tricolour sash is NOT worn. Grey trousers matching the jacket, brown leather shoes. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt. Even spacing with clear empty background between the views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--turnaround"
+    ],
+    "output": [
+     " \"model\": \"gpt-image-2.5-flare\",",
+     " \"prompt\": \"Character turnaround sheet of Character turnaround sheet of the mayor of a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, man in his late fifties, slightly heavy build, 1.76 m, short grey hair, clean shaven, glasses. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone, no hat. Bare hands, relaxed, fingers together, thumb apart. Navy blue two-piece suit, jacket buttoned, white shirt, a plain burgundy tie, a small tricolour sash is NOT worn. Grey trousers matching the jacket, brown leather shoes. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt. Even spacing with clear empty background between the views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. T-pose, arms straight out, fingers together. Even spacing with clear empty background between views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels. Clean stylized 3D render look, readable silhouettes.\",",
+     " \"size\": \"1536x1024\",",
+     " \"quality\": \"high\",",
+     " \"n\": 1,",
+     " \"images\": []",
+     "}",
+     "dry run: add --yes to call the API (billed per image token, see OpenAI pricing)"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-29 16:09:14"
+  },
+  {
+   "step": "01_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/concept.png",
+     "Character turnaround sheet of the mayor of a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, man in his late fifties, slightly heavy build, 1.76 m, short grey hair, clean shaven, glasses. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone, no hat. Bare hands, relaxed, fingers together, thumb apart. Navy blue two-piece suit, jacket buttoned, white shirt, a plain burgundy tie. Grey trousers matching the jacket, brown leather shoes. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt. Even spacing with clear empty background between the views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--turnaround"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-29 16:11:24"
+  },
+  {
+   "step": "02_concept",
+   "kind": "concept",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {},
+   "files": [
+    "concept.png",
+    "views/sheet.png"
+   ],
+   "at": "2026-11-29 16:11:50"
+  },
+  {
+   "step": "03_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 30.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "multi-image",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/views/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/views/left.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/views/back.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor/views/right.png",
+     "--apose",
+     "--pbr",
+     "--polycount",
+     "10000",
+     "--texture-refs",
+     "--remove-lighting",
+     "--name",
+     "mayor"
+    ],
+    "output": [
+     "PASS  right.png    framing    margin 4.4%, fill 91%",
+     "WARN  right.png    shadow     grey floor pixels 15%",
+     "PASS  all views    scale      height spread 0.1%, baseline spread 0.1%",
+     "PREFLIGHT PASS",
+     "model: meshy-7.1 (live spec enum for /v1/multi-image-to-3d: meshy-6, meshy-7, meshy-7.1)",
+     "multi-image: {\"ai_model\": \"meshy-7.1\", \"target_polycount\": 10000, \"topology\": \"triangle\", \"should_texture\": true, \"enable_pbr\": true, \"texture_resolution\": \"2k\", \"origin_at\": \"bottom\", \"should_remesh\": true, \"pose_mode\": \"a-pose\", \"name\": \"mayor\", \"remove_lighting\": true, \"image_urls\": \"<4 images>\", \"texture_image_urls\": \"<4 images>\"}",
+     "cost ~30 credits, balance 1134",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-29 16:11:56"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a227dc-e609-73fb-9a75-1ac6bf8ce960",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "mayor",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a227dc-e609-73fb-9a75-1ac6bf8ce960.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a227dc-e609-73fb-9a75-1ac6bf8ce960.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a227dc-e609-73fb-9a75-1ac6bf8ce960.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a227dc-e609-73fb-9a75-1ac6bf8ce960.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-11-29 16:14:42"
+  },
+  {
+   "step": "05_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 5.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "rig",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor",
+     "--task",
+     "01a227dc-e609-73fb-9a75-1ac6bf8ce960",
+     "--height",
+     "1.76"
+    ],
+    "output": [
+     "rig: {\"animation_type\": \"biped\", \"height_meters\": 1.76, \"input_task_id\": \"01a227dc-e609-73fb-9a75-1ac6bf8ce960\"}",
+     "cost ~5 credits, balance 1104",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-29 16:14:52"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a227df-9459-73ee-a56f-0aeaa5c2f5fa",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.76,
+    "input_task_id": "01a227dc-e609-73fb-9a75-1ac6bf8ce960"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-11-29 16:15:19"
+  },
+  {
+   "step": "07_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 3.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "animate",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor",
+     "--rig-task",
+     "01a227df-9459-73ee-a56f-0aeaa5c2f5fa",
+     "--actions",
+     "0"
+    ],
+    "output": [
+     "animate: {\"rig_task_id\": \"01a227df-9459-73ee-a56f-0aeaa5c2f5fa\", \"action_ids\": [0]}",
+     "cost ~3 credits, balance 1099",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-29 16:15:35"
+  },
+  {
+   "step": "02_animate",
+   "kind": "animate",
+   "task_id": "01a227e0-3ced-74bf-bd78-fc4d2924c52d",
+   "status": "SUCCEEDED",
+   "credits_estimate": 3,
+   "params": {
+    "rig_task_id": "01a227df-9459-73ee-a56f-0aeaa5c2f5fa",
+    "action_ids": [
+     0
+    ]
+   },
+   "files": [
+    "meshy/02_animate/animation_glb_url__Animation_Idle_withSkin.glb",
+    "meshy/02_animate/animation_fbx_url__Animation_Idle_withSkin.fbx"
+   ],
+   "at": "2026-11-29 16:15:49"
+  },
+  {
+   "step": "09_check",
+   "kind": "check",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "qa.review_scene",
+    "clips": 3,
+    "defects": 2
+   },
+   "files": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/02/report.json",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/02/sheet.png"
+   ],
+   "at": "2026-11-29 16:17:12"
+  },
+  {
+   "step": "10_check",
+   "kind": "check",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "qa.review_scene",
+    "clips": 3,
+    "defects": 2
+   },
+   "files": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/report.json",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/sheet.png"
+   ],
+   "at": "2026-11-29 16:17:48"
+  },
+  {
+   "step": "11_check",
+   "kind": "check",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "qa.review_scene",
+    "clips": 4,
+    "defects": 3
+   },
+   "files": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/report.json",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/sheet.png"
+   ],
+   "at": "2026-11-29 16:18:10"
+  },
+  {
+   "step": "12_check",
+   "kind": "check",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "qa.review_scene",
+    "clips": 1,
+    "defects": 1
+   },
+   "files": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/report.json",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/sheet.png"
+   ],
+   "at": "2026-11-29 16:19:02"
+  },
+  {
+   "step": "13_export",
+   "kind": "export",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {},
+   "files": [
+    "export/mayor.glb"
+   ],
+   "at": "2026-11-29 16:19:12"
+  }
+ ],
+ "pipeline": {
+  "kind": "asset",
+  "request": "realistic village mayor for SPLAT village mode, replaces the paintball bot body; normal idle and walk",
+  "created": "2026-11-29 16:09:13",
+  "iteration": 5,
+  "stages": {
+   "concept": {
+    "status": "pass",
+    "at": "2026-11-29 16:11:50",
+    "last_check": "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/01/report.json"
+   },
+   "clips": {
+    "last_check": "review/05/report.json",
+    "defects": "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/defects.json",
+    "status": "pass",
+    "at": "2026-11-29 16:19:12"
+   }
+  },
+  "decisions": [
+   {
+    "at": "2026-11-29 16:19:12",
+    "stage": "clips",
+    "choice": "repair artifact",
+    "why": "Meshy Idle turns round: kept as LookAround. UAL Idle_Loop retargeted with max_offset=90 (right forearm sat on the 60 deg threshold). Ground lock notes accepted: Idle sink 2.5 cm, Walk float 2.7 cm, Run float 9.5 cm in flight phase."
+   }
+  ]
+ }
+}

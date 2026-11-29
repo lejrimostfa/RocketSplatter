@@ -1,0 +1,47 @@
+{
+  "schema": "animation_contact_sheet_report.v1",
+  "frames": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0012.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0024.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0035.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0047.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0059.png"
+  ],
+  "frame_diff": [
+    {
+      "from": "f_0000.png",
+      "to": "f_0012.png",
+      "mean_rgb_diff": 1.617020318930041,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0012.png",
+      "to": "f_0024.png",
+      "mean_rgb_diff": 1.0501491769547326,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0024.png",
+      "to": "f_0035.png",
+      "mean_rgb_diff": 0.6590264917695473,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0035.png",
+      "to": "f_0047.png",
+      "mean_rgb_diff": 1.1857201646090536,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0047.png",
+      "to": "f_0059.png",
+      "mean_rgb_diff": 1.5196405606995886,
+      "clip": "Idle"
+    }
+  ],
+  "warnings": [],
+  "clips": [
+    "Idle"
+  ]
+}

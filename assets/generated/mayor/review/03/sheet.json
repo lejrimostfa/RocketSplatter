@@ -1,0 +1,121 @@
+{
+  "schema": "animation_contact_sheet_report.v1",
+  "frames": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0019.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0038.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0057.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0076.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Idle/f_0095.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0003.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0006.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0008.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0011.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Run/f_0014.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0000.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0005.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0009.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0014.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0018.png",
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/03/clips/Walk/f_0023.png"
+  ],
+  "frame_diff": [
+    {
+      "from": "f_0000.png",
+      "to": "f_0019.png",
+      "mean_rgb_diff": 2.334789737654321,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0019.png",
+      "to": "f_0038.png",
+      "mean_rgb_diff": 4.620004501028807,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0038.png",
+      "to": "f_0057.png",
+      "mean_rgb_diff": 5.452238297325103,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0057.png",
+      "to": "f_0076.png",
+      "mean_rgb_diff": 4.29634966563786,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0076.png",
+      "to": "f_0095.png",
+      "mean_rgb_diff": 3.9901781121399176,
+      "clip": "Idle"
+    },
+    {
+      "from": "f_0000.png",
+      "to": "f_0003.png",
+      "mean_rgb_diff": 5.806129115226337,
+      "clip": "Run"
+    },
+    {
+      "from": "f_0003.png",
+      "to": "f_0006.png",
+      "mean_rgb_diff": 6.073390560699589,
+      "clip": "Run"
+    },
+    {
+      "from": "f_0006.png",
+      "to": "f_0008.png",
+      "mean_rgb_diff": 4.377638888888889,
+      "clip": "Run"
+    },
+    {
+      "from": "f_0008.png",
+      "to": "f_0011.png",
+      "mean_rgb_diff": 4.845700874485597,
+      "clip": "Run"
+    },
+    {
+      "from": "f_0011.png",
+      "to": "f_0014.png",
+      "mean_rgb_diff": 6.34114904835391,
+      "clip": "Run"
+    },
+    {
+      "from": "f_0000.png",
+      "to": "f_0005.png",
+      "mean_rgb_diff": 5.427531507201646,
+      "clip": "Walk"
+    },
+    {
+      "from": "f_0005.png",
+      "to": "f_0009.png",
+      "mean_rgb_diff": 5.86606802983539,
+      "clip": "Walk"
+    },
+    {
+      "from": "f_0009.png",
+      "to": "f_0014.png",
+      "mean_rgb_diff": 5.6896540637860085,
+      "clip": "Walk"
+    },
+    {
+      "from": "f_0014.png",
+      "to": "f_0018.png",
+      "mean_rgb_diff": 4.404567901234568,
+      "clip": "Walk"
+    },
+    {
+      "from": "f_0018.png",
+      "to": "f_0023.png",
+      "mean_rgb_diff": 5.24917566872428,
+      "clip": "Walk"
+    }
+  ],
+  "warnings": [],
+  "clips": [
+    "Idle",
+    "Run",
+    "Walk"
+  ]
+}

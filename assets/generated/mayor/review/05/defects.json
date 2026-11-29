@@ -1,0 +1,18 @@
+{
+ "review": "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05",
+ "clips": [
+  "Idle"
+ ],
+ "defects": [
+  {
+   "check": "ground_lock:Idle",
+   "failures": [
+    "sink_m 0.025 > 0.005"
+   ],
+   "frame": null,
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ]
+  }
+ ]
+}

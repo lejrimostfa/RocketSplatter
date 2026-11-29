@@ -1,0 +1,103 @@
+{
+ "check": "pose_stretch:head_turn",
+ "pass": true,
+ "metrics": {
+  "stretch_max": 2.69,
+  "stretch_p999": 1.87,
+  "over2_pct": 0.066,
+  "longest_edge": {
+   "mesh": "char1",
+   "ratio": 2.69,
+   "rest_cm": 0.68,
+   "posed_cm": 1.82,
+   "bones": [
+    "RightShoulder",
+    "RightShoulder"
+   ]
+  },
+  "worst_vertices": [
+   {
+    "mesh": "char1",
+    "vertex": 2069,
+    "ratio": 2.69,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2065,
+    "ratio": 2.69,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2078,
+    "ratio": 2.63,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2063,
+    "ratio": 2.63,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2210,
+    "ratio": 2.43,
+    "bone": "Head"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2064,
+    "ratio": 2.43,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2209,
+    "ratio": 2.43,
+    "bone": "Head"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2089,
+    "ratio": 2.41,
+    "bone": "RightShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1752,
+    "ratio": 2.18,
+    "bone": "Head"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1751,
+    "ratio": 2.18,
+    "bone": "Head"
+   }
+  ],
+  "renders": [
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/02/poses/head_turn/front.png",
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/02/poses/head_turn/left.png"
+  ]
+ },
+ "thresholds": {
+  "stretch_p999": {
+   "max": 6.5
+  },
+  "stretch_max": {
+   "max": 20.0
+  },
+  "over2_pct": {
+   "max": 2.5
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_poses.pose_test",
+ "at": "2026-11-29 16:17:11"
+}

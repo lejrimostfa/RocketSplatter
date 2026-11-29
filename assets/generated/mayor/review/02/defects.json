@@ -1,0 +1,30 @@
+{
+ "review": "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/02",
+ "clips": [
+  "Idle",
+  "Run",
+  "Walk"
+ ],
+ "defects": [
+  {
+   "check": "ground_lock:Run",
+   "failures": [
+    "float_m 0.0978 > 0.005"
+   ],
+   "frame": null,
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ]
+  },
+  {
+   "check": "ground_lock:Walk",
+   "failures": [
+    "float_m 0.0275 > 0.005"
+   ],
+   "frame": null,
+   "inputs": [
+    "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+   ]
+  }
+ ]
+}

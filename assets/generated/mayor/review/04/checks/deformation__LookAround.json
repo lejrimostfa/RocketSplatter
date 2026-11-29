@@ -1,0 +1,24 @@
+{
+ "check": "deformation:LookAround",
+ "pass": true,
+ "metrics": {
+  "p05_ratio": 0.61,
+  "crushed_pct": 0.15,
+  "worst_frame": 30
+ },
+ "thresholds": {
+  "crushed_pct": {
+   "max": 1.5
+  },
+  "p05_ratio": {
+   "min": 0.4
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_mesh.deformation_report",
+ "at": "2026-11-29 16:18:08"
+}

@@ -1,0 +1,24 @@
+{
+ "check": "foot_slide:LookAround",
+ "pass": true,
+ "metrics": {
+  "slide_cm": 4.16,
+  "slide_mean_cm": 3.3,
+  "stances": 2,
+  "root_motion": false,
+  "loop": false,
+  "belt_cm_s": 1.4,
+  "worst_foot": "r",
+  "worst_frame": 24
+ },
+ "thresholds": {
+  "slide_cm": {}
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_footslide.foot_slide_report",
+ "at": "2026-11-29 16:18:08"
+}

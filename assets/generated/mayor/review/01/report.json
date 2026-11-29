@@ -1,0 +1,82 @@
+{
+ "pass": true,
+ "failed": [],
+ "checks": [
+  {
+   "check": "preflight:back",
+   "pass": true,
+   "metrics": {
+    "ok": 1
+   },
+   "thresholds": {
+    "ok": {
+     "min": 1
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "views/back.png"
+   ],
+   "tool": "assetgen.check_views",
+   "at": "2026-11-29 16:11:50"
+  },
+  {
+   "check": "preflight:front",
+   "pass": true,
+   "metrics": {
+    "ok": 1
+   },
+   "thresholds": {
+    "ok": {
+     "min": 1
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "views/front.png"
+   ],
+   "tool": "assetgen.check_views",
+   "at": "2026-11-29 16:11:50"
+  },
+  {
+   "check": "preflight:left",
+   "pass": true,
+   "metrics": {
+    "ok": 1
+   },
+   "thresholds": {
+    "ok": {
+     "min": 1
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "views/left.png"
+   ],
+   "tool": "assetgen.check_views",
+   "at": "2026-11-29 16:11:50"
+  },
+  {
+   "check": "preflight:right",
+   "pass": true,
+   "metrics": {
+    "ok": 1
+   },
+   "thresholds": {
+    "ok": {
+     "min": 1
+    }
+   },
+   "failures": [],
+   "warnings": [],
+   "inputs": [
+    "views/right.png"
+   ],
+   "tool": "assetgen.check_views",
+   "at": "2026-11-29 16:11:50"
+  }
+ ]
+}

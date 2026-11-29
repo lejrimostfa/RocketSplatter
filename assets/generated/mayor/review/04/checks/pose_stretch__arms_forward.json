@@ -1,0 +1,103 @@
+{
+ "check": "pose_stretch:arms_forward",
+ "pass": true,
+ "metrics": {
+  "stretch_max": 1.64,
+  "stretch_p999": 1.36,
+  "over2_pct": 0.0,
+  "longest_edge": {
+   "mesh": "char1",
+   "ratio": 1.64,
+   "rest_cm": 2.56,
+   "posed_cm": 4.2,
+   "bones": [
+    "LeftShoulder",
+    "LeftShoulder"
+   ]
+  },
+  "worst_vertices": [
+   {
+    "mesh": "char1",
+    "vertex": 1962,
+    "ratio": 1.64,
+    "bone": "LeftShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1973,
+    "ratio": 1.64,
+    "bone": "LeftShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1969,
+    "ratio": 1.57,
+    "bone": "LeftShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1968,
+    "ratio": 1.57,
+    "bone": "LeftShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1953,
+    "ratio": 1.57,
+    "bone": "Spine01"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 1952,
+    "ratio": 1.57,
+    "bone": "Spine01"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2591,
+    "ratio": 1.47,
+    "bone": "LeftShoulder"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2589,
+    "ratio": 1.47,
+    "bone": "Spine01"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 3931,
+    "ratio": 1.44,
+    "bone": "Spine01"
+   },
+   {
+    "mesh": "char1",
+    "vertex": 2320,
+    "ratio": 1.44,
+    "bone": "RightShoulder"
+   }
+  ],
+  "renders": [
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/poses/arms_forward/front.png",
+   "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/04/poses/arms_forward/left.png"
+  ]
+ },
+ "thresholds": {
+  "stretch_p999": {
+   "max": 6.5
+  },
+  "stretch_max": {
+   "max": 20.0
+  },
+  "over2_pct": {
+   "max": 2.5
+  }
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "bp_poses.pose_test",
+ "at": "2026-11-29 16:18:10"
+}

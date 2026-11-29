@@ -1,5 +1,6 @@
 // SPLAT!, the first outing, put together: the prank (prank.js), the mayor
-// (his body is a player's, his brain is ai/adult.js) and what a catch does.
+// (his simulation is a player's, his brain is ai/adult.js, what you see is a
+// villager in a suit: villager.js) and what a catch does.
 // main.js builds the street and the child, then hands them here.
 //   each frame   the mayor is given what the street offers (sounds,
 //                evidence, the child as it is), thinks, walks and is posed.
@@ -12,6 +13,7 @@
 
 import { createPrank } from './prank.js';
 import { createAdult } from '../ai/adult.js';
+import { createVillagerBody } from './villager.js';
 import { MAYOR, VILLAGE_NAV, VILLAGE_SPAWN } from './village.js';
 
 export const SOAP_COLOR = 0xeaf4ff;
@@ -20,13 +22,19 @@ export const SOAP_COLOR = 0xeaf4ff;
  * @param {object} o
  * @param {object} o.child       the local player (players.js)
  * @param {(o: object) => object} o.makeAdult  builds a full-size body: ( { id, name, spawn } ) => player
+ * @param {object} [o.villager]  the mayor's GLB (villager.js loadVillager). Without it he keeps the paintball body.
+ * @param {THREE.Scene} [o.scene]
  */
-export function createSplat( { bus, world, child, makeAdult, rng } ) {
+export function createSplat( { bus, world, child, makeAdult, rng, villager = null, scene = null } ) {
 
 	const prank = createPrank( { bus, childId: child.id, params: { home: { x: VILLAGE_SPAWN.x, z: VILLAGE_SPAWN.z + 0.2, radius: 1.6 } } } );
 	const mayor = makeAdult( { id: 'mayor', name: 'The mayor', spawn: MAYOR.spawn } );
 	// A mayor carries no marker.
 	if ( mayor.mannequin.marker ) mayor.mannequin.marker.visible = false;
+	// A villager, not a paintball player: the mannequin still poses for the
+	// hit capsules and the paint, unseen, and the villager body is drawn.
+	const look = villager && scene ? createVillagerBody( { scene, bus, adultId: mayor.id, gltf: villager } ) : null;
+	if ( look ) mayor.mannequin.mesh.visible = false;
 	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, nav: VILLAGE_NAV, rng } );
 	const seen = { id: child.id, pos: null, vel: null, eyeHeight: 0, posture: 'stand', hidden: null, speed: 0 };
 	let time = 0;
@@ -40,13 +48,14 @@ export function createSplat( { bus, world, child, makeAdult, rng } ) {
 	}
 
 	return {
-		prank, mayor, brain,
+		prank, mayor, brain, look,
 		/** A new outing: the clock, the street's memory and the mayor start over. */
 		start() {
 
 			prank.start();
 			mayor.respawn();
 			brain.reset?.();
+			look?.reset();
 
 		},
 		/** One frame, after the child has moved. live: the outing is running. */
@@ -64,6 +73,7 @@ export function createSplat( { bus, world, child, makeAdult, rng } ) {
 			mayor.mover.step( dt, out.input );
 			mayor.mannequin.pose( ms, dt, { aimYaw: mayor.aim.yaw, aimPitch: 0, alive: true } );
 			mayor.mannequin.eyeWorld( mayor.eye );
+			look?.update( dt, ms, mayor.aim.yaw );
 			world.setPlayerShape( mayor.id, mayor.mannequin.hitCapsules() );
 			for ( const e of out.events ?? [] ) {
 

@@ -1,0 +1,25 @@
+{
+ "check": "frame_jump",
+ "pass": true,
+ "metrics": {
+  "max_mean_rgb_diff": 1.62
+ },
+ "thresholds": {
+  "max_mean_rgb_diff": {
+   "max": 45.0
+  },
+  "warn_only": true
+ },
+ "failures": [],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0000.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0012.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0024.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0035.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0047.png",
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/review/05/clips/Idle/f_0059.png"
+ ],
+ "tool": "animation_contact_sheet",
+ "at": "2026-11-29 16:19:02"
+}

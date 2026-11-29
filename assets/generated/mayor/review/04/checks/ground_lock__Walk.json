@@ -1,0 +1,30 @@
+{
+ "check": "ground_lock:Walk",
+ "pass": false,
+ "metrics": {
+  "sink_m": 0.0,
+  "float_m": 0.0268,
+  "loop": true,
+  "ground_shift_m": 0.0
+ },
+ "thresholds": {
+  "max_gap_m": {
+   "max": 0.005
+  },
+  "sink_m": {
+   "max": 0.005
+  },
+  "float_m": {
+   "max": 0.005
+  }
+ },
+ "failures": [
+  "float_m 0.0268 > 0.005"
+ ],
+ "warnings": [],
+ "inputs": [
+  "/Users/mostfa/RocketSplatter/assets/generated/mayor/export/mayor.glb"
+ ],
+ "tool": "qa.review_scene",
+ "at": "2026-11-29 16:18:08"
+}
