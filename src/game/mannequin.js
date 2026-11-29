@@ -236,8 +236,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		}
 
 		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
+		// offsets.rest keeps a prone marker above the gaze (bodycam.js); the head still looks down.
 		const plant = spec[ O.misc + 1 ];
-		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
+		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch: aimPitch + ( ho.offsets?.rest || 0 ), yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
 		const w = hold.grip( 'R', hold.place( M, ho ), P.upperArmR, tmp.w, Q.handR ) && tmp.w; // Q.handR from M.q only: the shift below does not change it
 		arm( 'R', w, 1, RIGHT_ELBOW );
 		M.pos.add( t.v.subVectors( P.handR, w ) );

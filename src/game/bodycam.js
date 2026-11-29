@@ -21,6 +21,9 @@ import { createAimModel } from './aimModel.js';
 import { createTuck } from './markerClearance.js';
 
 const CRAWL_PULL = 0.06; // m the marker rides forward and back with each crawl stroke
+// Prone, the marker rests on the elbows: it pitches down to 17 degrees at
+// most. Looking lower moves the head alone, so the hands stay in view.
+const PRONE_REST = - 0.3;
 
 export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
@@ -35,7 +38,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const aim = createAimModel();
 	const tuck = createTuck( { world, id: playerId, length: markerLength, stock: stockLength } );
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
-	const marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0 };
+	const marker = { rest: 0, pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0 };
 	let sight = 0, ready = 0, load = 0;
 
 	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
@@ -78,6 +81,9 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		const crawl = prone ? Math.min( 1, state.speed / 0.5 ) * ( 1 - sight ) : 0;
 		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
 		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
+		// How far the marker stays above the gaze (rad, 0 or more). Sighting
+		// brings it back onto the line of sight.
+		marker.rest = prone ? Math.max( 0, PRONE_REST - aimPitch ) * ( 1 - sight ) : 0;
 		marker.pull = pull + crawl * CRAWL_PULL * Math.sin( state.stride ?? 0 ); marker.lower = Math.max( lower * loose, T.lower ); marker.load = load; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
@@ -174,10 +180,11 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	}
 
 	// Unit direction of the bore for the last frame: the line of sight, plus
-	// the aim model's error, minus the drop of a lowered marker.
+	// the aim model's error, plus the rest of a prone marker, minus the drop
+	// of a lowered marker.
 	function boreDirection( aimYaw, aimPitch, target ) {
 
-		const y = aimYaw + marker.swayX, p = aimPitch + marker.swayY - marker.lower;
+		const y = aimYaw + marker.swayX, p = aimPitch + marker.rest + marker.swayY - marker.lower;
 		return target.set( - Math.sin( y ) * Math.cos( p ), Math.sin( p ), - Math.cos( y ) * Math.cos( p ) );
 
 	}

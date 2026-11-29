@@ -437,6 +437,14 @@ describe( 'mannequin pose', () => {
 
 	} );
 
+	it( 'keeps a resting prone marker above the gaze: the barrel at -0.3 while the head looks at -0.8', () => {
+
+		m.pose( POSES.prone, 1, { aimYaw: 0, aimPitch: - 0.8, marker: { rest: 0.5, pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0.9 } } );
+		m.muzzleWorld( mp, md );
+		expect( Math.asin( md.y ) ).toBeCloseTo( - 0.3, 1 );
+
+	} );
+
 } );
 
 describe( 'mannequin driven by the mover', () => {
