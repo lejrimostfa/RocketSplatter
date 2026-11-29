@@ -37,10 +37,13 @@ export const SHELL = {
 
 export const POD = { radius: 0.038, length: 0.23, balls: 140 };
 
-// One colour a ball, drawn from the team's paints by the ball's identity,
-// so a ball keeps its colour wherever the heap takes it.
+// One colour a ball. hopper.js says which (hopperPaint.js): a ball keeps
+// its colour wherever the heap takes it. Without it, the colours are drawn
+// from `ballColor` by the ball's identity.
 const paints = ( ballColor ) => [].concat( ballColor ).map( ( c ) => new THREE.Color( c ) );
 const paintOf = ( list, id ) => list[ Math.floor( Math.abs( Math.sin( id * 12.9898 ) * 43758.5453 ) ) % list.length ];
+const shades = new Map(); // hex -> THREE.Color, shared
+const shade = ( hex ) => shades.get( hex ) ?? ( shades.set( hex, new THREE.Color( hex ) ), shades.get( hex ) );
 
 /** A gelatin shell: smooth, glossy, a clear coat over the pigment. Colour from the attribute aTint. */
 function ballMaterial( shaded ) {
@@ -114,13 +117,14 @@ export function createHopperModel( { ballColor = 0x55e62e, capacity = 200 } = {}
 		/**
 		 * Draws `count` balls at `positions` (shell frame, xyz each), shaded by
 		 * `occlusion` (xyzw each). ids[ i ]: which ball is at index i, for its colour.
+		 * colorOf( id ): that ball's colour as a hex number, when the caller knows it.
 		 */
-		writeBalls( positions, occlusion, count, ids ) {
+		writeBalls( positions, occlusion, count, ids, colorOf ) {
 
 			for ( let i = 0, j = 12; i < count; i ++, j += 16 ) {
 
 				m[ j ] = positions[ i * 3 ]; m[ j + 1 ] = positions[ i * 3 + 1 ]; m[ j + 2 ] = positions[ i * 3 + 2 ];
-				paintOf( list, ids ? ids[ i ] : i ).toArray( tint.array, i * 3 );
+				( colorOf ? shade( colorOf( ids[ i ] ) ) : paintOf( list, ids ? ids[ i ] : i ) ).toArray( tint.array, i * 3 );
 
 			}
 
@@ -174,7 +178,9 @@ export function createPodModel( { ballColor = 0x55e62e } = {} ) {
 	base.castShadow = rim.castShadow = true;
 	const pts = podStack();
 	const geo = new THREE.SphereGeometry( BALL, 10, 6 ), tint = new Float32Array( pts.length * 3 ), list = paints( ballColor );
-	geo.setAttribute( 'aTint', new THREE.InstancedBufferAttribute( tint, 3 ) );
+	const tintAttr = new THREE.InstancedBufferAttribute( tint, 3 );
+	tintAttr.setUsage( THREE.DynamicDrawUsage );
+	geo.setAttribute( 'aTint', tintAttr );
 	const balls = new THREE.InstancedMesh( geo, ballMaterial( false ), pts.length );
 	const mtx = new THREE.Matrix4();
 	pts.forEach( ( p, i ) => { balls.setMatrixAt( i, mtx.makeTranslation( p[ 0 ], p[ 1 ], p[ 2 ] ) ); paintOf( list, i + 977 ).toArray( tint, i * 3 ); } );
@@ -185,6 +191,8 @@ export function createPodModel( { ballColor = 0x55e62e } = {} ) {
 		object, balls, capacity: pts.length,
 		/** Balls left in the pod. The far end empties first: they run to the mouth. */
 		setCount( n ) { balls.count = Math.max( 0, Math.min( pts.length, Math.round( n ) ) ); },
+		/** A pod holds one colour (hex number). */
+		setColor( hex ) { const c = shade( hex ); for ( let i = 0; i < pts.length; i ++ ) c.toArray( tint, i * 3 ); tintAttr.needsUpdate = true; },
 	};
 
 }

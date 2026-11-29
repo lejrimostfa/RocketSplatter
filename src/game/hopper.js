@@ -5,6 +5,8 @@
 //   ammo.js. They fall on the heap.
 //   The shell moves with the marker. The balls keep their own motion, so a
 //   hard start, a stop, a turn or a tilt throws the heap against the wall.
+// Each ball has its colour (hopperPaint.js): mixed at the start, then one
+// colour a pod. `shotColor` is the colour of the ball the last shot took.
 // It also plays the reload on the marker (reloadAnim.js): the lid, the pod
 // in the left hand, and the empty pod that falls to the ground.
 // Event bus: listens to ammoChanged, reloadStarted, reloadPhase and
@@ -17,6 +19,7 @@ import * as THREE from 'three/webgpu';
 import { createHopperSim } from './hopperSim.js';
 import { createReloadAnim } from './reloadAnim.js';
 import { createPodModel, SHELL, POD } from './hopperModel.js';
+import { createHopperPaint } from './hopperPaint.js';
 
 const RATTLE = { knock: 0.5, soft: 1.4, gap: 0.22 }; // m/s on the wall for a sound, for a loud one, and seconds between two
 const POUR_SPEED = 1.1, POUR_SPREAD = 0.25, LITTER_TIME = 8; // m/s into the shell, sideways scatter, seconds a dropped pod stays
@@ -34,6 +37,8 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 	const view = model.hopperModel, pod = model.pod;
 	const sim = createHopperSim( { half: SHELL.half, radius: SHELL.radius, capacity, count: capacity, neck: SHELL.neck, inlet: SHELL.inlet, seed } );
 	const anim = createReloadAnim();
+	const paint = createHopperPaint( { seed } );
+	paint.reset( sim.count );
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, scale = new THREE.Vector3();
 	// Poured balls enter along the lid's axis, with a little scatter.
 	const into = SHELL.lidNormal.clone().negate(), vel = { x: 0, y: 0, z: 0 };
@@ -42,12 +47,13 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 
 	function onAmmo( e ) {
 
-		if ( e.cause === 'refill' ) { sim.reset( e.hopper ); drawn = - 1; return; }
-		while ( sim.count > e.hopper && sim.take() );
+		if ( e.cause === 'refill' ) { sim.reset( e.hopper ); paint.reset( sim.count ); drawn = - 1; return; }
+		while ( sim.count > e.hopper && sim.take() ) paint.taken( sim.lastTaken );
 		while ( sim.count < e.hopper ) {
 
 			vel.x = into.x * POUR_SPEED + scatter(); vel.y = into.y * POUR_SPEED; vel.z = into.z * POUR_SPEED + scatter();
 			if ( ! sim.pour( vel ) ) break;
+			paint.poured( sim.lastPoured );
 			pod.setCount( -- podLeft );
 
 		}
@@ -62,6 +68,7 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 		pod.object.updateWorldMatrix( true, false );
 		pod.object.matrixWorld.decompose( o.position, o.quaternion, scale );
 		litter.model.setCount( podLeft );
+		litter.model.setColor( paint.pod );
 		litter.v.set( 0, 0.4, 0 ); litter.spin.set( 3 + scatter() * 8, scatter() * 6, 2 ); litter.t = 0; litter.down = false;
 		o.visible = true;
 		scene.add( o );
@@ -90,13 +97,15 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 	const mine = ( fn ) => ( e ) => { if ( e.playerId === playerId ) fn( e ); };
 	const offs = [
 		bus.on( 'ammoChanged', mine( onAmmo ) ),
-		bus.on( 'reloadStarted', mine( ( e ) => { podLeft = e.balls; pod.setCount( podLeft ); } ) ),
+		bus.on( 'reloadStarted', mine( ( e ) => { podLeft = e.balls; pod.setCount( podLeft ); pod.setColor( paint.startPod() ); } ) ),
 		bus.on( 'reloadPhase', mine( ( e ) => anim.setPhase( e.phase, e.duration ) ) ),
 		bus.on( 'reloadEnded', mine( () => anim.end() ) ),
 	];
 
 	return {
-		sim, anim,
+		sim, anim, paint,
+		/** Colour of the ball the last shot took from the neck. */
+		get shotColor() { return paint.last; },
 		/** Before the body is posed: the reload's gestures, for the pose. */
 		before( dt ) {
 
@@ -113,7 +122,7 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 			view.group.matrixWorld.decompose( pose.position, pose.quaternion, scale );
 			sim.step( dt, pose );
 			// A heap asleep with the same balls is already drawn.
-			if ( sim.stats.agitation > 0 || sim.count !== drawn ) view.writeBalls( sim.positions, sim.occlusion, drawn = sim.count, sim.ids );
+			if ( sim.stats.agitation > 0 || sim.count !== drawn ) view.writeBalls( sim.positions, sim.occlusion, drawn = sim.count, sim.ids, paint.colorOf );
 			sinceRattle += dt;
 			if ( sim.stats.knock > RATTLE.knock && sinceRattle > RATTLE.gap && sim.count > 0 ) {
 

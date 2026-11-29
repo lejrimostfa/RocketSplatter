@@ -234,10 +234,13 @@ async function start() {
 
 		}
 
+		// The ball leaves the hopper first: the shot has the colour of that ball
+		// (hopper.js). A body without a hopper draws a colour by chance.
+		p.ammo.spend();
+		const color = p.hopper ? p.hopper.shotColor : paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 );
 		// SPLAT!: the child's ball is paint or soap. Soap is white.
 		const soap = splat && p === you && splat.prank.state.ball === 'soap';
-		ballistics.fire( { shooterId: p.id, origin, dir, kind: soap ? 'soap' : 'paint', color: soap ? 0xeaf4ff : paintFor( ( p.shots = ( p.shots ?? 0 ) + 1 ) + players.indexOf( p ) * 97 ), t: time } );
-		p.ammo.spend();
+		ballistics.fire( { shooterId: p.id, origin, dir, kind: soap ? 'soap' : 'paint', color: soap ? 0xeaf4ff : color, t: time } );
 		p.cooldown = FIRE_INTERVAL;
 		return true;
 

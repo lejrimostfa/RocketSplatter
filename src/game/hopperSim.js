@@ -34,7 +34,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 	const near = createHopperGrid( { half, pad: radius, cell: D + skin, capacity: N } ), far = createHopperGrid( { half, pad: radius, cell: reach, capacity: N } );
 	const { wall, sweep } = createHopperContacts( { half, radius, x, xp, wc, wn } ), F = createHopperFrame( P );
 	const { rebuild, substep, pr, pw } = createHopperStep( { P, F, st, stats, near, wall, sweep, capacity: N, radius, skin, R, x, xp, v, vo, xb, wc, wn } );
-	let n = 0, nextId = N, asleep = false, quiet = 0, occDirty = true, rng = mulberry32( seed );
+	let n = 0, nextId = N, lastTaken = - 1, lastPoured = - 1, asleep = false, quiet = 0, occDirty = true, rng = mulberry32( seed );
 	let sgx = 0, sgy = - 1, sgz = 0, oux = 0, ouy = 1, ouz = 0;
 
 	// Falls asleep. A few even sweeps without speed first clear what overlap
@@ -75,6 +75,8 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 		capacity: N,
 		get count() { return n; },
 		ids, positions, occlusion, stats,
+		/** Identity of the ball the last take() removed, and of the one the last pour() added. */
+		get lastTaken() { return lastTaken; }, get lastPoured() { return lastPoured; },
 		step( dt, pose ) {
 
 			if ( ! ( dt > 0 ) ) return;
@@ -116,6 +118,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 			}
 
 			for ( let c = 0, l = ( n - 1 ) * 3, o = best * 3; c < 3; c ++ ) { x[ o + c ] = x[ l + c ]; v[ o + c ] = v[ l + c ]; }
+			lastTaken = ids[ best ];
 			ids[ best ] = ids[ n - 1 ];
 			setCount( n - 1 ); wake(); publish();
 			return true;
@@ -143,7 +146,7 @@ export function createHopperSim( { half, radius, capacity, count = capacity, nec
 
 			}
 
-			ids[ n ] = nextId; nextId = ( nextId + 1 ) & 0xffff;
+			ids[ n ] = lastPoured = nextId; nextId = ( nextId + 1 ) & 0xffff;
 			setCount( n + 1 ); wake(); publish();
 			return true;
 
