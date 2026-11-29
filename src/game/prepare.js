@@ -17,6 +17,7 @@ import { loadPhotoSky } from '../render/photoSky.js';
 import { loadGroundPhotos } from '../render/groundPhoto.js';
 import { Painter } from '../paint/paintLayer.js';
 import { createFirs } from './trees.js';
+import { useSite } from './field.js';
 import { createOuterGround } from './outerGround.js';
 import { createUnderstory } from './understory.js';
 import { createVisor } from './visor.js';
@@ -65,11 +66,30 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 		query.get( 'trees' ) === 'off' ? null : createFirs().catch( warn( 'Firs not loaded, the stand-in trees stay.' ) ),
 	] );
 	if ( firs ) scene.add( firs.group );
-	const sun = daylight.uniforms.sunDir.value;
-	const outer = photos ? createOuterGround( { scene, photos, spots: firs?.spots, sun } ) : null;
-	// Ferns, branches and logs lie on that ground, so they come with it.
-	const understory = outer ? await createUnderstory( { spots: firs?.spots, sun } ).catch( warn( 'Understory not loaded.' ) ) : null;
-	if ( understory ) scene.add( understory.group );
+	// The ground beyond the field and the ferns on it depend on the place:
+	// the field's muddy lane runs on past the nets, the street has none. The
+	// mode is not chosen yet, so both are built and compiled, and play()
+	// keeps one (choose below). Ferns, branches and logs lie on that ground,
+	// so they come with it.
+	const sun = daylight.uniforms.sunDir.value, beyond = {};
+	for ( const site of [ 'field', 'village' ] ) {
+
+		useSite( site );
+		const outer = photos ? createOuterGround( { scene, photos, spots: firs?.spots, sun } ) : null;
+		const understory = outer ? await createUnderstory( { spots: firs?.spots, sun } ).catch( warn( 'Understory not loaded.' ) ) : null;
+		if ( understory ) scene.add( understory.group );
+		beyond[ site ] = { outer, understory };
+
+	}
+
+	useSite( 'field' );
+	/** Keeps the ground beyond of the chosen place and removes the other. */
+	const chooseBeyond = ( site ) => {
+
+		for ( const [ k, b ] of Object.entries( beyond ) ) if ( k !== site ) { b.outer?.dispose(); b.understory?.dispose(); }
+		return beyond[ site ] ?? beyond.field;
+
+	};
 
 	await clock.step( 'Loading the bodies' );
 	// The body is loaded by name so that ?stub can swap in the stand-in.
@@ -96,7 +116,7 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	post.render( 1 / 60 );
 	stand.dispose();
 	clock.lap( null );
-	return { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, outer, understory, body, skin, visor, post, clock };
+	return { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock };
 
 }
 

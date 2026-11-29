@@ -197,7 +197,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 
 **Loading**
 
-The load is split in two (`src/game/boot.js`, `prepare.js`, `main.js` `play`). Behind the title screen: the renderer, the photographed sky and grounds, the wood beyond the field, the generated body, the visor and the lens, and the shaders of all that plus a body of each team with its marker and hopper (stand-ins, removed once compiled). After the choice: the place, its players, and the shaders of its own cover and ground. Each step is timed in `window.bootTimes` and printed in the console.
+The load is split in two (`src/game/boot.js`, `prepare.js`, `main.js` `play`). Behind the title screen: the renderer, the photographed sky and grounds, the wood beyond the field, the ground beyond it with its ferns in both versions (the field's has the muddy lane running on, the street's has none; the choice keeps one), the generated body, the visor and the lens, and the shaders of all that plus a body of each team with its marker and hopper (stand-ins, removed once compiled). After the choice: the place, its players, and the shaders of its own cover and ground. Each step is timed in `window.bootTimes` and printed in the console.
 
 A shader compiled on the player's GPU cannot be shipped ready: it belongs to that GPU and its driver. So the work is moved to a time the player does not wait for, not removed.
 

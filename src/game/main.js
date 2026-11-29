@@ -59,12 +59,14 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
  */
 export async function play( mode, prepared ) {
 
-	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, outer, understory, body, skin, visor, post, clock: boot } = prepared;
+	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock: boot } = prepared;
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
 
 	// Simulation.
 	const solo = mode !== 'match';
 	useSite( mode );
+	// The ground beyond and its ferns, built for both places behind the title: this place's stays.
+	const { outer, understory } = chooseBeyond( mode === 'village' ? 'village' : 'field' );
 	const colliders = buildColliders( mode );
 	// SPLAT!: soap makes a patch of ground slippery for a while (prank.js).
 	let splat = null;
