@@ -176,7 +176,9 @@ describe( 'old kind of world', () => {
 
 		for ( const [ name, dt ] of [ [ 'run', 1 / 60 ], [ 'weave', 1 / 30 ] ] ) {
 
-			const r = runScenario( { createMover, createBus }, name, dt );
+			// The reference predates the minimum vault time (movementParams.js): replay it with the old timing.
+			const oldTiming = ( o ) => createMover( { ...o, params: { ...o.params, vaultMinTime: 0, vaultTimePerRise: 0 } } );
+			const r = runScenario( { createMover: oldTiming, createBus }, name, dt );
 			expect( r.samples ).toEqual( REFERENCE[ name ].samples );
 			expect( r.end ).toEqual( REFERENCE[ name ].end );
 			expect( r.counts ).toEqual( REFERENCE[ name ].counts );

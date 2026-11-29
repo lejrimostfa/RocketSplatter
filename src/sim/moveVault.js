@@ -14,6 +14,9 @@ import { land } from './moveGait.js';
 
 const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
 
+/** Shortest time of a vault over a top `rise` metres above the feet, seconds. */
+export const vaultTime = ( p, rise ) => ( p.vaultMinTime ?? 0 ) + ( p.vaultTimePerRise ?? 0 ) * Math.max( 0, rise );
+
 /** Arc shape: flat topped bump, 0 at both ends, 1 in the middle. */
 export const bump = ( t ) => Math.sqrt( Math.max( 0, Math.sin( Math.PI * t ) ) );
 
@@ -54,7 +57,8 @@ export function tryVault( ctx, auto = false ) {
 
 	}
 
-	return startArc( ctx, hit, to, { kind: 'vault', dx, dz, top, rise, lift, dur: dist / Math.max( sp, p.vaultArcSpeed ), speed: sp } );
+	const dur = Math.max( dist / Math.max( sp, p.vaultArcSpeed ), vaultTime( p, rise ) );
+	return startArc( ctx, hit, to, { kind: 'vault', dx, dz, top, rise, lift, dur, speed: sp } );
 
 }
 

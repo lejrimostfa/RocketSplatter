@@ -96,6 +96,11 @@ export const MOVEMENT_DEFAULTS = {
 	vaultLandMargin: 0.35,
 	vaultClear: 0.08,
 	vaultArcSpeed: 3.0,
+	// A real speed vault takes time: the hand plants, the hips go over. At a
+	// sprint the arc alone would last 0.2 s. It lasts at least this, more
+	// for a higher top: 0.55 s over 0.5 m, 0.65 s over 1 m.
+	vaultMinTime: 0.45, // seconds
+	vaultTimePerRise: 0.2, // seconds per metre of rise
 	vaultExit: 0.85,
 
 	// Jump, on the vault key when nothing is there to climb or vault

@@ -181,3 +181,19 @@ describe( 'speed vault', () => {
 	} );
 
 } );
+
+describe( 'vault timing', () => {
+
+	it( 'takes at least the minimum time, longer over a higher top, even at a sprint', async () => {
+
+		const { vaultTime } = await import( '../../src/sim/moveVault.js' );
+		const { MOVEMENT_DEFAULTS: P } = await import( '../../src/sim/movementParams.js' );
+		expect( vaultTime( P, 0.5 ) ).toBeCloseTo( 0.55, 6 );
+		expect( vaultTime( P, 1 ) ).toBeCloseTo( 0.65, 6 );
+		expect( vaultTime( P, 1 ) ).toBeGreaterThan( vaultTime( P, 0.5 ) );
+		// The old arc alone at a sprint, about 1.35 m at 6.5 m/s, is far shorter.
+		expect( 1.35 / 6.5 ).toBeLessThan( vaultTime( P, 0.5 ) / 2 );
+
+	} );
+
+} );
