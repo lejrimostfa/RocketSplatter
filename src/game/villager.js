@@ -23,7 +23,7 @@ const WALK_PACE = 1.4, RUN_PACE = 3.0;
 const MOVE_FROM = 0.2, RUN_FROM = 2.6;
 const FADE = 0.3;
 // Moods in which a still mayor looks round instead of waiting.
-const LOOKING = new Set( [ 'search', 'investigate', 'curious' ] );
+const LOOKING = new Set( [ 'suspicious', 'check', 'search' ] );
 
 let cache = null;
 
@@ -84,7 +84,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 	const mixer = new THREE.AnimationMixer( model );
 	const actions = {};
 	for ( const clip of gltf.animations ) actions[ clip.name ] = mixer.clipAction( clip );
-	let current = null, mood = 'routine';
+	let current = null, mood = 'patrol';
 	const play = ( name ) => {
 
 		const next = actions[ name ] ?? actions.Idle;
@@ -112,7 +112,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 			mixer.update( dt );
 
 		},
-		reset() { mood = 'routine'; },
+		reset() { mood = 'patrol'; },
 		dispose() { off?.(); mixer.stopAllAction(); root.removeFromParent(); },
 	};
 

@@ -33,7 +33,8 @@ export const PRANK_DEFAULTS = {
 	slickRadius: 0.9, // m of slippery ground a soapy ball leaves
 	slickTime: 45, // s it stays slippery
 	// How far each sound carries in the open, metres.
-	loud: { shot: 11, impact: 13, impactSoft: 6, sprint: 7, walk: 3.5, crouch: 1.2, crawl: 0.7, land: 8, ladder: 4, rustle: 5, vault: 5 },
+	// Metres each sound carries. Crouched and prone steps make none: that is how a child sneaks.
+	loud: { shot: 12, impact: 8, impactSoft: 5, sprint: 4, walk: 2, crouch: 0, crawl: 0, land: 4, ladder: 2, rustle: 2, vault: 3 },
 };
 const HARD = new Set( [ 'concrete', 'plastic', 'plywood', 'visor' ] );
 
@@ -46,7 +47,7 @@ export function createPrank( { bus, childId, params = {} } ) {
 	let sounds = [], nextId = 1, lastTick = - 1;
 	const emit = ( type, payload ) => bus?.emit( type, payload );
 	const mine = ( id ) => id === childId && s.phase === 'out';
-	const hear = ( kind, point, loudness ) => sounds.push( { kind, point: { x: point.x, y: point.y, z: point.z }, loudness } );
+	const hear = ( kind, point, loudness ) => loudness > 0 && sounds.push( { kind, point: { x: point.x, y: point.y, z: point.z }, loudness } );
 
 	function leave( kind, point, colliderId = null ) {
 

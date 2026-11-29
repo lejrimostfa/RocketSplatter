@@ -100,7 +100,7 @@ describe( 'what the street knows', () => {
 		s.step( at( 0, 0 ), 'concrete', 'crawl' );
 		s.bus.emit( 'shotFired', { shooterId: 'someone', origin: at( 0, 0 ) } );
 		const f = s.prank.frame();
-		expect( f.sounds.map( ( x ) => [ x.kind, x.loudness ] ) ).toEqual( [ [ 'shot', 11 ], [ 'impact', 13 ], [ 'impact', 6 ], [ 'sprint', 7 ], [ 'crawl', 0.7 ] ] );
+		expect( f.sounds.map( ( x ) => [ x.kind, x.loudness ] ) ).toEqual( [ [ 'shot', 12 ], [ 'impact', 8 ], [ 'impact', 5 ], [ 'sprint', 4 ] ] ); // a crawl is silent
 		expect( s.prank.frame().sounds ).toEqual( [] );
 
 	} );

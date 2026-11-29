@@ -1,5 +1,5 @@
 // SPLAT!, the first outing, put together: the prank (prank.js), the mayor
-// (his simulation is a player's, his brain is ai/adult.js, what you see is a
+// (his simulation is a player's, his brain is ai/warden.js, what you see is a
 // villager in a suit: villager.js) and what a catch does.
 // main.js builds the street and the child, then hands them here.
 //   each frame   the mayor is given what the street offers (sounds,
@@ -13,7 +13,7 @@
 // prank.js listens for the street.
 
 import { createPrank } from './prank.js';
-import { createAdult } from '../ai/adult.js';
+import { createWarden } from '../ai/warden.js';
 import { createVillagerBody } from './villager.js';
 import { awarenessOf, createAwarenessMark } from './awareness.js';
 import { MAYOR, VILLAGE_NAV, VILLAGE_SPAWN } from './village.js';
@@ -43,7 +43,8 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 	const mark = scene ? createAwarenessMark( { bus, adultId: mayor.id, parent: look ? look.root : mayor.mannequin.root } ) : null;
 	let level = 'unaware';
 	const tell = ( l ) => { if ( l !== level ) { level = l; bus.emit( 'adultAwareness', { adultId: mayor.id, level } ); } };
-	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, params: MAYOR.params, nav: VILLAGE_NAV, rng } );
+	// A stealth game sentry: a predictable automaton (ai/warden.js).
+	const brain = createWarden( { id: mayor.id, world, route: MAYOR.route, params: MAYOR.params, nav: VILLAGE_NAV, rng } );
 	const seen = { id: child.id, pos: null, vel: null, eyeHeight: 0, posture: 'stand', hidden: null, speed: 0 };
 	let time = 0;
 
@@ -92,7 +93,7 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 
 			}
 
-			tell( awarenessOf( brain.state, brain.params.glimpse ) );
+			tell( awarenessOf( brain.state, brain.params.suspectAt ) );
 
 		},
 	};

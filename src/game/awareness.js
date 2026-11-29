@@ -11,8 +11,9 @@
 
 import * as THREE from 'three/webgpu';
 
-const SUSPICIOUS = new Set( [ 'curious', 'investigate', 'search' ] );
-const SEEN = new Set( [ 'chase', 'scold' ] );
+// Moods of ai/warden.js (and of the older ai/adult.js).
+const SUSPICIOUS = new Set( [ 'suspicious', 'check', 'search', 'curious', 'investigate' ] );
+const SEEN = new Set( [ 'alert', 'scold', 'chase' ] );
 
 /** @param {{ mode: string, notice: number }} state  of ai/adult.js. glimpse: notice at which he turns to look. */
 export function awarenessOf( state, glimpse = 0.35 ) {
