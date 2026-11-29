@@ -89,6 +89,7 @@ export const MOVEMENT_DEFAULTS = {
 	// Speed vault.
 	vaultMinSpeed: 2.5,
 	vaultReach: 0.9,
+	vaultAutoReach: 0.45, // reach of the vault a sprint starts by itself
 	vaultMinHeight: 0.45,
 	vaultMaxHeight: 1.25,
 	vaultMaxDrop: 1.0,
@@ -96,6 +97,9 @@ export const MOVEMENT_DEFAULTS = {
 	vaultClear: 0.08,
 	vaultArcSpeed: 3.0,
 	vaultExit: 0.85,
+
+	// Jump, on the vault key when nothing is there to climb or vault.
+	jumpHeight: 0.4, // m the feet rise. 0 turns the jump off.
 
 	// Climb onto a walkable top with the vault key.
 	climbMax: 1.35, // highest top above the feet that can be climbed

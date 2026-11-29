@@ -2,8 +2,8 @@
 // vaults. createMover() returns { id, state, params, step, teleport }.
 // step() substeps at params.substep and mutates `state` in place. All events
 // go out on the bus given at creation: footstep, slideStarted, slideMoved,
-// slideEnded, vaultStarted, vaultEnded, playerContact, postureChanged,
-// postureBlocked. Walkable colliders are layers: the feet stand on the
+// slideEnded, vaultStarted, vaultEnded, playerJumped, playerContact,
+// postureChanged, postureBlocked. Walkable colliders are layers: the feet stand on the
 // support (state.support), the vault key climbs onto a top (moveClimb.js).
 // No three.js and no DOM: the renderer reads `state`, the rest listens.
 
@@ -15,6 +15,7 @@ import { supportAt } from './world-support.js';
 import { trySlide, updateSlide } from './moveSlide.js';
 import { tryVault, updateVault } from './moveVault.js';
 import { tryClimb } from './moveClimb.js';
+import { tryJump } from './moveJump.js';
 import { gaitTarget, steer, slopeMul, updateExertion, advanceStride, land, decayImpulse } from './moveGait.js';
 
 const ease = ( rate, h ) => 1 - Math.exp( - rate * h );
@@ -113,7 +114,10 @@ export function createMover( { id, bus, world, params, start } ) {
 		if ( ! s.slide.active ) s.slide.cooldown = Math.max( 0, s.slide.cooldown - h );
 		mem.recover = Math.max( 0, mem.recover - h );
 		const vx = s.vel.x, vz = s.vel.z;
-		if ( first && input.vault && ! tryClimb( ctx ) ) tryVault( ctx );
+		// The key climbs or vaults what is ahead, else it jumps. A sprint
+		// into a barrier does the same by itself when the input asks for it.
+		const auto = ! input.vault && !! input.autoVault && !! input.sprint && s.mode === 'ground';
+		if ( first && ( input.vault || auto ) && ! tryClimb( ctx, auto ) && ! tryVault( ctx, auto ) && input.vault && input.jump ) tryJump( ctx );
 		if ( first && input.slide ) trySlide( ctx );
 		mem.sprinting = false;
 

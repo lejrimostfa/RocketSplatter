@@ -1,7 +1,9 @@
-// Speed vault over a low vaultable barrier. The check runs when
-// `input.vault` is pressed; a failed condition refuses silently. The vault is
-// a scripted arc along the travel direction that keeps the horizontal
-// momentum. Emits `vaultStarted`, `vaultEnded` and a 'land' footstep.
+// Vault over a low vaultable barrier. The check runs when `input.vault` is
+// pressed, and by itself while the body sprints into the barrier (`auto`,
+// with a shorter reach); a failed condition refuses silently. With the key
+// there is no minimum speed: walking or standing against the barrier, the
+// vault goes where the view looks. The vault is a scripted arc that keeps
+// the horizontal momentum. Emits `vaultStarted`, `vaultEnded` and a 'land' footstep.
 // The climb onto a walkable top (moveClimb.js) rides the same arc and events,
 // with kind 'climb'. The landing is the support beyond (world-support.js).
 
@@ -15,17 +17,22 @@ const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
 /** Arc shape: flat topped bump, 0 at both ends, 1 in the middle. */
 export const bump = ( t ) => Math.sqrt( Math.max( 0, Math.sin( Math.PI * t ) ) );
 
-/** Starts a vault when every condition holds. Returns true on success. */
-export function tryVault( ctx ) {
+/**
+ * Starts a vault when every condition holds. Returns true on success.
+ * auto: no key was pressed, the body is running into the barrier.
+ */
+export function tryVault( ctx, auto = false ) {
 
 	const { state: s, p, world } = ctx;
 	if ( s.mode !== 'ground' || ! s.grounded || s.posture === 'prone' ) return false;
 	const sp = Math.hypot( s.vel.x, s.vel.z );
-	if ( sp < p.vaultMinSpeed || headroomOver( ctx ) < p.headroom.stand ) return false;
-	const dx = s.vel.x / sp, dz = s.vel.z / sp;
+	// Running: along the travel. Slow, or pressed on the face: along the view.
+	const run = sp >= p.vaultMinSpeed;
+	if ( ( auto && ! run ) || headroomOver( ctx ) < p.headroom.stand ) return false;
+	const dx = run ? s.vel.x / sp : - Math.sin( s.yaw ), dz = run ? s.vel.z / sp : - Math.cos( s.yaw );
 	const hit = nearestAhead( ctx, dx, dz );
-	if ( ! hit || ! hit.c.vaultable ) return false;
-	if ( hit.tIn - p.radius > p.vaultReach ) return false;
+	if ( ! hit || ! hit.c.vaultable || hit.tIn < 0 ) return false;
+	if ( hit.tIn - p.radius > ( auto ? p.vaultAutoReach : p.vaultReach ) ) return false;
 	const top = spanOf( hit.c )[ 1 ];
 	const rise = top - s.pos.y;
 	if ( rise < p.vaultMinHeight || rise > p.vaultMaxHeight ) return false;

@@ -23,7 +23,7 @@ npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, 
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
-Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, C held one second prone, Q and E lean, Alt or F slide after a run, Space vault or climb, left mouse fire, right mouse or G sight along the marker, R reload, N new round, V wipe the visor, R new round, Tab settings. Crouch, prone and the sight are switches: they stay until the same key is pressed again or the player runs. A short press of C goes one step up, from prone to crouch and from crouch to standing.
+Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, C held one second prone, Q and E lean, C during a sprint slide (Alt or F too), Space vault, climb or jump, left mouse fire, right mouse or G sight along the marker, R reload, N new round, V wipe the visor, R new round, Tab settings. Crouch, prone and the sight are switches: they stay until the same key is pressed again or the player runs. A short press of C goes one step up, from prone to crouch and from crouch to standing. C pressed during a sprint is a slide, which ends crouched. A sprint into a low barrier vaults it without a key, and climbs a top the same way. Space vaults or climbs what the view faces at any speed, even standing against it, and jumps 40 cm when nothing is there.
 
 ## What was verified in Infinitex
 

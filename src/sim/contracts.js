@@ -86,7 +86,9 @@
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
  * @property {boolean} slide     pressed this frame
- * @property {boolean} vault     pressed this frame
+ * @property {boolean} vault     pressed this frame: climb or vault what is ahead
+ * @property {boolean} [jump]    with vault: jump when nothing is there to climb or vault
+ * @property {boolean} [autoVault]  a sprint into a barrier climbs or vaults it without the key
  *
  * @typedef {Object} MoverState
  * @property {V3} pos          feet

@@ -1,4 +1,5 @@
-// Climb onto a walkable top with the vault key. It runs before the speed
+// Climb onto a walkable top with the vault key, or by itself while the body
+// sprints into it (`auto`, with a shorter reach). It runs before the speed
 // vault: when the obstacle ahead is walkable, its top within p.climbMax of
 // the feet and there is room to stand on it, the mover rides the vault arc
 // to a point just past the edge, on the top. A vaultable walkable obstacle
@@ -13,16 +14,17 @@ import { headroomOver } from './moveSupport.js';
 import { bump, startArc } from './moveVault.js';
 
 /** Starts a climb when every condition holds. Returns true on success. */
-export function tryClimb( ctx ) {
+export function tryClimb( ctx, auto = false ) {
 
 	const { state: s, p, world } = ctx;
 	if ( s.mode !== 'ground' || ! s.grounded || s.posture === 'prone' ) return false;
 	const sp = Math.hypot( s.vel.x, s.vel.z );
 	// Running: along the travel. Slow, or pressed on the face: along the view.
 	const run = sp >= p.vaultMinSpeed;
+	if ( auto && ! run ) return false;
 	const dx = run ? s.vel.x / sp : - Math.sin( s.yaw ), dz = run ? s.vel.z / sp : - Math.cos( s.yaw );
 	const hit = nearestAhead( ctx, dx, dz );
-	if ( ! hit || ! hit.c.walkable || hit.tIn < 0 || hit.tIn - p.radius > p.vaultReach ) return false;
+	if ( ! hit || ! hit.c.walkable || hit.tIn < 0 || hit.tIn - p.radius > ( auto ? p.vaultAutoReach : p.vaultReach ) ) return false;
 	// The band only holds tops above feet + stepUp, so the rise is at least that.
 	const top = spanOf( hit.c )[ 1 ], rise = top - s.pos.y, depth = hit.tOut - hit.tIn;
 	if ( rise > p.climbMax || ( hit.c.vaultable && depth < p.climbDepth ) ) return false;
