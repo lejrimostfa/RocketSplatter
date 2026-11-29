@@ -61,7 +61,7 @@ The game opens on a title screen. Press 1, 2 or 3. While you read it, everything
 
 ## Play it
 
-Online: **https://lejrimostfa.github.io/RocketSplatter/** (the site is the `gh-pages` branch, a build of `main` made with `npx vite build --base=./`).
+Online: **https://lejrimostfa.github.io/RocketSplatter/**. Every push to `main` rebuilds and republishes it (`.github/workflows/pages.yml`, about two minutes). Infinitex is taken at the commit written in `.github/infinitex-commit`: change that line to move the site to a newer Infinitex.
 
 
 Status: the paint persistence proof is done and measured. The match, the range and the first SPLAT! outing run and were played by script, not yet tuned by players. Multiplayer and the indoor arena are not started. See [What works, what is approximate, what is missing](#what-works-what-is-approximate-what-is-missing).

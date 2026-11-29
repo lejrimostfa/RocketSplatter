@@ -1,0 +1,67 @@
+# Publishes the game on GitHub Pages at every push to main.
+# The game reads Infinitex from a sibling folder (vite.config.js: ../infinitex),
+# so both are checked out side by side. Infinitex is pinned to the commit in
+# .github/infinitex-commit: a change there is a deliberate update, a change
+# in Infinitex itself does not move the site.
+# The build is the one checked by hand: npx vite build --base=./, so the
+# site runs from any folder. Tests are not run here: their time budgets are
+# measured on the dev machine and fail on shared runners.
+
+name: Publish the game
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publication at a time. A newer push cancels a build still running.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: RocketSplatter
+      - name: Read the Infinitex commit
+        id: infinitex
+        run: echo "sha=$(tr -d '[:space:]' < RocketSplatter/.github/infinitex-commit)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: lejrimostfa/infinitex
+          ref: ${{ steps.infinitex.outputs.sha }}
+          path: infinitex
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: RocketSplatter/package-lock.json
+      - name: Install
+        working-directory: RocketSplatter
+        run: npm ci
+      - name: Build
+        working-directory: RocketSplatter
+        run: |
+          npx vite build --base=./
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: RocketSplatter/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
