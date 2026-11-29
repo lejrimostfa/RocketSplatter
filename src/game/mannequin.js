@@ -20,10 +20,10 @@ import { OUTSIDE_LAYER } from '../render/layers.js';
 const TWIST = 70 * Math.PI / 180;
 // Share of the hand's roll the forearm bone takes (armTwist.js). The wrist keeps the rest.
 const FOREARM_ROLL = 0.5;
-// The left hand on the foregrip also picks its elbow, but a raised elbow
-// costs: the arm hangs unless the wrist needs it up. LIFT fades out while
-// the hand loads a pod, which keeps the loading arm as measured.
-const LIFT = 6, GRIP_ELBOW = { ...ELBOW_SEARCH };
+// Each hand on its grip also picks its elbow, but a raised elbow costs:
+// the arm hangs unless the wrist needs it up. On the left LIFT fades out
+// while the hand loads a pod, which keeps the loading arm as measured.
+const LIFT = 6, GRIP_ELBOW = { ...ELBOW_SEARCH }, RIGHT_ELBOW = { ...ELBOW_SEARCH, lift: LIFT };
 const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
 const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
 const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
@@ -238,11 +238,10 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
 		const plant = spec[ O.misc + 1 ];
 		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
-		const w = hold.wrist( 'R', hold.place( M, ho ), tmp.w );
-		hold.handQ( 'R', M, 0, Q.handR ); // M.q only: the shift below does not change it
-		arm( 'R', w );
+		const w = hold.grip( 'R', hold.place( M, ho ), P.upperArmR, tmp.w, Q.handR ) && tmp.w; // Q.handR from M.q only: the shift below does not change it
+		arm( 'R', w, 1, RIGHT_ELBOW );
 		M.pos.add( t.v.subVectors( P.handR, w ) );
-		hold.foregrip( M, P.upperArmL, tmp.w, Q.handL );
+		hold.grip( 'L', M, P.upperArmL, tmp.w, Q.handL );
 		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
 		// Loading (reloadAnim.js): the left hand leaves the marker for the pack
 		// (at 0), then holds the pod over the hopper (at 1) and tips it.

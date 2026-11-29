@@ -381,18 +381,22 @@ describe( 'mannequin pose', () => {
 
 	} );
 
-	it( 'holds the foregrip with a left wrist bent less than 70 degrees and an elbow that hangs', () => {
+	it( 'holds both grips with wrists bent less than 70 degrees and elbows that hang', () => {
 
-		// The hand turns round the post to face the forearm (markerModel.js foregrip).
+		// Each hand turns round its post to face the forearm (markerModel.js grip).
 		const zero = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 }, q = new THREE.Quaternion();
 		for ( const name of [ 'stand', 'lean', 'crouch', 'prone' ] ) for ( const pitch of [ - 0.7, 0, 0.7 ] ) for ( const sight of [ 0, 1 ] ) {
 
 			const s = POSES[ name ];
 			for ( let i = 0; i < 4; i ++ ) m.pose( s, 1 / 60, { aimYaw: s.yaw, aimPitch: pitch, marker: { ...zero, sight } } );
-			const sh = world( m, 'upperArmL' ), e = world( m, 'lowerArmL' ), w = world( m, 'handL' );
-			const bend = w.clone().sub( e ).normalize().angleTo( ARMS.L.d.clone().applyQuaternion( m.bones.handL.getWorldQuaternion( q ) ) );
-			expect( bend / DEG, `${ name } pitch ${ pitch } sight ${ sight }` ).toBeLessThan( 70 );
-			expect( e.clone().sub( sh.add( w ).multiplyScalar( 0.5 ) ).normalize().y, `${ name } pitch ${ pitch } sight ${ sight }` ).toBeLessThan( 0.1 );
+			for ( const k of [ 'L', 'R' ] ) {
+
+				const sh = world( m, 'upperArm' + k ), e = world( m, 'lowerArm' + k ), w = world( m, 'hand' + k ), at = `${ k } ${ name } pitch ${ pitch } sight ${ sight }`;
+				const bend = w.clone().sub( e ).normalize().angleTo( ARMS[ k ].d.clone().applyQuaternion( m.bones[ 'hand' + k ].getWorldQuaternion( q ) ) );
+				expect( bend / DEG, at ).toBeLessThan( 70 );
+				expect( e.clone().sub( sh.add( w ).multiplyScalar( 0.5 ) ).normalize().y, at ).toBeLessThan( 0.1 );
+
+			}
 
 		}
 
