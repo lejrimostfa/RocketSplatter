@@ -115,7 +115,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const POD_AT = V( - 0.2, 0.02, 0.08 ), SWING = V( - 0.12, 0, - 0.05 ), ld = { pour: V(), pack: V(), q: new THREE.Quaternion() };
 	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null };
 	let ctx = null, spec = null, wC = 0, ff = 0, yawRel = 0, aimPitch = 0;
-	const reachErr = { L: 0, R: 0 };
+	const reachErr = { L: 0, R: 0 }, armErr = { L: 0, R: 0 };
 
 	const place = ( n, parent ) => P[ n ].copy( OFF[ n ] ).applyQuaternion( Q[ parent ] ).add( P[ parent ] );
 	const euler = ( k, out ) => eulerQuat( spec[ O[ k ] ], spec[ O[ k ] + 1 ], spec[ O[ k ] + 2 ], out );
@@ -127,14 +127,27 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		solveTwoBone( a, target, lens[ 0 ], lens[ 1 ], pole, b, c );
 		if ( lens === LEG_LENS ) reachErr[ a === P.thighL ? 'L' : 'R' ] = c.distanceTo( target );
+		else armErr[ a === P.upperArmL ? 'L' : 'R' ] = c.distanceTo( target );
 		const bend = floorMid( a, c, b, floor ) ? tmp.e.addVectors( a, c ).multiplyScalar( - 0.5 ).add( b ) : pole;
 		aimQuaternion( axes[ 0 ], side, tmp.d.subVectors( b, a ), bend, q1 );
 		aimQuaternion( axes[ 1 ], side, tmp.d.subVectors( c, b ), bend, q2 );
 
 	}
 
-	const arm = ( k, target ) => chain( P[ 'upperArm' + k ], P[ 'lowerArm' + k ], P[ 'hand' + k ], ARM_LENS, target,
-		vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest ), 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+	// A hand that cannot reach its target brings its shoulder toward it first,
+	// as the shoulder blade does, by up to REACH_MORE. Then the two bone IK.
+	// The arms are the generated body's, 8 cm shorter than the grips were
+	// laid out for: holding at 40 degrees up or down, sighting or leaning,
+	// the left shoulder comes 5 to 9 cm forward.
+	const REACH_MORE = 0.1;
+	const arm = ( k, target ) => {
+
+		const sh = P[ 'upperArm' + k ], short = sh.distanceTo( target ) - ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.999;
+		if ( short > 0 ) sh.add( tmp.p.subVectors( target, sh ).setLength( Math.min( short, REACH_MORE ) ) );
+		chain( sh, P[ 'lowerArm' + k ], P[ 'hand' + k ], ARM_LENS, target,
+			vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest ), 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+
+	};
 
 	/** FK and IK in body space, pelvis raised by kp, chest pitched by kc. Returns the eye height. */
 	function solve( kp, kc ) {
@@ -366,8 +379,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 			return outPos;
 
 		},
-		/** Family weights, body space eye and leg IK misses of the last pose, for a debug panel. */
-		debug: () => ( { weights: { ...poser.weights }, eyeBody: eye.clone(), legReachError: { ...reachErr } } ),
+		/** Family weights, body space eye and the leg and arm IK misses of the last pose, for a debug panel. */
+		debug: () => ( { weights: { ...poser.weights }, eyeBody: eye.clone(), legReachError: { ...reachErr }, armReachError: { ...armErr } } ),
 	};
 
 }
