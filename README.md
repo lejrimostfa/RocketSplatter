@@ -5,8 +5,10 @@
 <p align="center"><b>First-person paintball in the browser, where every ball leaves a mark that stays.</b><br>
 Three.js r187 on WebGPU, Infinitex materials, and a world that remembers: paint on cover, mud on boots, furrows in the lane, splats on the rival's jersey.</p>
 
+<p align="center"><a href="https://lejrimostfa.github.io/RocketSplatter/"><b>▶ Play it in your browser</b></a><br><sub>Chrome or Edge with WebGPU. The first load compiles the shaders on your GPU: a few seconds.</sub></p>
+
 <p align="center">
-<a href="#play-it">Play it</a> &nbsp;|&nbsp;
+<a href="#play-it">Run it locally</a> &nbsp;|&nbsp;
 <a href="#three-modes">Three modes</a> &nbsp;|&nbsp;
 <a href="#what-makes-it-feel-real">What makes it feel real</a> &nbsp;|&nbsp;
 <a href="#what-works-what-is-approximate-what-is-missing">Status</a> &nbsp;|&nbsp;
@@ -58,6 +60,9 @@ The game opens on a title screen. Press 1, 2 or 3. While you read it, everything
 - **Tested.** Over 460 unit tests cover the simulation, the bots, the mayor, the hopper, the stamps and the sound mix.
 
 ## Play it
+
+Online: **https://lejrimostfa.github.io/RocketSplatter/** (the site is the `gh-pages` branch, a build of `main` made with `npx vite build --base=./`).
+
 
 Status: the paint persistence proof is done and measured. The match, the range and the first SPLAT! outing run and were played by script, not yet tuned by players. Multiplayer and the indoor arena are not started. See [What works, what is approximate, what is missing](#what-works-what-is-approximate-what-is-missing).
 
