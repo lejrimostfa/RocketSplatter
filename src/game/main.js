@@ -9,14 +9,13 @@
 // `window.game` exposes the frame to a headless driver: advance(seconds)
 // runs fixed steps, demo() plays the acceptance scenario through the same
 // inputs as the keyboard.
+// What does not depend on the mode (renderer, sky, wood, bodies, lens) is
+// built by prepare.js, during the title screen. play( mode ) builds the
+// rest. boot.js calls both.
 
 import * as THREE from 'three/webgpu';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { createBus } from '../core/bus.js';
-import { createStage, measureFrame } from '../render/stage.js';
-import { createDaylight } from '../render/sky.js';
-import { loadPhotoSky } from '../render/photoSky.js';
-import { Painter } from '../paint/paintLayer.js';
+import { measureFrame } from '../render/stage.js';
 import { paintClock } from '../paint/applyPaint.js';
 import { createWorld } from '../sim/world.js';
 import { createBallistics } from '../sim/ballistics.js';
@@ -29,17 +28,11 @@ import { buildColliders, groundAt, SPAWNS, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
-import { createFirs } from './trees.js';
-import { createOuterGround } from './outerGround.js';
-import { createUnderstory } from './understory.js';
 import { contactTexture } from './wear.js';
-import { loadGroundPhotos } from '../render/groundPhoto.js';
 import { createMarks } from './marks.js';
 import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
 import { createBodycam } from './bodycam.js';
-import { createVisor } from './visor.js';
-import { createPost } from './post.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
@@ -52,40 +45,24 @@ import { paintFor, PAINTS } from './teams.js';
 import { createAmmo } from './ammo.js';
 import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
+import { LOCAL_ID } from './prepare.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
 const LOOK = { down: - 0.95, up: 1.35 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 
-try { await start(); } catch ( e ) {
+/**
+ * Builds the chosen place on what prepare.js made, and starts the frame.
+ * mode: 'match', 'range' (the same field, a few pieces of cover, boards,
+ * no rivals) or 'village' (SPLAT!, the village street).
+ */
+export async function play( mode, prepared ) {
 
-	const el = document.getElementById( 'err' );
-	el.style.display = 'flex';
-	el.textContent = `RocketSplatter could not start.\n\n${ e.stack ?? e }`;
-	throw e;
-
-}
-
-async function start() {
-
-	const query = new URLSearchParams( location.search );
-	const step = async ( text ) => { window.bootStep?.( text ); await new Promise( ( r ) => setTimeout( r, 0 ) ); };
-	await step( 'Starting the renderer' );
-	const stage = await createStage( { fov: 72, near: 0.03, far: 260, maxPixelRatio: 1.25, toneMapping: THREE.NeutralToneMapping, exposure: 0.9 } );
-	const { renderer, camera } = stage;
-	const scene = new THREE.Scene();
-	const bus = createBus();
-	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048 } );
-	daylight.set( { elevation: 55, azimuth: - 128 } );
-	// A photographed sky when its files are there (tools/bakeSky.py).
-	// ?sky=off keeps the analytic one.
-	if ( query.get( 'sky' ) !== 'off' ) await loadPhotoSky( 'meadow_2' ).then( ( p ) => { daylight.usePhoto( p ); daylight.set( { azimuth: 25 } ); }, ( e ) => console.warn( 'Photo sky not loaded, the analytic sky stays.', e ) );
+	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, outer, understory, body, skin, visor, post, clock: boot } = prepared;
+	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
 
 	// Simulation.
-	// ?range: the target range. Same field, a few pieces of cover, boards, no rivals.
-	// ?village: SPLAT!, the village street. Another place on the same ground, nobody else there yet.
-	const mode = query.has( 'range' ) ? 'range' : query.has( 'village' ) ? 'village' : 'match';
 	const solo = mode !== 'match';
 	useSite( mode );
 	const colliders = buildColliders( mode );
@@ -97,43 +74,21 @@ async function start() {
 	const rules = createRules( { bus } );
 
 	// Persistence and picture.
-	await step( 'Building the field' );
-	const painter = new Painter( renderer );
-	// Photographed grounds when their files are there (tools/bakeGround.py).
-	// ?ground=off keeps the procedural soil and no ground beyond the nets.
-	const photos = query.get( 'ground' ) === 'off' ? null : await loadGroundPhotos().catch( ( e ) => { console.warn( 'Ground photos not loaded, the procedural soil stays.', e ); return null; } );
+	await step( mode === 'village' ? 'Building the street' : 'Building the field' );
 	const contact = contactTexture( colliders );
 	const street = mode === 'village' ? await import( './villageProps.js' ) : null;
 	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
 	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
 	const props = createProps( { scene, painter, colliders, nets: ! street } );
 	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
-	// Real firs replace the stand-in woodland when their file is there
-	// (tools/exportTrees.py). ?trees=off keeps the stand-ins.
-	let firs = null;
-	if ( query.get( 'trees' ) !== 'off' ) {
-
-		await step( 'Planting the wood' );
-		firs = await createFirs().catch( ( e ) => { console.warn( 'Firs not loaded, the stand-in trees stay.', e ); return null; } );
-		if ( firs ) { props.woodland.removeFromParent(); scene.add( firs.group ); }
-
-	}
-
-	const outer = photos ? createOuterGround( { scene, photos, spots: firs?.spots, sun: daylight.uniforms.sunDir.value } ) : null;
-	// Ferns, branches and logs lie on that ground, so they come with it.
-	const understory = outer ? await createUnderstory( { spots: firs?.spots, sun: daylight.uniforms.sunDir.value } ).catch( ( e ) => { console.warn( 'Understory not loaded.', e ); return null; } ) : null;
-	if ( understory ) scene.add( understory.group );
+	// The real firs, when prepare.js loaded them, replace the stand-in woodland.
+	if ( firs ) props.woodland.removeFromParent();
 
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 
 	await step( 'Building the players' );
-	// The body is loaded by name so that ?stub can swap in the stand-in.
-	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
-	const body = query.has( 'stub' ) ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
-	// The generated body (paintballer.js) is drawn on the mannequin's bones. ?mannequin keeps the tubes, and so does a failed load.
-	const skin = query.has( 'stub' ) || query.has( 'mannequin' ) ? null : await ( await from( 'paintballer' ) ).loadPaintballer().catch( ( e ) => { console.warn( 'Generated body not loaded, the mannequin stands in.', e ); return null; } );
 	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: mode === 'village' ? CHILD : 1 } );
-	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
+	const you = mk( LOCAL_ID, 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const players = solo ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
 	// SPLAT!: the outing and the mayor (splat.js). He is a full-size body with no marker, outside the match's rules.
@@ -149,8 +104,6 @@ async function start() {
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
 	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height } );
 
-	const visor = createVisor( { bus, painter, renderer, camera, playerId: you.id } );
-	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
 	// Grip to muzzle, the arm of the marker when it is lowered away from
 	// cover, and grip to stock, on the other side of that pivot.
 	const markerLength = ( p ) => { const m = p.mannequin.markerModel?.muzzle; return m ? - m.position.z : 0.5; };
@@ -485,10 +438,13 @@ async function start() {
 
 	// Compile every shader before the first frame, with the page still
 	// saying what it is doing. Then draw one frame and lift the curtain.
+	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
 	await step( `Compiling shaders (${ stage.backend })` );
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
 	await step( 'First frame' );
 	frame( 1 / 60 );
+	lap( null );
+	console.info( 'Load times (ms):', times.map( ( [ n, ms ] ) => `${ n } ${ ms }` ).join( ', ' ) );
 	window.bootDone?.();
 
 	const clock = new THREE.Clock();

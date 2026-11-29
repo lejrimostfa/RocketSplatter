@@ -16,7 +16,7 @@ npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, 
 
 | Page | What it is |
 |---|---|
-| `/` | The title screen: three modes, by click or by the keys 1, 2, 3 (`docs/captures/title-screen.jpg`). Nothing heavy loads until one is chosen. |
+| `/` | The title screen: three modes, by click or by the keys 1, 2, 3 (`docs/captures/title-screen.jpg`). While it shows, what every mode shares is prepared behind it. A choice then builds only its place, without reloading the page. |
 | `/?match` | The outdoor slice against two rivals. `?stub` swaps the body for a capsule. |
 | `/?range` | The target range: the same field with a few pieces of cover, eleven boards that fall when hit, and no rivals. |
 | `/?village` | SPLAT!, the first outing: five minutes to put paint on the mayor's car and get home, in a village street on three levels, with the mayor about. See below. |
@@ -194,6 +194,14 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - Splats are drawn 1.8 times the size of a real break, so a hit reads at range: about 30 to 45 cm with its rays on a panel. `splash size` in the settings brings it back to 1.
 - Exposure adapts from 64 points of the lower two thirds of the frame. The grade is the tone curve, then the sensor's curve. No LUT.
 - The lens and the sensor stay in the one post pass. Next to the old pass in the same page (1600x900, a busy machine, alternating batches) they cost 0.6 to 1.1 ms more per frame. A bloom pass for the haze cost 3 to 7 ms, so the haze is metered with the exposure instead.
+
+**Loading**
+
+The load is split in two (`src/game/boot.js`, `prepare.js`, `main.js` `play`). Behind the title screen: the renderer, the photographed sky and grounds, the wood beyond the field, the generated body, the visor and the lens, and the shaders of all that plus a body of each team with its marker and hopper (stand-ins, removed once compiled). After the choice: the place, its players, and the shaders of its own cover and ground. Each step is timed in `window.bootTimes` and printed in the console.
+
+A shader compiled on the player's GPU cannot be shipped ready: it belongs to that GPU and its driver. So the work is moved to a time the player does not wait for, not removed.
+
+Measured in headless Chrome with WebGPU on this machine (busy, load average 14), from the choice to a playable frame, three fresh browsers each, medians: match 8.0 s before, 3.1 s after; target range 6.9 s and 3.4 s; SPLAT! 4.4 s and 2.8 s. The title is ready after 1.0 to 2.1 s. What is left after the choice is mostly the compile of the place's own Infinitex materials and the first frame. Compiling one piece of each kind of cover behind the title was tried: it did not make the same kind faster after the choice, since each material builds its own shader, and it cost 2.5 to 4.5 s, so it was dropped.
 
 **Not verified**
 - Loading and the hopper's balls: checked by script and on still frames, in first person and from outside. Nobody has watched them in motion with mouse and keyboard yet. Known limits of the heap: a poured ball can stay perched on another until the next jolt, and a fast pour onto a nearly full heap packs loose, then shifts a millimetre or two when it falls asleep.

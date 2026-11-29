@@ -40,6 +40,7 @@
 	#title a.mode span { font-size: 14px; line-height: 1.5; opacity: .85; flex: 1; }
 	#title a.mode small { font-size: 12px; line-height: 1.6; opacity: .6; }
 	#title a.mode em { font-style: normal; font-size: 13px; color: var( --c ); }
+	#title footer .ready { color: #f7d21e; opacity: 1; }
 	#title footer { font-size: 12px; opacity: .55; text-align: center; line-height: 1.7; }
 	@media ( max-width: 820px ) { #title .modes { grid-template-columns: minmax( 0, 420px ); } #title { justify-content: flex-start; } }
 	.links { position: fixed; right: 10px; bottom: 8px; font-size: 11px; opacity: .6; }
@@ -55,7 +56,7 @@
 		<a class="mode" data-mode="range" style="--c:#f7d21e" href="?range"><kbd>2</kbd><b>Target range</b><span>Boards from 6 to 25 m. Nobody shoots back.</span><small>Boards fall when hit, two slide on a rail. Every shot is measured from the centre. Pods without end.</small><em>Go to the range</em></a>
 		<a class="mode" data-mode="village" style="--c:#ff7a3c" href="?village"><kbd>3</kbd><b>SPLAT!</b><span>A village street to learn by heart: the mayor's car, his garage roof, the ditch under the drive.</span><small>First step of the prank game. Walk it on three levels. Nobody lives here yet, and there is no target list.</small><em>Walk the street</em></a>
 	</div>
-	<footer>Press 1, 2 or 3, or click a mode. The place is built at load: 5 to 20 seconds the first time.<br>Chrome or Edge with WebGPU is the tested path.</footer>
+	<footer>Press 1, 2 or 3, or click a mode. What every mode shares is prepared while you read this.<br>Chrome or Edge with WebGPU is the tested path.</footer>
 </div>
 <div id="err"></div>
 <div id="warn"></div>
@@ -79,7 +80,7 @@
 			document.getElementById( 'title' ).style.display = 'flex';
 			const rest = query.toString().replace( /=(&|$)/g, '$1' );
 			for ( const a of document.querySelectorAll( '#title a.mode' ) ) a.href = '?' + a.dataset.mode + ( rest ? '&' + rest : '' );
-			addEventListener( 'keydown', ( e ) => { const a = document.querySelector( `#title a.mode[data-mode="${ MODES[ Number( e.key ) - 1 ] }"]` ); if ( a ) location.href = a.href; } );
+			// The keys 1, 2, 3 and the clicks are handled by boot.js, without a reload.
 
 		}
 	}
