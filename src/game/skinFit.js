@@ -65,6 +65,54 @@ export function turn( a, b ) {
 // Scale by `ratio` along unit axis u, 1 across it.
 const stretch = ( u, ratio ) => { const k = ratio - 1; return [ 1 + k * u[ 0 ] * u[ 0 ], k * u[ 0 ] * u[ 1 ], k * u[ 0 ] * u[ 2 ], k * u[ 1 ] * u[ 0 ], 1 + k * u[ 1 ] * u[ 1 ], k * u[ 1 ] * u[ 2 ], k * u[ 2 ] * u[ 0 ], k * u[ 2 ] * u[ 1 ], 1 + k * u[ 2 ] * u[ 2 ] ]; };
 
+// Which vertices say where the middle of a limb is, front to back, at the
+// height of each joint: [ joints whose vertices count, lowest and highest
+// offset of the slice from the joint ]. Arms are left alone: they do not
+// hang straight down, so a level slice does not cut them across.
+const TRUNK = [ 'Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'LeftShoulder', 'RightShoulder' ];
+const DEPTH_OF = { Hips: [ [ ...TRUNK, 'LeftUpLeg', 'RightUpLeg' ], - 0.03, 0.03 ], Spine02: [ TRUNK, - 0.03, 0.03 ], Spine01: [ TRUNK, - 0.03, 0.03 ], Spine: [ TRUNK, - 0.03, 0.03 ], neck: [ TRUNK, - 0.03, 0.03 ], Head: [ [ 'Head' ], 0.04, 0.14 ] };
+for ( const k of [ 'Left', 'Right' ] ) Object.assign( DEPTH_OF, { [ k + 'UpLeg' ]: [ [ k + 'UpLeg' ], - 0.06, 0 ], [ k + 'Leg' ]: [ [ k + 'UpLeg', k + 'Leg' ], - 0.03, 0.03 ], [ k + 'Foot' ]: [ [ k + 'Leg' ], 0.02, 0.1 ] } );
+// Joints that follow another one: they are moved by the same amount.
+const DEPTH_WITH = { head_end: 'Head', headfront: 'Head', LeftToeBase: 'LeftFoot', RightToeBase: 'RightFoot', LeftShoulder: 'Spine', RightShoulder: 'Spine' };
+
+/**
+ * Puts the joints of the trunk, the head and the legs back in the middle of
+ * their limb, front to back. An automatic rig can place them well off it:
+ * on this character the spine ran along the skin of the chest, 12 cm ahead
+ * of the middle of the trunk, while the arms were right. Fitted as they
+ * were, the trunk ended up behind its own shoulders.
+ * The middle is read on the mesh: the vertices of the limb in a thin level
+ * slice at the joint, halfway between the foremost and the hindmost.
+ * @returns {{ name: string, parent: string|null, pos: number[] }[]} new joints; the input is not changed
+ */
+export function centreJoints( { positions, skinIndex, skinWeight }, joints ) {
+
+	const at = Object.fromEntries( joints.map( ( j, i ) => [ j.name, i ] ) ), shift = {};
+	for ( const [ name, [ group, lo, hi ] ] of Object.entries( DEPTH_OF ) ) {
+
+		const j = joints[ at[ name ] ];
+		if ( ! j ) continue;
+		const set = new Set( group.map( ( n ) => at[ n ] ) );
+		let zMin = Infinity, zMax = - Infinity, n = 0;
+		for ( let v = 0; v < positions.length / 3; v ++ ) {
+
+			const dy = positions[ v * 3 + 1 ] - j.pos[ 1 ];
+			if ( dy < lo || dy > hi ) continue;
+			let w = 0; for ( let k = 0; k < 4; k ++ ) if ( set.has( skinIndex[ v * 4 + k ] ) ) w += skinWeight[ v * 4 + k ];
+			if ( w < 0.6 ) continue;
+			zMin = Math.min( zMin, positions[ v * 3 + 2 ] ); zMax = Math.max( zMax, positions[ v * 3 + 2 ] ); n ++;
+
+		}
+
+		if ( n >= 12 ) shift[ name ] = ( zMin + zMax ) / 2 - j.pos[ 2 ];
+
+	}
+
+	for ( const [ name, of ] of Object.entries( DEPTH_WITH ) ) if ( shift[ of ] !== undefined ) shift[ name ] = shift[ of ];
+	return joints.map( ( j ) => ( shift[ j.name ] ? { ...j, pos: [ j.pos[ 0 ], j.pos[ 1 ], j.pos[ 2 ] + shift[ j.name ] ] } : j ) );
+
+}
+
 /**
  * Rebuilds one side of a character from the other. Meshy sometimes models
  * one arm in a pose its own rig cannot follow. The good half is kept, cut

@@ -166,7 +166,9 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
   - The rig has no finger bones and the hands were modelled open. The loader curls the fingers once, along an arc toward the palm, and rolls each hand so its palm faces the grip (`src/game/skinHands.js`, unit tested). So the hands are closed on the grips, and they stay closed: a hand planted on a wall is a fist, and the trigger finger does not move.
   - The hit capsules are still those of the mannequin. They were not refitted to the new surface.
   - Paint and mud land on it: a hit on the posed body finds its place on the modelled surface through a BVH. Checked on one rival: five balls, marks on the torso, the knee and the arm.
-  - The red team's jersey is the green one with red and green swapped where green leads.
+  - The rivals are told apart by their clothes: a bright red jersey (the green one with red and green swapped where green leads) and sand trousers where ours are charcoal.
+  - The Meshy rig ran the spine along the skin of the chest, 12 cm ahead of the middle of the trunk, and the leg joints 7 cm ahead of the legs. Fitted as they were, the trunk stood behind its own shoulders, which read as huge shoulders and a thin waist. The loader puts these joints back in the middle of their limb before the fit (`centreJoints`).
+  - The two halves share every point of the middle seam with the same weights, so the body does not open when it is posed.
   - Not used: the Walk and Run clips that come with the rig, and the free clip library.
 - The bunker is a bounded deformation (dents, bulge, sway), not a soft body. The simulation collides with its rest shape.
 - The footprint of the body is a row of circles along the line of the hips, plus one for a lean. It is a plan shape: it does not know the height of each limb.

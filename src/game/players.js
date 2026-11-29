@@ -5,7 +5,7 @@
 // Event bus: none here. The mover emits its own events.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, float, attribute, texture, mix, max, smoothstep, normalMap } from 'three/tsl';
+import { uv, vec2, vec3, float, attribute, texture, mix, max, min, dot, smoothstep, normalMap } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
 import { PAINTS } from './teams.js';
@@ -24,16 +24,22 @@ export const MOVER_PARAMS = { slideMuScale: 2.1, eye: { prone: 0.42 } };
 // body: { createMannequin, createMarkerModel }, the real one or the stub.
 // hideHead: the local player's head is left out, the camera sits there.
 // An outside camera wants it back (?head in the URL).
-// The generated body brings its own textures. The jersey was made green:
-// the red team gets its colour by swapping the red and green of the texels
-// where green leads, which touches the jersey and nothing else.
+// The generated body brings its own textures: a green jersey and charcoal
+// trousers. The rivals are told apart by their clothes: their jersey is the
+// same one with red and green swapped where green leads, and their
+// trousers are sand.
 function skinMaterial( skin, team ) {
 
 	const m = new THREE.MeshPhysicalNodeMaterial();
 	const at = attribute( 'uvTex', 'vec2' ), T = skin.textures;
 	const c = texture( T.map, at ).rgb;
 	const lead = smoothstep( 0.04, 0.16, c.g.sub( max( c.r, c.b ) ) );
-	m.colorNode = team === 'away' ? mix( c, vec3( c.g, c.r.mul( 0.55 ), c.b.mul( 0.5 ) ), lead ) : c;
+	// The rivals: a bright red jersey, and sand trousers where ours are charcoal.
+	// The trousers are the texels that are grey and neither black (gloves, mask, pods, shoes) nor bright (skin).
+	const lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), top = max( c.r, max( c.g, c.b ) ), grey = float( 1 ).sub( smoothstep( 0.25, 0.5, top.sub( min( c.r, min( c.g, c.b ) ) ).div( top.add( 1e-4 ) ) ) );
+	const trousers = smoothstep( 0.017, 0.026, lum ).mul( smoothstep( 0.07, 0.12, lum ).oneMinus() ).mul( grey ).mul( lead.oneMinus() );
+	const red = vec3( c.g, c.r.mul( 0.55 ), c.b.mul( 0.5 ) ).mul( 1.6 ), sand = vec3( 0.62, 0.53, 0.36 ).mul( lum.mul( 7 ) );
+	m.colorNode = team === 'away' ? mix( mix( c, red, lead ), sand, trousers ) : c;
 	const orm = T.roughnessMap ? texture( T.roughnessMap, at ) : null;
 	m.roughnessNode = orm ? orm.g.max( 0.35 ) : float( 0.8 );
 	m.metalnessNode = float( 0 );
