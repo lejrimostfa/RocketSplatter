@@ -97,7 +97,13 @@ export function createDeformer( { height = 1.45 } = {} ) {
 	};
 	const dents = Array.from( { length: MAX_DENTS }, () => ( { pos: new THREE.Vector3(), dir: new THREE.Vector3( 0, 0, - 1 ), radius: 0.3, depth: 0, vel: 0, target: 0, age: 1e3 } ) );
 	const sway = { x: 0, z: 0, vx: 0, vz: 0, squash: 0, vs: 0 };
-	const SPRING = { dent: 520, dentDamp: 17, sway: 190, swayDamp: 3.6, squash: 420, squashDamp: 9 };
+	// An inflatable is soft: it sways slowly and rings a few times. A ball at
+	// match speed leans the top about 10 cm, at 1.6 Hz, and it dies in about
+	// a second. The old numbers (sway 190, 0.45 a poke) gave under 3 cm: one
+	// or two pixels at play distance, so nobody saw it.
+	const SPRING = { dent: 520, dentDamp: 17, sway: 100, swayDamp: 2, squash: 420, squashDamp: 9 };
+	const KICK = { dent: 2.4, dentRadius: 0.26, sway: 0.95, squash: 0.25 };
+	const MAX_SWAY = 0.25; // m at the top, however fast the hits come
 
 	// The same formula twice: TSL for the GPU, plain numbers for the CPU.
 	const deformNode = ( p ) => {
@@ -170,9 +176,11 @@ export function createDeformer( { height = 1.45 } = {} ) {
 	function poke( point, dir, strength = 1 ) {
 
 		const d = freeDent();
-		d.pos.copy( point ); d.dir.copy( dir ).normalize(); d.radius = 0.2; d.target = 0; d.age = 0;
-		d.vel += 1.6 * strength;
-		sway.vx += dir.x * 0.45 * strength; sway.vz += dir.z * 0.45 * strength;
+		d.pos.copy( point ); d.dir.copy( dir ).normalize(); d.radius = KICK.dentRadius; d.target = 0; d.age = 0;
+		d.vel += KICK.dent * strength;
+		const l = Math.hypot( dir.x, dir.y, dir.z ) || 1;
+		sway.vx += dir.x / l * KICK.sway * strength; sway.vz += dir.z / l * KICK.sway * strength;
+		sway.vs += KICK.squash * strength; // the top bobs
 
 	}
 
@@ -214,6 +222,8 @@ export function createDeformer( { height = 1.45 } = {} ) {
 
 		sway.vx += ( - sway.x * SPRING.sway - sway.vx * SPRING.swayDamp ) * h; sway.x += sway.vx * h;
 		sway.vz += ( - sway.z * SPRING.sway - sway.vz * SPRING.swayDamp ) * h; sway.z += sway.vz * h;
+		const lean = Math.hypot( sway.x, sway.z );
+		if ( lean > MAX_SWAY ) { const k = MAX_SWAY / lean; sway.x *= k; sway.z *= k; sway.vx *= k; sway.vz *= k; }
 		sway.vs += ( - sway.squash * SPRING.squash - sway.vs * SPRING.squashDamp ) * h; sway.squash += sway.vs * h;
 		u.sway.value.set( sway.x, sway.squash, sway.z );
 
@@ -230,7 +240,7 @@ export function createDeformer( { height = 1.45 } = {} ) {
 	// How far the surface is from rest right now, for the HUD and the tests.
 	const amount = () => Math.hypot( sway.x, sway.z ) + dents.reduce( ( m, d ) => Math.max( m, Math.abs( d.depth ) ), 0 );
 
-	return { uniforms: u, install, deformPoint, poke, press, update, reset, amount, sway, dents };
+	return { uniforms: u, install, deformPoint, poke, press, update, reset, amount, sway, dents, SPRING, KICK, MAX_SWAY };
 
 }
 
