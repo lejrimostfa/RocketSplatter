@@ -10,7 +10,8 @@
 //   shed, crate    planks
 //   roadPatch   the asphalt cover of the pipe's trench
 //   ladder      two rails and rungs. No paint, it is too thin to matter.
-//   hedge       a clipped hedge a body can enter: leaves on a dark core
+//   hedge       a clipped hedge a body can enter: leaves on a dark core, and inside
+//               a tangle of branches and leaves that darken toward the middle
 // And the pipe under the road, seen from inside: a concrete tube.
 // Every box takes paint and mud on its own PaintLayer (paintables, keyed
 // by collider id, for game/marks.js). Roofs, windows and wheels are decor:
@@ -20,7 +21,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, float, mix, smoothstep, abs, positionWorld } from 'three/tsl';
+import { uv, vec2, vec3, float, mix, smoothstep, abs, min, pow, step, fract, sin, dot, screenCoordinate, cameraPosition, positionWorld } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
@@ -99,12 +100,98 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 	}
 
 	// A hedge: a dark core a little smaller than the collider, and leaves all over it.
+	// Inside, the body must find branches and leaves, or the street shows through.
 	const leafMat = new THREE.MeshStandardNodeMaterial( { roughness: 0.75, side: THREE.DoubleSide } );
-	leafMat.colorNode = mix( vec3( 0.03, 0.09, 0.02 ), vec3( 0.1, 0.24, 0.05 ), valueNoise( positionWorld.xz.mul( 9 ).add( positionWorld.y.mul( 7 ) ) ) );
+	// Cause: a quad or twig a few cm from the eye fills the screen as a flat plane.
+	// So every hedge fragment closer than 0.4 m is dithered away, fully gone under 0.25 m.
+	const fadeKeep = () => {
+
+		const near = smoothstep( 0.25, 0.4, positionWorld.distance( cameraPosition ) );
+		return step( fract( sin( dot( screenCoordinate.xy, vec2( 12.9898, 78.233 ) ) ).mul( 43758.5453 ) ).mul( 0.999 ), near );
+
+	};
+	// A pointed ellipse along the quad's long side, with a faint midrib and a light-to-dark gradient across.
+	const leafShape = () => {
+
+		const x = uv().x.sub( 0.5 ).mul( 2 ), y = uv().y.sub( 0.5 ).mul( 2 );
+		const edge = pow( float( 1 ).sub( abs( x ) ).max( 0 ), 0.65 ).mul( 0.95 );
+		return { mask: step( abs( y ), edge ), shade: float( 0.9 ).add( y.mul( 0.18 ) ).mul( float( 1 ).sub( step( abs( y ), 0.07 ).mul( 0.25 ) ) ) };
+
+	};
+	const hedgeLeaf = ( mat, color ) => {
+
+		const { mask, shade } = leafShape();
+		mat.colorNode = color.mul( shade );
+		mat.opacityNode = mask.mul( fadeKeep() );
+		mat.alphaTest = 0.5;
+		return mat;
+
+	};
+	hedgeLeaf( leafMat, mix( vec3( 0.03, 0.09, 0.02 ), vec3( 0.1, 0.24, 0.05 ), valueNoise( positionWorld.xz.mul( 9 ).add( positionWorld.y.mul( 7 ) ) ) ) );
+	// DoubleSide: seen from inside, the core is a dark wall, so the outside never shows through.
+	const coreMat = flat( 0x0b1a08, 1 );
+	coreMat.side = THREE.DoubleSide;
+	const twigMat = flat( 0x2a2119, 0.9 );
+	twigMat.opacityNode = fadeKeep();
+	twigMat.alphaTest = 0.5;
+
+	// Branches of one hedge as a single geometry: stems rise from the ground and fork.
+	// Each segment is a tapered 4-sided prism, 8 triangles. Positions are local to the hedge.
+	function branches( c, rnd, budget ) {
+
+		const [ w, h, d ] = c.size, lim = new THREE.Vector3( w / 2 - 0.05, h / 2 - 0.08, d / 2 - 0.05 );
+		const pos = [], idx = [], a = new THREE.Vector3(), b = new THREE.Vector3(), u = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 );
+		let made = 0;
+		function seg( p0, p1, r0, r1 ) {
+
+			n.subVectors( p1, p0 ).normalize();
+			u.crossVectors( n, Math.abs( n.y ) > 0.9 ? t.set( 1, 0, 0 ) : up ).normalize();
+			t.crossVectors( n, u );
+			const base = pos.length / 3;
+			for ( const [ p, r ] of [ [ p0, r0 ], [ p1, r1 ] ] ) for ( let k = 0; k < 4; k ++ ) {
+
+				const ang = k * Math.PI / 2, cs = Math.cos( ang ) * r, sn = Math.sin( ang ) * r;
+				pos.push( p.x + u.x * cs + t.x * sn, p.y + u.y * cs + t.y * sn, p.z + u.z * cs + t.z * sn );
+
+			}
+
+			for ( let k = 0; k < 4; k ++ ) { const k2 = ( k + 1 ) % 4; idx.push( base + k, base + k2, base + 4 + k, base + k2, base + 4 + k2, base + 4 + k ); }
+			made ++;
+
+		}
+
+		function grow( p, dir, r, len, left ) {
+
+			for ( let i = 0; i < left && made < budget; i ++ ) {
+
+				dir.add( a.set( rnd() - 0.5, ( rnd() - 0.5 ) * 0.4, rnd() - 0.5 ).multiplyScalar( 0.7 ) ).normalize();
+				b.copy( p ).addScaledVector( dir, len * ( 0.7 + rnd() * 0.6 ) );
+				b.set( Math.max( - lim.x, Math.min( lim.x, b.x ) ), Math.min( lim.y, b.y ), Math.max( - lim.z, Math.min( lim.z, b.z ) ) );
+				// Thinner toward the top of the hedge.
+				const top = 1 - 0.5 * ( b.y + h / 2 ) / h, r1 = r * 0.78 * top;
+				seg( p, b, r, r1 );
+				p = b.clone();
+				r = r1;
+				// A fork leans away from the stem and is shorter.
+				if ( left - i > 2 && rnd() < 0.45 ) grow( p.clone(), dir.clone().add( new THREE.Vector3( rnd() - 0.5, 0.1, rnd() - 0.5 ).multiplyScalar( 1.4 ) ).normalize(), r * 0.8, len * 0.8, left - i - 2 );
+
+			}
+
+		}
+
+		while ( made < budget ) grow( new THREE.Vector3( ( rnd() - 0.5 ) * 2 * lim.x, - h / 2 + 0.02, ( rnd() - 0.5 ) * 2 * lim.z ), new THREE.Vector3( ( rnd() - 0.5 ) * 0.4, 1, ( rnd() - 0.5 ) * 0.4 ).normalize(), 0.010 + rnd() * 0.008, 0.2, 7 );
+		const geo = new THREE.BufferGeometry();
+		geo.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+		geo.setIndex( idx );
+		geo.computeVertexNormals();
+		return geo;
+
+	}
+
 	function hedge( c ) {
 
-		const [ w, h, d ] = c.size, count = Math.round( 900 * ( w * h + d * h + w * d ) ), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3();
-		part( group, roundedBox( w - 0.16, h - 0.1, d - 0.16 ), flat( 0x0b1a08, 1 ), c.center.x, c.center.y - 0.05, c.center.z ).castShadow = true;
+		const [ w, h, d ] = c.size, vol = w * h * d, count = Math.round( 900 * ( w * h + d * h + w * d ) ), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3();
+		part( group, roundedBox( w - 0.16, h - 0.1, d - 0.16 ), coreMat, c.center.x, c.center.y - 0.05, c.center.z ).castShadow = true;
 		const leaves = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.07, 0.045 ), leafMat, count );
 		let r = 7 + c.center.x * 13;
 		const rnd = () => ( ( r = ( r * 16807 + 11 ) % 2147483647 ) / 2147483647 + 1 ) % 1;
@@ -123,6 +210,36 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 		leaves.castShadow = leaves.receiveShadow = true;
 		leaves.name = c.id;
 		group.add( leaves );
+
+		// Branches: one merged mesh, about 220 segments per m3, 8 triangles each.
+		const wood = new THREE.Mesh( branches( c, rnd, Math.round( 220 * vol ) ), twigMat );
+		wood.position.copy( leaves.position );
+		wood.receiveShadow = true;
+		group.add( wood );
+
+		// Inner leaves: 1300 bigger quads per m3 through the volume, darker the deeper they sit.
+		// The depth is the distance to the nearest face of the hedge, read from the world position.
+		const inner = Math.round( 1300 * vol ), half = vec3( w / 2, h / 2, d / 2 );
+		const innerMat = new THREE.MeshStandardNodeMaterial( { roughness: 0.8, side: THREE.DoubleSide } );
+		const edge = half.sub( abs( positionWorld.sub( vec3( c.center.x, c.center.y, c.center.z ) ) ) );
+		const depth = min( min( edge.x, edge.y ), edge.z );
+		// In shade: much darker than the skin, with noise here and a tint per leaf (setColorAt below).
+		hedgeLeaf( innerMat, mix( vec3( 0.004, 0.01, 0.004 ), vec3( 0.03, 0.07, 0.018 ), smoothstep( 0.0, 0.35, depth ) ).mul( valueNoise( positionWorld.xz.mul( 13 ).add( positionWorld.y.mul( 9 ) ) ).mul( 0.6 ).add( 0.7 ) ) );
+		const tint = new THREE.Color();
+		const fill = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.14, 0.09 ), innerMat, inner );
+		for ( let i = 0; i < inner; i ++ ) {
+
+			v.set( ( rnd() - 0.5 ) * ( w - 0.1 ), ( rnd() - 0.5 ) * ( h - 0.12 ), ( rnd() - 0.5 ) * ( d - 0.1 ) );
+			m.compose( v, q.setFromEuler( e.set( rnd() * 6.3, rnd() * 6.3, rnd() * 6.3 ) ), one.setScalar( 0.7 + rnd() * 0.8 ) );
+			fill.setMatrixAt( i, m );
+			const val = 0.55 + rnd() * 0.9;
+			fill.setColorAt( i, tint.setRGB( val * ( 0.85 + rnd() * 0.4 ), val, val * ( 0.7 + rnd() * 0.5 ) ) );
+
+		}
+
+		fill.position.copy( leaves.position );
+		fill.castShadow = fill.receiveShadow = false;
+		group.add( fill );
 
 	}
 
