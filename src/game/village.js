@@ -150,8 +150,22 @@ export const VILLAGE_NAV = {
 	],
 };
 
-// The mayor's habits: his door, a look at his car from the pavement, a turn in his garden.
+// The mayor's round: one fixed loop of about 45 s in front of his house,
+// the same stops, the same waits and the same looks every time, so a child
+// learns it in one or two rounds. yaw 0 faces north (-Z), PI / 2 west, PI
+// south, - PI / 2 east.
+//   door       5 s, toward his car (north-west), his back to the south end
+//   walkCar    4 s, on the pavement, looking at his car
+//   roadNorth  3 s, at the north end, a long look down the whole street: the risky moment
+//   roadCar    3 s, on the road, the car from the other side
+//   gateOut    3 s, at his gate, down the south end of the street
+const stop = ( id, wait, face ) => { const n = VILLAGE_NAV.nodes.find( ( q ) => q.id === id ); return { x: n.x, z: n.z, wait, face }; };
 export const MAYOR = {
-	spawn: { x: 3.68, z: 0.6, yaw: Math.PI / 2 },
-	route: [ { x: 3.68, z: 0.6, wait: 7, face: Math.PI / 2 }, { x: 2.2, z: - 4.0, wait: 6, face: Math.PI / 2 }, { x: 5.6, z: - 4.6, wait: 5, face: 0 } ],
+	spawn: { x: 3.68, z: 0.6, yaw: Math.PI / 4 },
+	route: [
+		stop( 'door', 5, Math.PI / 4 ), stop( 'walkCar', 4, Math.PI / 2 ), stop( 'roadNorth', 3, Math.PI ),
+		stop( 'roadCar', 3, - Math.PI / 2 ), stop( 'gateOut', 3, Math.PI ),
+	],
+	// A calm stroll, about 1.4 m/s: the pace his Walk clip is made for (villager.js).
+	params: { walkStick: 0.27 },
 };

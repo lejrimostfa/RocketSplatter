@@ -27,7 +27,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const S = { ...BODYCAM_DEFAULTS, ...settings };
 	// Springs: angle (x pitch, y yaw, z roll) and a vertical dip.
 	const rot = new THREE.Vector3(), rotVel = new THREE.Vector3();
-	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0;
+	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0, low = 0;
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const aim = createAimModel();
@@ -91,6 +91,12 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// arc is the truth there, so the camera rides the posed head.
 		vaulting += ( ( state.mode === 'vault' && bodyEye ? 1 : 0 ) - vaulting ) * Math.min( 1, dt * 12 );
 		if ( bodyEye && vaulting > 0.001 ) base.lerp( bodyEye, vaulting );
+		// Crouched or prone the head leans out over the feet (17 cm crouched,
+		// 33 cm prone): an anchor left over the feet put the eye in the neck.
+		// So the camera rides the posed head across, the height stays the simulation's.
+		const lowered = grounded && ( state.posture === 'crouch' || state.posture === 'prone' );
+		low += ( ( lowered && bodyEye ? 1 : 0 ) - low ) * Math.min( 1, dt * 8 );
+		if ( bodyEye && low > 0.001 ) { base.x += ( bodyEye.x - base.x ) * low; base.z += ( bodyEye.z - base.z ) * low; }
 		// Body motion on top: how far the posed head is from that anchor.
 		if ( bodyEye ) {
 

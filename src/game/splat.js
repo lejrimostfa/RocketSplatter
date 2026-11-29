@@ -8,12 +8,14 @@
 //                time is lost. The outing goes on.
 // Event bus: emits adultNoticed { adultId, type, ... } for everything the
 // mayor reports (heard, sawEvidence, sawChild, lostChild, gaveUp, caught,
-// modeChanged, said). The HUD writes his lines. Listens to nothing itself:
+// modeChanged, said), and adultAwareness { adultId, level } when what he
+// knows changes (awareness.js: unaware, suspicious, seen). The HUD writes his lines. Listens to nothing itself:
 // prank.js listens for the street.
 
 import { createPrank } from './prank.js';
 import { createAdult } from '../ai/adult.js';
 import { createVillagerBody } from './villager.js';
+import { awarenessOf, createAwarenessMark } from './awareness.js';
 import { MAYOR, VILLAGE_NAV, VILLAGE_SPAWN } from './village.js';
 
 export const SOAP_COLOR = 0xeaf4ff;
@@ -37,7 +39,11 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 	// (main.js hands its layer to marks.js).
 	const look = villager && scene ? createVillagerBody( { scene, bus, adultId: mayor.id, gltf: villager, painter } ) : null;
 	if ( look ) mayor.mannequin.mesh.visible = false;
-	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, nav: VILLAGE_NAV, rng } );
+	// "?" or "!" over his head (awareness.js), on the drawn body or the mannequin.
+	const mark = scene ? createAwarenessMark( { bus, adultId: mayor.id, parent: look ? look.root : mayor.mannequin.root } ) : null;
+	let level = 'unaware';
+	const tell = ( l ) => { if ( l !== level ) { level = l; bus.emit( 'adultAwareness', { adultId: mayor.id, level } ); } };
+	const brain = createAdult( { id: mayor.id, world, route: MAYOR.route, params: MAYOR.params, nav: VILLAGE_NAV, rng } );
 	const seen = { id: child.id, pos: null, vel: null, eyeHeight: 0, posture: 'stand', hidden: null, speed: 0 };
 	let time = 0;
 
@@ -50,7 +56,7 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 	}
 
 	return {
-		prank, mayor, brain, look,
+		prank, mayor, brain, look, mark, get awareness() { return level; },
 		/** A new outing: the clock, the street's memory and the mayor start over. */
 		start() {
 
@@ -58,6 +64,7 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 			mayor.respawn();
 			brain.reset?.();
 			look?.reset();
+			tell( 'unaware' );
 
 		},
 		/** One frame, after the child has moved. live: the outing is running. */
@@ -84,6 +91,8 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 				if ( e.type === 'caught' ) takeHome();
 
 			}
+
+			tell( awarenessOf( brain.state, brain.params.glimpse ) );
 
 		},
 	};

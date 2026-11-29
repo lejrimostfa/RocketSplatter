@@ -27,6 +27,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
 		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch, hold it 1 s to lie down. Press again or run to get up. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
 		<div class="vault" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Space: vault</div>
+		<div class="eye" style="display:none;position:absolute;left:50%;top:calc(9% + 22px);transform:translateX(-50%);width:54px;height:30px"></div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
@@ -47,7 +48,16 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 	}
 
-	const score = q( '.score' ), ammo = q( '.ammo' );
+	const score = q( '.score' ), ammo = q( '.ammo' ), eye = q( '.eye' );
+	// SPLAT!: an eye says what the mayor knows (awareness.js). Shut and grey:
+	// nothing. Half open and yellow: he suspects. Wide open and red: he sees you.
+	const EYES = {
+		unaware: '<svg viewBox="0 0 54 30" width="54" height="30"><path d="M5 15 Q27 27 49 15" fill="none" stroke="#c8c8c8" stroke-width="3.5" stroke-linecap="round"/></svg>',
+		suspicious: '<svg viewBox="0 0 54 30" width="54" height="30"><path d="M5 17 Q27 5 49 17 Q27 27 5 17Z" fill="rgba(0,0,0,.45)" stroke="#ffd23a" stroke-width="3.5"/><circle cx="27" cy="18" r="5" fill="#ffd23a"/></svg>',
+		seen: '<svg viewBox="0 0 54 30" width="54" height="30"><path d="M3 15 Q27 -6 51 15 Q27 36 3 15Z" fill="rgba(0,0,0,.45)" stroke="#ff3b2f" stroke-width="4"/><circle cx="27" cy="15" r="8" fill="#ff3b2f"/></svg>',
+	};
+	const showEye = ( level ) => { eye.innerHTML = EYES[ level ] ?? EYES.unaware; eye.title = level; };
+	if ( mode === 'village' ) { eye.style.display = ''; showEye( 'unaware' ); }
 	// The paint carried (ammo.js): the hopper's load, the pods, and the reload.
 	let load = null, loading = false;
 	const showAmmo = () => {
@@ -69,12 +79,13 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'ammoChanged', ( e ) => { if ( e.playerId === localId ) { load = e; showAmmo(); } } ),
 		// SPLAT!, the outing (prank.js, splat.js): the target and the clock on
 		// the score line, the mayor's words and what happens in the feed, the
-		// end on the banner. No meter says how much he has noticed: his words do.
+		// end on the banner. The eye says what he knows (adultAwareness).
 		bus.on( 'prankStarted', ( e ) => { prank = { left: e.time, marked: false, ball: prank.ball }; showPrank(); } ),
 		bus.on( 'prankClock', ( e ) => { prank.left = e.left; showPrank(); } ),
 		bus.on( 'targetMarked', ( e ) => { prank.marked = e.marks > 0; showPrank(); line( prank.marked ? 'Paint on the mayor\'s car. Now get home.' : 'The car is clean again.', prank.marked ? 'good' : '' ); } ),
 		bus.on( 'ballChanged', ( e ) => { if ( e.playerId === localId ) { prank.ball = e.kind; showPrank(); } } ),
 		bus.on( 'adultNoticed', ( e ) => { if ( e.type === 'said' ) line( `The mayor: "${ e.line }"` ); } ),
+		bus.on( 'adultAwareness', ( e ) => showEye( e.level ) ),
 		bus.on( 'childCaught', ( e ) => line( `Caught. Taken home, pods confiscated, ${ e.lost } s lost.` ) ),
 		bus.on( 'prankEnded', ( e ) => {
 

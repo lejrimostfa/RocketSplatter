@@ -1,8 +1,8 @@
 // Keyboard and mouse to one MoveInput per frame.
 // Keys are read by physical position (event.code), so the same hand shape
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
-//   move  W A S D        sprint  Shift       crouch  C or Ctrl (press)
-//   prone C or Ctrl held 1 s   lean  Q, E    slide   C while sprinting (or Alt, F)
+//   move  W A S D        sprint  Shift       crouch  C (press)
+//   prone C held 1 s   lean  Q, E    slide   C while sprinting (or Alt, F)
 //   vault, climb, jump  Space    fire  left mouse    wipe the visor  V
 //   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
@@ -159,9 +159,10 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 		};
 		// The crouch key during a sprint is a slide. Else a press and a
 		// release inside one frame still count as a press.
-		const cHit = hit( 'KeyC', 'ControlLeft' );
+		// C only: Ctrl with a movement key is a browser shortcut (Ctrl + W closes the tab).
+		const cHit = hit( 'KeyC' );
 		if ( cHit && sprint && move.moveZ > 0 ) { toggles.slide(); move.slide = true; } else if ( cHit ) toggles.crouchKey( true, 0 );
-		toggles.crouchKey( has( 'KeyC', 'ControlLeft' ), dt );
+		toggles.crouchKey( has( 'KeyC' ), dt );
 		// Running stands the player up and takes the marker off the sight.
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
 		move.crouch = tg.crouch; move.prone = tg.prone;
