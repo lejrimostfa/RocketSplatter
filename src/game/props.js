@@ -11,7 +11,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, float, fract, abs, min, max, mix, length, smoothstep, fwidth, positionWorld, positionLocal } from 'three/tsl';
+import { uv, vec2, vec3, float, fract, abs, min, max, mix, length, smoothstep, fwidth, dFdx, dFdy, positionWorld, positionLocal } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
 import { createBunkerGeometry, createDeformer } from '../geo/bunker.js';
@@ -151,22 +151,31 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 // wooden poles. The mesh is 4.5 cm wide, so past a few metres it is finer
 // than a pixel. A pattern cut by an alpha test then beats against the pixel
 // grid as moire. So the lines are widened by the size of a pixel, and where
-// a pixel covers most of a cell the pattern gives way to its mean cover: up
-// close a net, far away a veil. That needs blending, not an alpha test.
+// a pixel covers about a cell the pattern gives way to its mean cover: a net
+// to about 8 m, a veil past 16 m. That needs blending, not an alpha test.
 function createNets() {
 
 	const { halfX: X, halfZ: Z } = FIELD, H = 3.4;
 	const group = new THREE.Group();
 	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, transparent: true, depthWrite: false } );
-	const cell = 0.045, THREAD = 0.05, COVER = 0.19; // half width of a thread in cells, and the share of a cell the threads cover
+	const cell = 0.045, THREAD = 0.07, COVER = 0.26; // half width of a thread in cells, and the share of a cell the threads cover
 	const g = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ).div( cell );
 	const a = g.x.add( g.y ), b = g.x.sub( g.y );
 	const d1 = abs( fract( a ).sub( 0.5 ) ), d2 = abs( fract( b ).sub( 0.5 ) );
-	const px = max( fwidth( a ), fwidth( b ) ); // cells under one pixel
+	// Cells under one pixel. The length of the gradient, not fwidth: fwidth
+	// adds both screen axes and reads a diagonal line as 1.4 times finer,
+	// which turned the mesh into a veil from 3 m.
+	const rate = ( s ) => length( vec2( dFdx( s ), dFdy( s ) ) );
+	const px = max( rate( a ), rate( b ) );
 	const soft = px.mul( 0.75 ).add( 0.02 );
 	const line = smoothstep( float( THREAD ).sub( soft ), float( THREAD ).add( soft ), min( d1, d2 ) ).oneMinus();
-	mat.colorNode = vec3( 0.03, 0.05, 0.04 );
-	mat.opacityNode = mix( line, float( COVER ), smoothstep( 0.25, 0.7, px ) );
+	// The rope along the top edge stays solid: it shows the sheet at range.
+	const top = uv().y, rope = 0.04 / H;
+	const edge = smoothstep( float( 1 - rope ).sub( fwidth( top ) ), float( 1 - rope ), top );
+	// Grey green nylon: dark enough over the sky, light enough over the
+	// shade of the woods.
+	mat.colorNode = vec3( 0.07, 0.085, 0.075 );
+	mat.opacityNode = max( edge, mix( line, float( COVER ), smoothstep( 0.45, 0.95, px ) ) );
 	const pole = new THREE.MeshStandardNodeMaterial( { color: 0x4a3a2a, roughness: 0.9 } );
 	const side = ( len, x, z, ry ) => {
 
