@@ -1,17 +1,73 @@
 # RocketSplatter
 
-A first-person paintball simulator. Three.js r187 on WebGPU, Infinitex materials, and an arena that keeps what happens to it: paint on cover, muddy footprints, slide furrows, mud carried on a uniform.
+<p align="center"><img src="docs/captures/29-deux-equipes-de-face.jpg" width="820" alt="Two paintball players on the outdoor field, one aiming, one at the ready"></p>
 
-Status: the mandatory paint persistence proof is done and measured. The outdoor vertical slice runs and its acceptance scenario was played by script. The indoor arena and multiplayer are not started. See "What works, what is approximate, what is missing".
+<p align="center"><b>First-person paintball in the browser, where every ball leaves a mark that stays.</b><br>
+Three.js r187 on WebGPU, Infinitex materials, and a world that remembers: paint on cover, mud on boots, furrows in the lane, splats on the rival's jersey.</p>
 
-## Run
+<p align="center">
+<a href="#play-it">Play it</a> &nbsp;|&nbsp;
+<a href="#three-modes">Three modes</a> &nbsp;|&nbsp;
+<a href="#what-makes-it-feel-real">What makes it feel real</a> &nbsp;|&nbsp;
+<a href="#what-works-what-is-approximate-what-is-missing">Status</a> &nbsp;|&nbsp;
+<a href="https://github.com/lejrimostfa/infinitex">Infinitex</a>
+</p>
+
+## Three modes
+
+The game opens on a title screen. Press 1, 2 or 3. While you read it, everything the three modes share is prepared, so the one you pick starts in about three seconds.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/captures/23-rival-rouge-touche.jpg" alt="A red rival hit on the torso, green paint on his jersey"></td>
+<td width="33%"><img src="docs/captures/27-taches-plus-grandes.jpg" alt="Splats of several colours on a plywood barricade at the target range"></td>
+<td width="33%"><img src="docs/captures/village-overview.jpg" alt="The village street from above: the mayor's car, his house, his garage, the ditch"></td>
+</tr>
+<tr>
+<td><b>Match</b><br>You against two rivals on a wooded field: inflatable bunkers, plywood barricades, a muddy lane. One hit and you are out. The rivals flank, take cover, peek and reload.</td>
+<td><b>Target range</b><br>Boards from 6 to 25 m, two on a rail, one seen only through a slit. Every shot is measured from the centre. Nobody shoots back.</td>
+<td><b>SPLAT!</b><br>A stealth comedy. You are a child with a washable marker and five minutes to paint the mayor's car and get home unseen. Climb, hide in hedges, crawl through the pipe under the road.</td>
+</tr>
+</table>
+
+## What makes it feel real
+
+<table>
+<tr>
+<td width="50%"><img src="docs/captures/reload-pour.jpg" alt="First-person reload: the left hand pours a pod of balls into the open hopper"></td>
+<td width="50%"><img src="docs/captures/village-mayor.jpg" alt="The mayor at his door, behind his garden wall"></td>
+</tr>
+<tr>
+<td><b>A hopper you can watch.</b> Each ball in it is simulated. The heap drains shot by shot, sloshes when you turn hard, and fills ball by ball when your other hand pours a pod in.</td>
+<td><b>A neighbour who only knows what he perceives.</b> The mayor hears a shot with an error that grows with distance, finds the paint on his car, follows muddy footprints, chases what he sees and searches where he lost you.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/captures/village-in-the-pipe.jpg" alt="Lying prone inside the concrete pipe under the road"></td>
+<td width="50%"><img src="docs/captures/14-billes-vertes-en-vol.jpg" alt="Paintballs in flight over the field, seen through the bodycam lens"></td>
+</tr>
+<tr>
+<td><b>A body that moves like one.</b> Sprint, slide, vault, climb, jump, lean, crouch, crawl. Ladders, hedges to hide in, a car to crawl under, a pipe to crawl through.</td>
+<td><b>Seen through an action camera.</b> A wide lens with its distortion, a sensor that clips and lifts, grain, a mask and a visor that fogs and takes paint. The camera never invents motion: every shake has a cause in the body.</td>
+</tr>
+</table>
+
+- **Persistent paint and mud.** A splat is stamped into the surface's own texture, on its rest shape, so it stays right on a bent bunker or a moving body. Soap washes it off for real.
+- **Real ballistics.** A .68 ball with drag, wind, dispersion and shot-to-shot speed. It breaks or bounces depending on the surface and the angle.
+- **Procedural sound.** Impacts, footsteps on each surface, the hopper rattle, the referee's whistle, all synthesised, placed in space and muffled by cover.
+- **Tested.** Over 460 unit tests cover the simulation, the bots, the mayor, the hopper, the stamps and the sound mix.
+
+## Play it
+
+Status: the paint persistence proof is done and measured. The match, the range and the first SPLAT! outing run and were played by script, not yet tuned by players. Multiplayer and the indoor arena are not started. See [What works, what is approximate, what is missing](#what-works-what-is-approximate-what-is-missing).
+
+### Run
 
 Infinitex is read from the sibling checkout `../infinitex` (commit 08eeed2, unmodified). Nothing in Infinitex is changed.
 
 ```bash
 npm install
 npm run dev        # http://localhost:5321
-npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, field, range
+npm test           # unit tests: simulation, bots, the mayor, hopper, audio mix, body, stamps, places
 ```
 
 | Page | What it is |
