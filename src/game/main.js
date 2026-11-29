@@ -443,6 +443,7 @@ async function start() {
 	fCam.add( post.settings, 'sharpen', 0, 2, 0.01 ).name( 'digital sharpening' );
 	fCam.add( post.settings, 'chroma', 0, 1.6, 0.01 ).name( 'colour softness' );
 	fCam.add( post.settings, 'sensor', 0, 1.5, 0.01 ).name( 'sensor curve (clip, lift, wash)' );
+	fCam.add( post.settings, 'saturation', 0.3, 1.2, 0.01 ).name( 'colour saturation (1 is the renderer)' );
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );

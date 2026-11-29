@@ -22,7 +22,7 @@ const lumOf = ( x ) => dot( x, vec3( 0.2126, 0.7152, 0.0722 ) );
 // Measured against the photographs the scene uses (Poly Haven meadow_2 sky,
 // leafy_grass): the upper sky had a saturation of 0.47 against 0.35, the
 // grass in shade a blue channel as strong as its green.
-export const SENSOR = { clip: 0.3, lift: 0.035, saturation: 0.72, balance: [ 1.06, 1, 0.84 ] };
+export const SENSOR = { clip: 0.3, lift: 0.035, saturation: 0.6, balance: [ 1.06, 1, 0.84 ] };
 
 // The same curve in plain numbers, one channel, for tests and tuning.
 // v is the display value after the tone curve, 0..1.
@@ -56,7 +56,7 @@ export function sensorDetail( { col, centre, around, sharpness, u } ) {
 /**
  * The tone curve and the sensor's limits. Last step of the picture.
  * @param col  linear colour, exposed
- * @param u  uniforms: sensor (0: the renderer's curve alone, 1: calibrated)
+ * @param u  uniforms: sensor (0: the renderer's curve alone, 1: calibrated), saturation (optional, SENSOR.saturation by default)
  * @returns display colour (vec4), tone mapped and encoded
  */
 export function sensorCurveNode( { col, u, toneMapping, colorSpace } ) {
@@ -65,7 +65,7 @@ export function sensorCurveNode( { col, u, toneMapping, colorSpace } ) {
 	const out = renderOutput( vec4( col.mul( wb ), 1 ), toneMapping, colorSpace ).rgb;
 	const t = smoothstep( 0.5, 0.9, out );
 	const pushed = min( out.mul( t.mul( SENSOR.clip ).mul( u.sensor ).add( 1 ) ), vec3( 1 ) );
-	const washed = mix( vec3( lumOf( pushed ) ), pushed, mix( float( 1 ), float( SENSOR.saturation ), u.sensor ) );
+	const washed = mix( vec3( lumOf( pushed ) ), pushed, mix( float( 1 ), u.saturation ?? float( SENSOR.saturation ), u.sensor ) );
 	const lift = u.sensor.mul( SENSOR.lift );
 	return vec4( washed.mul( lift.oneMinus() ).add( lift ), 1 );
 

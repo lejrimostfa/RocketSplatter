@@ -26,14 +26,14 @@ import * as THREE from 'three/webgpu';
 import { pass, screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
-import { sensorDetail, sensorCurveNode } from './sensor.js';
+import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
 
 // lens: wide (0) to fisheye (1). distortion follows it unless set by hand.
 // dof, veil, sharpen, chroma and sensor are strengths: 0 is off, 1 is the
 // calibrated look.
 export const POST_DEFAULTS = {
 	lens: LENS_DEFAULT, distortion: lensPreset( LENS_DEFAULT ).distortion, fringe: 1, vignette: 0.32, grain: 0.5,
-	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1,
+	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1, saturation: SENSOR.saturation,
 	visor: true, flare: true, autoExposure: true, exposureKey: 0.13,
 };
 // Disc radius per dioptre out of focus, and its limit, in frame heights.
@@ -50,7 +50,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		// Lens and sensor. sunScreen is sunUV seen through the distortion.
 		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
 		px: uniform( 1 / 900 ), pxUV: uniform( new THREE.Vector2( 1 / 1600, 1 / 900 ) ), near: uniform( camera.near ), far: uniform( camera.far ),
-		sunScreen: uniform( new THREE.Vector2( 0.5, - 1 ) ), veil: uniform( 0 ), veilAt: uniform( new THREE.Vector2( 0.5, 0.2 ) ), sharpen: uniform( 0 ), chroma: uniform( 0 ), sensor: uniform( 1 ),
+		sunScreen: uniform( new THREE.Vector2( 0.5, - 1 ) ), veil: uniform( 0 ), veilAt: uniform( new THREE.Vector2( 0.5, 0.2 ) ), sharpen: uniform( 0 ), chroma: uniform( 0 ), sensor: uniform( 1 ), saturation: uniform( SENSOR.saturation ),
 	};
 
 	const pipeline = new THREE.RenderPipeline( renderer );
@@ -152,7 +152,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 
 		u.aspect.value = camera.aspect;
 		u.time.value += dt;
-		for ( const k of [ 'distortion', 'vignette', 'grain' ] ) u[ k ].value = S[ k ];
+		for ( const k of [ 'distortion', 'vignette', 'grain', 'saturation' ] ) u[ k ].value = S[ k ];
 		const L = lensPreset( S.lens );
 		u.rim.value = L.rim; u.smear.value = L.smear; u.edgeBlur.value = L.edgeBlur; u.fringe.value = S.fringe * L.fringe;
 		u.dof.value = DOF.perDioptre * S.dof; u.dofMax.value = DOF.max * Math.min( 1.5, S.dof );
