@@ -11,9 +11,9 @@ const cap = ( s ) => s[ 0 ].toUpperCase() + s.slice( 1 );
 export const impactRecipe = ( key ) => 'impact' + cap( key );
 
 /** Loudness of each impact body before speed and distance. */
-const IMPACT_GAIN = { bunker: 1, plywood: 0.9, concrete: 0.6, plastic: 0.55, turf: 0.45, mud: 0.45, dirt: 0.4, grass: 0.35, fabric: 0.4, net: 0.2 };
-/** Surfaces a bouncing ball skips off with a dry tick. */
-const HARD = new Set( [ 'bunker', 'plywood', 'concrete', 'plastic', 'turf' ] );
+const IMPACT_GAIN = { bunker: 1, plywood: 0.9, concrete: 0.6, plastic: 0.55, visor: 0.6, turf: 0.45, mud: 0.45, dirt: 0.4, grass: 0.35, fabric: 0.4, net: 0.2, body: 0.7 };
+/** Surfaces a bouncing ball ricochets off, whining. Off the others it thuds, except a net. */
+const HARD = new Set( [ 'bunker', 'plywood', 'concrete', 'plastic', 'visor', 'turf' ] );
 
 /** Loudness factor of an impact speed (m/s). */
 export const impactSpeedScale = ( speed ) => clamp( Math.pow( Math.max( 0, speed ) / 80, 1.3 ), 0.1, 1.3 );
@@ -21,14 +21,19 @@ export const impactSpeedScale = ( speed ) => clamp( Math.pow( Math.max( 0, speed
 export function impactVoice( type, p, ctx ) {
 
 	if ( ! p.point ) return null;
-	const key = soundKeyOf( p.surface );
+	const surfaceKey = soundKeyOf( p.surface );
+	// Another player is hit: through the cloth it is a body, a visor stays a visor.
+	const key = p.playerId != null && ! isMine( ctx, p.playerId ) && surfaceKey === 'fabric' ? 'body' : surfaceKey;
 	const speed = Number.isFinite( p.speed ) ? p.speed : ( p.velocity ? len( p.velocity ) : 70 );
 	const head = Number.isFinite( p.angle ) ? 0.6 + 0.4 * Math.sin( clamp( p.angle, 0, Math.PI / 2 ) ) : 1;
 	const g = ( IMPACT_GAIN[ key ] ?? 0.4 ) * impactSpeedScale( speed ) * head;
 	const params = { key, speed, angle: p.angle, seed: p.seed };
 	const layers = [ layer( impactRecipe( key ), 1, params ) ];
-	if ( p.outcome === 'break' ) layers.push( layer( 'splat', key === 'net' ? 0.35 : 0.75, params ) );
-	else if ( HARD.has( key ) ) layers.push( layer( 'skip', 0.3, params ) );
+	// What the ball does (voicesSplash.js). A bounce reports the speed into the surface.
+	const into = Number.isFinite( p.angle ) ? speed * Math.sin( clamp( p.angle, 0, Math.PI / 2 ) ) : speed;
+	if ( p.outcome === 'break' ) layers.push( layer( 'splat', key === 'net' ? 0.35 : 0.85, params ) );
+	else if ( HARD.has( key ) ) layers.push( layer( 'ricochet', 0.55, { ...params, speed } ) );
+	else if ( key !== 'net' ) layers.push( layer( 'bounceSoft', 0.6, { ...params, speed: into } ) );
 
 	if ( isMine( ctx, p.playerId ) ) {
 

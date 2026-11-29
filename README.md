@@ -54,6 +54,7 @@ The game opens on a title screen. Press 1, 2 or 3. While you read it, everything
 - **Persistent paint and mud.** A splat is stamped into the surface's own texture, on its rest shape, so it stays right on a bent bunker or a moving body. Soap washes it off for real.
 - **Real ballistics.** A .68 ball with drag, wind, dispersion and shot-to-shot speed. It breaks or bounces depending on the surface and the angle.
 - **Procedural sound.** Impacts, footsteps on each surface, the hopper rattle, the referee's whistle, all synthesised, placed in space and muffled by cover.
+- **Balls you hear.** A ball that passes whistles on the side it passed and runs from front to back along its line. Each ball has its own whistle, from its seed (`src/audio/mixWhizz.js`). A bounce ricochets off hard faces with a falling whine, thuds on soft ground. Twelve impact sounds, one a material, plus a visor and a body hit. A break pops, slaps, hisses and patters (`src/audio/voicesSplash.js`).
 - **Tested.** Over 460 unit tests cover the simulation, the bots, the mayor, the hopper, the stamps and the sound mix.
 
 ## Play it

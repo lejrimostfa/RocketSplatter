@@ -87,6 +87,19 @@ export function createEngine( ac ) {
 			panner.refDistance = 1;
 			panner.rolloffFactor = 0; // distance gain is decided in mix.js
 			place( panner, desc.pos );
+			// A fly-by: the source moves along its path (mixWhizz.js).
+			if ( desc.path && panner.positionX ) {
+
+				const { from, to, time } = desc.path;
+				for ( const [ k, prm ] of [ [ 'x', panner.positionX ], [ 'y', panner.positionY ], [ 'z', panner.positionZ ] ] ) {
+
+					prm.setValueAtTime( from[ k ], when );
+					prm.linearRampToValueAtTime( to[ k ], when + time );
+
+				}
+
+			}
+
 			out.connect( panner );
 			tail = panner;
 

@@ -11,7 +11,8 @@
 //                       outcome: 'break' | 'bounce', color, seed, t }
 //                     angle: radians between the path and the surface (PI/2 = head on).
 //   paintballExpired  { projId, reason: 'range' | 'ground' | 'time' }
-//   paintballPassed   { projId, listenerId, distance, speed, point }   a near miss
+//   paintballPassed   { projId, listenerId, distance, speed, point, dir, seed }   a near miss
+//                     point: closest to the listener. dir: unit, the way the ball flies. seed: the ball's own.
 //   hitAdjudicated    { projId, shooterId, victimId, bodyPart, valid, reason, t }
 //   playerEliminated  { playerId, byId, bodyPart, t }
 //   roundStarting     { countdown }

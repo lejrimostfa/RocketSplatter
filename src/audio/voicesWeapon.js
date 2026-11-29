@@ -6,6 +6,7 @@
 // markerEvent, footstep (sprint), playerEliminated, roundStarting and roundStarted.
 
 import { burst, filter, held, jitter, noiseSource, tone } from './voicesKit.js';
+import { WHIZZ_PEAK } from './mixWhizz.js';
 
 export function marker( ac, dest, when, p, kit ) {
 
@@ -26,28 +27,65 @@ export function marker( ac, dest, when, p, kit ) {
 
 }
 
+/**
+ * A ball flying past. p.timbre (mixWhizz.js) is the ball's own whistle:
+ * pitch, the flutter of its spin, how pure or hissy. The pitch is high while
+ * it comes (Doppler), drops at the closest point, and stays low as it goes.
+ * The drop is sharper when the ball passes closer.
+ */
 export function whizz( ac, dest, when, p, kit ) {
 
-	const near = Math.min( 1, Math.max( 0, ( p.distance ?? 0.5 ) / 1.5 ) );
-	const dur = ( 0.065 + 0.08 * near ) * Math.min( 1.3, Math.max( 0.7, 80 / ( p.speed || 80 ) ) );
-	const mid = when + dur * 0.45, end = when + dur;
+	const speed = p.speed || 80, dist = p.distance ?? 0.5;
+	const T = p.timbre ?? { tone: jitter( kit, 2600, 3400 ), flutter: 30, depth: 0.35, q: 4.5, tonal: 0.12, air: 1 };
+	const dur = p.dur ?? ( 0.065 + 0.08 * Math.min( 1, Math.max( 0, dist / 1.5 ) ) ) * Math.min( 1.3, Math.max( 0.7, 80 / speed ) );
+	const mid = when + dur * WHIZZ_PEAK, end = when + dur;
+	const v = Math.min( 0.35, speed / 343 ), up = 1 / ( 1 - v ), down = 1 / ( 1 + v );
+	const drop = Math.min( 0.03, Math.max( 0.003, dist / speed ) ); // seconds the pitch takes to fall
+	const pitch = ( prm, f ) => {
+
+		prm.setValueAtTime( f * up, when );
+		prm.setTargetAtTime( f * down, mid - drop, drop );
+
+	};
+
+	// The beat of the spin, on everything the ball makes.
+	const flut = ac.createGain();
+	flut.gain.value = 1 - T.depth * 0.5;
+	const lfo = ac.createOscillator();
+	lfo.frequency.value = T.flutter;
+	const lfoDepth = ac.createGain();
+	lfoDepth.gain.value = T.depth * 0.5;
+	lfo.connect( lfoDepth );
+	lfoDepth.connect( flut.gain );
+	lfo.start( when );
+	lfo.stop( end + 0.03 );
+	// Loudest at the closest point.
+	const env = ac.createGain();
+	env.gain.value = 0;
+	env.gain.setValueAtTime( 0.0001, when );
+	env.gain.exponentialRampToValueAtTime( 1, mid );
+	env.gain.exponentialRampToValueAtTime( 0.0001, end );
+	flut.connect( env );
+	env.connect( dest );
+	// The rush of air, in the ball's band.
 	const src = noiseSource( ac, kit, when, end + 0.02 );
-	const bp = filter( ac, 'bandpass', 2400, 4.5 );
-	// Doppler: the pitch rises as the ball comes, then drops as it leaves.
-	bp.frequency.setValueAtTime( 2400, when );
-	bp.frequency.exponentialRampToValueAtTime( jitter( kit, 3800, 4600 ), mid );
-	bp.frequency.exponentialRampToValueAtTime( 1300, end );
-	const g = ac.createGain();
-	g.gain.value = 0;
-	g.gain.setValueAtTime( 0.0001, when );
-	g.gain.exponentialRampToValueAtTime( 1, mid );
-	g.gain.exponentialRampToValueAtTime( 0.0001, end );
+	const bp = filter( ac, 'bandpass', T.tone, T.q );
+	pitch( bp.frequency, T.tone );
+	const air = ac.createGain();
+	air.gain.value = T.air;
 	src.connect( bp );
-	bp.connect( g );
-	g.connect( dest );
-	// A thin tonal zip from the spinning shell.
-	tone( ac, dest, when + dur * 0.3, { freq: 3100, freqEnd: 1400, sweep: dur * 0.7, attack: dur * 0.15, decay: dur * 0.12, gain: 0.12 } );
-	return end + 0.02;
+	bp.connect( air );
+	air.connect( flut );
+	// The whistle itself.
+	const osc = ac.createOscillator();
+	pitch( osc.frequency, T.tone );
+	const note = ac.createGain();
+	note.gain.value = T.tonal;
+	osc.connect( note );
+	note.connect( flut );
+	osc.start( when );
+	osc.stop( end + 0.02 );
+	return end + 0.03;
 
 }
 

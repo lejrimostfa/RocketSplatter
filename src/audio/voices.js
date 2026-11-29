@@ -3,6 +3,7 @@
 
 import * as weapon from './voicesWeapon.js';
 import * as impact from './voicesImpact.js';
+import * as splash from './voicesSplash.js';
 import * as move from './voicesMove.js';
 
 export const RECIPES = {
@@ -23,8 +24,12 @@ export const RECIPES = {
 	impactFabric: impact.impactFabric,
 	impactPlastic: impact.impactPlastic,
 	impactNet: impact.impactNet,
-	splat: impact.splat,
-	skip: impact.skip,
+	impactVisor: impact.impactVisor,
+	impactBody: impact.impactBody,
+	splat: splash.splat,
+	skip: splash.skip,
+	ricochet: splash.ricochet,
+	bounceSoft: splash.bounceSoft,
 	bodyHit: impact.bodyHit,
 	step: move.step,
 	thump: move.thump,

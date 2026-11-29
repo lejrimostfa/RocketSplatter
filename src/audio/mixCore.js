@@ -16,7 +16,7 @@ export const PRIORITY = {
 	ownMove: 55, farImpact: 50, slide: 45, vault: 42, footstep: 30, gear: 25,
 };
 
-export const SOUND_KEYS = [ 'grass', 'mud', 'dirt', 'turf', 'concrete', 'plywood', 'bunker', 'fabric', 'plastic', 'net' ];
+export const SOUND_KEYS = [ 'grass', 'mud', 'dirt', 'turf', 'concrete', 'plywood', 'bunker', 'fabric', 'plastic', 'net', 'visor' ];
 
 /** Surface name (SURFACES key) or sound key to a sound key. Unknown gives 'dirt'. */
 export function soundKeyOf( surface ) {

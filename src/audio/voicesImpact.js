@@ -2,8 +2,9 @@
 // a hollow drum boom for an inflatable bunker, a sharp crack with wood modes
 // for plywood, a hard tick for concrete, soft thuds for grass, dirt and turf,
 // a squelch for mud, a dull pat for fabric, a tick for plastic, a swish for
-// a net. A break adds the wet splat layer, a bounce on a hard surface adds a
-// dry skip. engine.js calls them for paintballImpact descriptors.
+// a net, a hollow tonk for a visor, a meaty thwack for another player. What
+// the ball itself does (break, ricochet, soft bounce) is in voicesSplash.js.
+// engine.js calls them for paintballImpact descriptors.
 
 import { burst, jitter, modes, tone } from './voicesKit.js';
 
@@ -42,20 +43,23 @@ export function impactConcrete( ac, dest, when, p, kit ) {
 
 export function impactGrass( ac, dest, when, p, kit ) {
 
-	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 450, decay: 0.02, gain: 0.9 } );
-	end = max( end, tone( ac, dest, when, { freq: 85, decay: 0.02, gain: 0.35 } ) );
-	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2200, q: 0.6, attack: 0.004, decay: 0.018, gain: 0.2 } ) );
+	// A soft thud, then the blades rustle.
+	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 450, decay: 0.02, gain: 0.8 } );
+	end = max( end, tone( ac, dest, when, { freq: 85, decay: 0.02, gain: 0.3 } ) );
+	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2200, q: 0.6, attack: 0.004, decay: 0.018, gain: 0.35 } ) );
+	end = max( end, burst( ac, kit, dest, when + 0.004, { type: 'bandpass', freq: jitter( kit, 3800, 4800 ), q: 0.7, attack: 0.008, decay: 0.035, gain: 0.4 } ) );
 	return end;
 
 }
 
 export function impactDirt( ac, dest, when, p, kit ) {
 
-	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 650, decay: 0.017, gain: 0.8 } );
-	end = max( end, tone( ac, dest, when, { freq: 95, decay: 0.02, gain: 0.4 } ) );
-	for ( let i = 0; i < 4; i ++ ) {
+	// A dull knock, then grit crackles as clods fall back.
+	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 650, decay: 0.017, gain: 0.7 } );
+	end = max( end, tone( ac, dest, when, { freq: 95, decay: 0.02, gain: 0.35 } ) );
+	for ( let i = 0; i < 8; i ++ ) {
 
-		end = max( end, burst( ac, kit, dest, when + jitter( kit, 0.002, 0.03 ), { type: 'bandpass', freq: jitter( kit, 2500, 3800 ), q: 2, decay: 0.002, gain: 0.12 } ) );
+		end = max( end, burst( ac, kit, dest, when + jitter( kit, 0.002, 0.06 ), { type: 'bandpass', freq: jitter( kit, 1800, 3500 ), q: 2, decay: 0.003, gain: jitter( kit, 0.15, 0.3 ) } ) );
 
 	}
 
@@ -65,9 +69,16 @@ export function impactDirt( ac, dest, when, p, kit ) {
 
 export function impactTurf( ac, dest, when, p, kit ) {
 
-	let end = tone( ac, dest, when, { freq: 150, decay: 0.02, gain: 0.6 } );
-	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 1600, q: 1, decay: 0.011, gain: 0.35 } ) );
-	end = max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 500, decay: 0.014, gain: 0.4 } ) );
+	// A springy pock on the pad, and the rubber crumbs it throws up.
+	let end = tone( ac, dest, when, { freq: 210, freqEnd: 160, sweep: 0.02, decay: 0.022, gain: 0.55 } );
+	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 1600, q: 1, decay: 0.011, gain: 0.5 } ) );
+	end = max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 500, decay: 0.012, gain: 0.3 } ) );
+	for ( let i = 0; i < 6; i ++ ) {
+
+		end = max( end, burst( ac, kit, dest, when + jitter( kit, 0.006, 0.07 ), { type: 'bandpass', freq: jitter( kit, 5000, 7000 ), q: 4, decay: 0.0015, gain: jitter( kit, 0.15, 0.3 ) } ) );
+
+	}
+
 	return end;
 
 }
@@ -83,8 +94,9 @@ export function impactMud( ac, dest, when, p, kit ) {
 
 export function impactFabric( ac, dest, when, p, kit ) {
 
-	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 800, decay: 0.014, gain: 0.8 } );
-	end = max( end, tone( ac, dest, when, { freq: 170, decay: 0.014, gain: 0.3 } ) );
+	// A short, dead pat: the cloth swallows it.
+	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 700, decay: 0.01, gain: 0.85 } );
+	end = max( end, tone( ac, dest, when, { freq: 170, decay: 0.01, gain: 0.3 } ) );
 	return end;
 
 }
@@ -105,36 +117,25 @@ export function impactNet( ac, dest, when, p, kit ) {
 
 }
 
-/** Wet layer of a break: shell rupture, paint spray and a few droplets. */
-export function splat( ac, dest, when, p, kit ) {
+/** A ball on a visor or goggle lens: a hollow plastic tonk that rings a little. */
+export function impactVisor( ac, dest, when, p, kit ) {
 
-	let end = when;
-	for ( let i = 0; i < 4; i ++ ) {
-
-		end = max( end, burst( ac, kit, dest, when + jitter( kit, 0.001, 0.025 ), {
-			type: 'bandpass', freq: jitter( kit, 900, 2200 ), q: 1.5, decay: jitter( kit, 0.006, 0.014 ), gain: jitter( kit, 0.5, 0.9 ),
-		} ) );
-
-	}
-
-	end = max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 700, decay: 0.02, gain: 0.5 } ) );
-	for ( let i = 0; i < 3; i ++ ) {
-
-		const f = jitter( kit, 1400, 2400 );
-		end = max( end, tone( ac, dest, when + jitter( kit, 0.04, 0.14 ), { freq: f, freqEnd: f * 1.6, sweep: 0.012, decay: 0.008, gain: 0.08 } ) );
-
-	}
-
+	const k = jitter( kit, 0.95, 1.05 );
+	let end = burst( ac, kit, dest, when, { type: 'bandpass', freq: 5000, q: 1.5, decay: 0.003, gain: 0.6 } );
+	end = max( end, modes( ac, dest, when, [ [ 1150, 0.03, 0.5 ], [ 2480, 0.02, 0.3 ], [ 3900, 0.012, 0.2 ] ], k ) );
+	end = max( end, tone( ac, dest, when, { freq: 260 * k, decay: 0.015, gain: 0.3 } ) );
 	return end;
 
 }
 
-/** Dry layer of a bounce: the ball skips off a hard face. */
-export function skip( ac, dest, when, p, kit ) {
+/** A ball on another player: a meaty thwack through the cloth. */
+export function impactBody( ac, dest, when, p, kit ) {
 
-	const t = when + jitter( kit, 0.03, 0.07 );
-	let end = burst( ac, kit, dest, t, { type: 'bandpass', freq: jitter( kit, 3000, 4000 ), q: 2, decay: 0.004, gain: 0.6 } );
-	end = max( end, burst( ac, kit, dest, t + jitter( kit, 0.08, 0.14 ), { type: 'bandpass', freq: 3500, q: 2, decay: 0.003, gain: 0.25 } ) );
+	const k = jitter( kit, 0.92, 1.08 );
+	let end = burst( ac, kit, dest, when, { type: 'lowpass', freq: 900, decay: 0.03, gain: 1 } );
+	end = max( end, tone( ac, dest, when, { freq: 140 * k, freqEnd: 85 * k, sweep: 0.04, decay: 0.045, gain: 0.7 } ) );
+	end = max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 1800, q: 0.8, decay: 0.012, gain: 0.35 } ) );
+	end = max( end, tone( ac, dest, when, { freq: 60, decay: 0.06, gain: 0.5 } ) );
 	return end;
 
 }

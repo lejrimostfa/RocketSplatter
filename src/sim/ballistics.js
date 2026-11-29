@@ -103,7 +103,8 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 			const distance = Math.hypot( L.x - point.x, L.y - point.y, L.z - point.z );
 			if ( distance >= p.nearMissRadius ) continue;
 			b.passed.add( id );
-			emit( 'paintballPassed', { projId: b.id, listenerId: id, distance, speed: Math.hypot( b.vel.x, b.vel.y, b.vel.z ), point } );
+			const speed = Math.hypot( b.vel.x, b.vel.y, b.vel.z ) || 1;
+			emit( 'paintballPassed', { projId: b.id, listenerId: id, distance, speed, point, dir: { x: b.vel.x / speed, y: b.vel.y / speed, z: b.vel.z / speed }, seed: b.seed } );
 
 		}
 

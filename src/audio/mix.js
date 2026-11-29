@@ -8,6 +8,7 @@
 
 import { MAX_VOICES, OPEN_CUTOFF, PRIORITY, clamp, finish, isMine, layer, len, own, panOf, placed, sub } from './mixCore.js';
 import { footstepVoice, impactVoice, slideVoice, vaultVoice, coverVoice } from './mixMove.js';
+import { flyBy, whizzDuration, whizzTimbre } from './mixWhizz.js';
 
 export * from './mixCore.js';
 
@@ -39,8 +40,11 @@ export function voiceFor( type, p, ctx ) {
 			if ( ! mine( p.listenerId ) || ! p.point ) return null;
 			const d = Number.isFinite( p.distance ) ? p.distance : len( sub( p.point, ctx.listener.pos ) );
 			const g = 0.75 * clamp( 0.6 / ( d + 0.25 ), 0.08, 1 ) * clamp( ( p.speed || 80 ) / 80, 0.5, 1.2 );
-			const part = { ...own( ctx, g, OPEN_CUTOFF, 0 ), pos: { ...p.point }, spatial: true, distance: d };
-			return finish( type, PRIORITY.nearMiss, [ layer( 'whizz', 1, { speed: p.speed || 80, distance: d } ) ], part, { pan: panOf( ctx.listener, p.point ) } );
+			// The sound runs along the ball's line, front to back on the side it passed (mixWhizz.js).
+			const path = flyBy( p.point, p.dir, d, p.speed || 80 );
+			const part = { ...own( ctx, g, OPEN_CUTOFF, 0 ), pos: path ? { ...path.from } : { ...p.point }, spatial: true, distance: d };
+			const params = { speed: p.speed || 80, distance: d, dur: whizzDuration( d, p.speed || 80 ), timbre: Number.isFinite( p.seed ) ? whizzTimbre( p.seed ) : null };
+			return finish( type, PRIORITY.nearMiss, [ layer( 'whizz', 1, params ) ], part, { pan: panOf( ctx.listener, p.point ), path } );
 
 		}
 

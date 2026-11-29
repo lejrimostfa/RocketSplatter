@@ -97,8 +97,12 @@ describe( 'voiceFor descriptors', () => {
 
 		}
 
-		// A bounce on a hard face skips off dry.
-		expect( voiceFor( 'paintballImpact', impact( 'concrete', 'bounce' ), ctx() ).layers.map( ( l ) => l.recipe ) ).toContain( 'skip' );
+		// A bounce ricochets off a hard face, thuds on soft ground, and a net only swishes.
+		const kinds = ( s, o = 'bounce' ) => voiceFor( 'paintballImpact', impact( s, o ), ctx() ).layers.map( ( l ) => l.recipe );
+		for ( const s of [ 'concrete', 'plywood', 'vinyl', 'plastic', 'visor' ] ) expect( kinds( s ), s ).toContain( 'ricochet' );
+		for ( const s of [ 'grass', 'mud', 'soil' ] ) { expect( kinds( s ), s ).toContain( 'bounceSoft' ); expect( kinds( s ), s ).not.toContain( 'ricochet' ); }
+		expect( kinds( 'net' ) ).toEqual( [ 'impactNet' ] );
+		for ( const s of SOUND_KEYS ) expect( kinds( s, 'break' ), s ).not.toContain( 'ricochet' );
 
 	} );
 
@@ -326,6 +330,57 @@ _describe( 'coverTouched', () => {
 		const other = _voiceFor( 'coverTouched', ev( { playerId: 'bot1', point: { x: 3, y: 0, z: - 6 }, surface: 'plywood' } ), ctx );
 		_expect( other.spatial ).toBe( true );
 		_expect( other.layers.some( ( l ) => l.params.key === 'plywood' ) ).toBe( true );
+
+	} );
+
+} );
+
+describe( 'paintballs heard up close', () => {
+
+	const passed = ( x, extra = {} ) => voiceFor( 'paintballPassed', { projId: 3, listenerId: 'me', distance: Math.abs( x ), speed: 80, point: { x, y: 1.6, z: 0 }, dir: { x: 0, y: 0, z: 1 }, seed: 11, ...extra }, ctx() );
+
+	it( 'runs the whizz along the ball\'s line, front to back, on the side it passed', () => {
+
+		for ( const x of [ - 0.4, 0.4 ] ) {
+
+			const d = passed( x );
+			expect( d.spatial ).toBe( true );
+			// Starts ahead (the ball flies toward +z, the listener looks to -z), ends behind.
+			expect( d.path.from.z ).toBeLessThan( 0 );
+			expect( d.path.to.z ).toBeGreaterThan( 0 );
+			expect( d.pos ).toEqual( d.path.from );
+			// Always on the side of the closest point.
+			for ( const q of [ d.path.from, d.path.to ] ) expect( Math.sign( panOf( listener, q ) ) ).toBe( Math.sign( x ) );
+			expect( Math.sign( d.pan ) ).toBe( Math.sign( x ) );
+
+		}
+
+	} );
+
+	it( 'gives every ball its own whistle, the same at every pass', () => {
+
+		const t = ( seed ) => passed( 0.4, { seed } ).layers[ 0 ].params.timbre;
+		expect( t( 11 ) ).toEqual( t( 11 ) );
+		const tones = new Set();
+		for ( let seed = 0; seed < 40; seed ++ ) tones.add( Math.round( t( seed ).tone / 100 ) );
+		expect( tones.size ).toBeGreaterThan( 15 );
+
+	} );
+
+	it( 'still plays a near miss without a direction', () => {
+
+		const d = passed( 0.4, { dir: undefined, seed: undefined } );
+		expect( d.path ).toBeNull();
+		expect( d.layers[ 0 ].params.timbre ).toBeNull();
+
+	} );
+
+	it( 'sounds a hit on another player as a body, on a visor as a visor', () => {
+
+		const hit = ( surface, playerId ) => voiceFor( 'paintballImpact', impact( surface, 'break', { playerId } ), ctx() ).recipe;
+		expect( hit( 'fabric', 'b2' ) ).toBe( 'impactBody' );
+		expect( hit( 'visor', 'b2' ) ).toBe( 'impactVisor' );
+		expect( hit( 'fabric', null ) ).toBe( 'impactFabric' );
 
 	} );
 
