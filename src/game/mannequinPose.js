@@ -213,20 +213,20 @@ function vault( s, x ) {
 	common( s, x );
 	const t = x.vaultT, tuck = smooth( 0.08, 0.35, t ) * ( 1 - smooth( 0.65, 0.92, t ) );
 	const plant = x.plantPoint ? smooth( 0, 0.12, t ) * ( 1 - smooth( 0.55, 0.72, t ) ) : 0;
-	// While the hand bears the weight the shoulders come over it: the trunk
-	// leans forward about 45 degrees and the hips turn, so the legs swing
-	// out to the right, near level, instead of tucking under the chest.
-	const lean = tuck * ( x.plantPoint ? 1 : 0.4 );
-	put( s, 'pelvis', 0.08 * tuck, 0.99, 0 );
-	put( s, 'pelvisRot', - 0.2 * tuck - 0.15 * lean, - 0.75 * tuck, 0.45 * tuck );
-	put( s, 'belly', - 0.2 * tuck - 0.1 * lean, 0.3 * tuck, - 0.1 * tuck );
-	put( s, 'chest', - 0.2 * tuck - 0.2 * lean, 0.35 * tuck, 0.15 * tuck );
-	put( s, 'footL', lerp( - 0.11, 0.55, tuck ), lerp( 0.085, 0.68, tuck ), lerp( 0, 0.05, tuck ) );
-	put( s, 'footR', lerp( 0.11, 0.78, tuck ), lerp( 0.085, 0.8, tuck ), lerp( 0, - 0.05, tuck ) );
-	for ( const side of [ - 1, 1 ] ) {
+	// While the hand bears the weight the body lies on its side over it: the
+	// trunk tips toward the planted left hand and the legs reach out to the
+	// right, long and near level, the lower one a little bent.
+	const side = tuck * ( x.plantPoint ? 1 : 0.4 );
+	put( s, 'pelvis', 0.18 * side, 0.99, 0 );
+	put( s, 'pelvisRot', - 0.15 * tuck, - 0.35 * tuck, 0.8 * side );
+	put( s, 'belly', - 0.15 * tuck, 0.15 * tuck, 0.25 * side );
+	put( s, 'chest', - 0.2 * tuck, 0.2 * tuck, 0.3 * side );
+	put( s, 'footL', lerp( - 0.11, 0.85, tuck ), lerp( 0.085, 0.62, tuck ), lerp( 0, 0.12, tuck ) );
+	put( s, 'footR', lerp( 0.11, 1.0, tuck ), lerp( 0.085, 0.82, tuck ), lerp( 0, - 0.08, tuck ) );
+	for ( const k of [ - 1, 1 ] ) {
 
-		put( s, sideKey( 'pole', side ), lerp( side * 0.1, 0.2, tuck ), 0.5 * tuck, - 1 );
-		put( s, sideKey( 'footRot', side ), - 0.2 * tuck, - 0.9 * tuck, 0.5 * tuck );
+		put( s, sideKey( 'pole', k ), lerp( k * 0.1, 0.1, tuck ), 0.3 * tuck, - 1 );
+		put( s, sideKey( 'footRot', k ), - 0.1 * tuck, - 0.4 * tuck, 1.2 * side );
 
 	}
 
