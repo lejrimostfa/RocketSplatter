@@ -71,6 +71,8 @@ export const ELBOW_SEARCH = {
 	maxTwist: 1.75, // radians of roll, wrist and forearm together: half of it at the wrist (50 degrees)
 	wall: 30,
 	move: 40, // weight of the elbow's move from the frame before, per metre squared
+	lift: 0, // weight of an elbow raised above `sag` (its height on the circle, -1 down, 1 up)
+	sag: - 0.3,
 };
 
 const _e = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e1 = new Vector3(), _e2 = new Vector3(), _hd = new Vector3(), _qa = new Quaternion(), _qb = new Quaternion();
@@ -117,7 +119,8 @@ export function bestElbow( s, w, L1, L2, qHand, axis, side, prev, out, prevTwist
 		t = Math.abs( t );
 		const cost = P.bend * Math.max( 0, b - P.freeBend ) ** 2 + P.wall * Math.max( 0, b - P.maxBend ) ** 2
 			+ P.twist * Math.max( 0, t - P.freeTwist ) ** 2 + P.wall * Math.max( 0, t - P.maxTwist ) ** 2
-			+ ( prev ? P.move * _e.distanceToSquared( prev ) : 0 );
+			+ ( prev ? P.move * _e.distanceToSquared( prev ) : 0 )
+			+ ( P.lift ? P.lift * Math.max( 0, ( _e.y - _c.y ) / h - P.sag ) ** 2 : 0 );
 		if ( cost < best ) { best = cost; out.copy( _e ); }
 
 	}

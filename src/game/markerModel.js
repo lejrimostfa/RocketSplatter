@@ -12,7 +12,7 @@
 // `pod.object` to the left.
 
 import * as THREE from 'three/webgpu';
-import { aimQuaternion, eulerQuat } from './mannequinIK.js';
+import { aimQuaternion, eulerQuat, clamp } from './mannequinIK.js';
 import { createHopperModel, createPodModel, HOPPER, SHELL, POD } from './hopperModel.js';
 
 const BARREL = 0.36;
@@ -87,6 +87,9 @@ const POCKET = V( - 0.07, 0.05, - 0.05 ), CARRY = V( 0.16, - 0.12, - 0.24 ), UP_
 // Wrist to knuckles direction of each hand in the marker frame, and on a planted palm.
 const HAND_AXIS = { R: V( 0, - 0.35, - 1 ).normalize(), L: V( 0, - 0.5, - 0.85 ).normalize() };
 const PLANT_AXIS = V( 0, - 0.25, - 1 ).normalize();
+// Left hand on the foregrip: how far it turns about the post (radians, 0:
+// knuckles along the barrel, + toward the right) and tips along it (- down).
+const FOREGRIP = { turn: [ - 0.3, 1.2 ], tip: [ - 1, 0.45 ] };
 // Sighting: a point of the bore (marker frame), where it sits from the eye
 // (aim frame: 12 cm under the line of sight, 27 cm ahead), and the cant.
 // With these the hopper sits low and to the right of the view's centre.
@@ -207,6 +210,29 @@ export function createMarkerHold( model, arms ) {
 			return M;
 
 		},
+		/**
+		 * Left hand on the foregrip, a post under the barrel, for marker pose
+		 * M. The hand turns about the post, and tips along it a little, to
+		 * face the forearm that comes from `shoulder` (body frame), as a real
+		 * hand slides round a grip. So the wrist stays fairly straight when
+		 * sighting or aiming low. Within FOREGRIP.turn and FOREGRIP.tip of the
+		 * rest hand. Writes the wrist and the hand rotation, body frame.
+		 */
+		foregrip( M, shoulder, outWrist, outQ ) {
+
+			const g = model.gripL.position;
+			_v.copy( g ).applyQuaternion( M.q ).add( M.pos ).sub( shoulder ).applyQuaternion( _q.copy( M.q ).invert() );
+			const turn = clamp( Math.atan2( _v.x, - _v.z ), FOREGRIP.turn[ 0 ], FOREGRIP.turn[ 1 ] );
+			const tip = clamp( Math.atan2( _v.y, Math.hypot( _v.x, _v.z ) ), FOREGRIP.tip[ 0 ], FOREGRIP.tip[ 1 ] );
+			const c = Math.cos( tip );
+			_a.set( Math.sin( turn ) * c, Math.sin( tip ), - Math.cos( turn ) * c ); // wrist to knuckles
+			_p.set( Math.cos( turn ), 0, Math.sin( turn ) ); // palm toward the post
+			outWrist.copy( g ).addScaledVector( _p, - 0.03 ).addScaledVector( _a, - 0.08 ).applyQuaternion( M.q ).add( M.pos );
+			return outQ.multiplyQuaternions( M.q, aimQuaternion( arms.L.d, arms.L.palm, _a, _p, _q2 ) );
+
+		},
+		/** The rotation of a left palm planted on a surface, body frame. */
+		plantQ,
 		/** Wrist target of hand k for marker pose M. */
 		wrist: ( k, M, out ) => out.copy( wrist[ k ] ).applyQuaternion( M.q ).add( M.pos ),
 		/** Wrist target of a left palm planted on `point`. */

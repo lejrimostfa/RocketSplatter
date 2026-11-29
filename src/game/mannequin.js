@@ -14,12 +14,16 @@ import { buildMannequinGeometry, BONES, REST, LEN, ARMS, EYE, CAPSULES, SEGMENTS
 import { createPoser, vaultEye, O } from './mannequinPose.js';
 import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, closestOnTube, secant } from './mannequinIK.js';
 import { createMarkerModel, createMarkerHold } from './markerModel.js';
-import { bestElbow, shareTwist, hingeFrames } from './armTwist.js';
+import { bestElbow, shareTwist, hingeFrames, ELBOW_SEARCH } from './armTwist.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
 
 const TWIST = 70 * Math.PI / 180;
 // Share of the hand's roll the forearm bone takes (armTwist.js). The wrist keeps the rest.
 const FOREARM_ROLL = 0.5;
+// The left hand on the foregrip also picks its elbow, but a raised elbow
+// costs: the arm hangs unless the wrist needs it up. LIFT fades out while
+// the hand loads a pod, which keeps the loading arm as measured.
+const LIFT = 6, GRIP_ELBOW = { ...ELBOW_SEARCH };
 const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
 const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
 const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
@@ -176,7 +180,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	// `now`, and pose() commits once the frame is solved.
 	const REACH_MORE = 0.1, mem2 = Object.fromEntries( [ 'L', 'R' ].map( ( k ) => [ k, { was: V(), now: V(), on: false, next: false, twist: null, twistNow: null } ] ) );
 	const commitArms = () => { for ( const m of Object.values( mem2 ) ) { m.was.copy( m.now ); m.on = m.next; m.twist = m.twistNow; } };
-	const arm = ( k, target, free = 0 ) => {
+	const arm = ( k, target, free = 0, search = ELBOW_SEARCH ) => {
 
 		const sh = P[ 'upperArm' + k ], short = sh.distanceTo( target ) - ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.999;
 		if ( short > 0 ) sh.add( tmp.p.subVectors( target, sh ).setLength( Math.min( short, REACH_MORE ) ) );
@@ -185,7 +189,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 			const len = tmp.pole.length() || 1, m = mem2[ k ];
 			m.next = false;
-			if ( bestElbow( sh, target, ARM_LENS[ 0 ], ARM_LENS[ 1 ], Q[ 'hand' + k ], ARMS[ k ].d, BACK, m.on ? m.was : null, tmp.straight, m.twist ) ) {
+			if ( bestElbow( sh, target, ARM_LENS[ 0 ], ARM_LENS[ 1 ], Q[ 'hand' + k ], ARMS[ k ].d, BACK, m.on ? m.was : null, tmp.straight, m.twist, search ) ) {
 
 				m.now.copy( tmp.straight ); m.next = true;
 				// The pole toward that elbow, from the middle of shoulder and wrist.
@@ -238,7 +242,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		hold.handQ( 'R', M, 0, Q.handR ); // M.q only: the shift below does not change it
 		arm( 'R', w );
 		M.pos.add( t.v.subVectors( P.handR, w ) );
-		hold.wrist( 'L', M, tmp.w );
+		hold.foregrip( M, P.upperArmL, tmp.w, Q.handL );
 		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
 		// Loading (reloadAnim.js): the left hand leaves the marker for the pack
 		// (at 0), then holds the pod over the hopper (at 1) and tips it.
@@ -252,9 +256,10 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		}
 
-		hold.handQ( 'L', M, plant, Q.handL );
+		if ( plant > 0 ) Q.handL.slerp( hold.plantQ, plant );
 		if ( load ) Q.handL.slerp( t.q.copy( Q.pack ).slerp( ld.q, load.at ), load.reach );
-		arm( 'L', tmp.w, load ? Math.min( 1, load.reach * 2.5 ) : 0 );
+		GRIP_ELBOW.lift = LIFT * ( 1 - Math.min( 1, ( load?.reach ?? 0 ) * 2.5 ) );
+		arm( 'L', tmp.w, 1, GRIP_ELBOW );
 		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
 
 	}

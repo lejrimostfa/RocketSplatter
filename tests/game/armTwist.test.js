@@ -131,3 +131,19 @@ describe( 'elbow chosen for the hand', () => {
 	} );
 
 } );
+
+describe( 'elbow that hangs', () => {
+
+	it( 'a lift weight lowers the elbow chosen', async () => {
+
+		const { bestElbow, ELBOW_SEARCH } = await import( '../../src/game/armTwist.js' );
+		const back = new Vector3( 0, 0, 1 ), s = new Vector3( 0, 1.44, 0 ), w = new Vector3( 0.1, 1.5, - 0.35 );
+		// A hand whose straight wrist wants the elbow up and out.
+		const qHand = new Quaternion().setFromUnitVectors( D, new Vector3( 0.3, - 0.2, - 1 ).normalize() );
+		const free = bestElbow( s, w, 0.24, 0.25, qHand, D, back, null, new Vector3() );
+		const hung = bestElbow( s, w, 0.24, 0.25, qHand, D, back, null, new Vector3(), null, { ...ELBOW_SEARCH, lift: 6 } );
+		expect( hung.y ).toBeLessThan( free.y - 0.01 );
+
+	} );
+
+} );
