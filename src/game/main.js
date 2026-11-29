@@ -53,7 +53,9 @@ import { OUTSIDE_LAYER } from '../render/layers.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
-const LOOK = { down: - 0.95, up: 1.35 };
+// How far the view pitches. Down to 72 degrees, so a player sees the feet
+// and knees. Prone, propped on the elbows: down far enough to see the hands.
+const LOOK = { down: - 1.25, up: 1.35, proneDown: - 0.8, proneUp: 0.75 };
 const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 
 /**
@@ -256,7 +258,7 @@ export async function play( mode, prepared ) {
 			const st = you.mover.state, prone = st.mode === 'ground' && st.posture === 'prone';
 			const tb = turnBody( dt, st, you.bodyYaw ?? move.yaw, move.yaw, bodycam.sight );
 			you.bodyYaw = tb.bodyYaw;
-			const pitch = prone ? Math.max( - 0.45, Math.min( 0.75, move.pitch ) ) : Math.max( LOOK.down, Math.min( LOOK.up, move.pitch ) );
+			const pitch = prone ? Math.max( LOOK.proneDown, Math.min( LOOK.proneUp, move.pitch ) ) : Math.max( LOOK.down, Math.min( LOOK.up, move.pitch ) );
 			input.state.yaw = tb.aimYaw; input.state.pitch = pitch;
 			move = { ...move, yaw: tb.aimYaw, pitch, bodyYaw: tb.bodyYaw };
 			you.aim.yaw = tb.aimYaw; you.aim.pitch = pitch;

@@ -20,6 +20,8 @@ import * as THREE from 'three/webgpu';
 import { createAimModel } from './aimModel.js';
 import { createTuck } from './markerClearance.js';
 
+const CRAWL_PULL = 0.06; // m the marker rides forward and back with each crawl stroke
+
 export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
@@ -71,9 +73,12 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// fully up when prone, where a marker held at the shoulder would put
 		// a forearm across the eyes.
 		const prone = state.mode === 'ground' && state.posture === 'prone';
+		// Crawling, the elbows work: the marker rides forward and back with
+		// each pull, along the line of sight only, so the aim does not move.
+		const crawl = prone ? Math.min( 1, state.speed / 0.5 ) * ( 1 - sight ) : 0;
 		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
 		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
-		marker.pull = pull; marker.lower = Math.max( lower * loose, T.lower ); marker.load = load; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
+		marker.pull = pull + crawl * CRAWL_PULL * Math.sin( state.stride ?? 0 ); marker.lower = Math.max( lower * loose, T.lower ); marker.load = load; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
 	}
@@ -91,8 +96,8 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// arc is the truth there, so the camera rides the posed head.
 		vaulting += ( ( state.mode === 'vault' && bodyEye ? 1 : 0 ) - vaulting ) * Math.min( 1, dt * 12 );
 		if ( bodyEye && vaulting > 0.001 ) base.lerp( bodyEye, vaulting );
-		// Crouched or prone the head leans out over the feet (17 cm crouched,
-		// 33 cm prone): an anchor left over the feet put the eye in the neck.
+		// Crouched or prone the head leans out over the feet (11 cm crouched,
+		// 65 cm prone): an anchor left over the feet put the eye in the neck.
 		// So the camera rides the posed head across, the height stays the simulation's.
 		const lowered = grounded && ( state.posture === 'crouch' || state.posture === 'prone' );
 		low += ( ( lowered && bodyEye ? 1 : 0 ) - low ) * Math.min( 1, dt * 8 );

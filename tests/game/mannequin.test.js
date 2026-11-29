@@ -307,6 +307,22 @@ describe( 'mannequin pose', () => {
 
 	} );
 
+	it( 'crouches balanced: the eye between the feet, the knees ahead of it, to 72 degrees down', () => {
+
+		const s = POSES.crouch, fwd = V( - Math.sin( s.yaw ), 0, - Math.cos( s.yaw ) );
+		for ( const pitch of [ 0, - 0.95, - 1.25 ] ) {
+
+			for ( let i = 0; i < 30; i ++ ) m.pose( s, 1 / 60, { aimYaw: s.yaw, aimPitch: pitch } );
+			const eye = m.eyeWorld( V() ), ahead = ( n ) => world( m, n ).sub( eye ).dot( fwd );
+			const feet = [ ahead( 'footL' ), ahead( 'footR' ) ];
+			expect( Math.max( ...feet ), `pitch ${ pitch }` ).toBeGreaterThan( - 0.12 );
+			expect( Math.min( ...feet ), `pitch ${ pitch }` ).toBeLessThan( 0 );
+			expect( Math.max( ahead( 'shinL' ), ahead( 'shinR' ) ), `pitch ${ pitch }` ).toBeGreaterThan( 0 );
+
+		}
+
+	} );
+
 	it( 'never stretches a leg or an arm', () => {
 
 		const check = ( tag ) => {

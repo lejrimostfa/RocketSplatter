@@ -21,6 +21,12 @@ export const O = Object.fromEntries( KEYS.map( ( k, i ) => [ k, i * 3 ] ) );
 export const SPEC_SIZE = KEYS.length * 3;
 export const FAMILIES = [ 'stand', 'crouch', 'prone', 'slide', 'knee', 'vault', 'air' ];
 const BLEND_TAU = 0.07;
+// Crouch: pelvis set back (m), forward pitch of the hips and of each spine
+// segment (rad). Sitting back with a fairly upright trunk puts the eye
+// between the feet and the knees ahead of it, so a player looking down
+// sees them. A trunk pitched 0.95 rad put the eye 45 cm ahead of the
+// pelvis and ahead of the knees: off balance, and no body in view.
+export const CROUCH = { back: 0.2, hip: 0.2, spine: 0.15 };
 const _q = new Quaternion(), _v = new Vector3();
 
 const put = ( s, k, x, y, z ) => { s[ O[ k ] ] = x; s[ O[ k ] + 1 ] = y; s[ O[ k ] + 2 ] = z; };
@@ -120,10 +126,10 @@ function gait( s, x, c ) {
 	// The eye dips a little at each footfall (the pelvis follows), within 2.2 cm.
 	s[ O.eye ] = - ( 0.008 + 0.014 * run ) * amp * ( 1 + Math.cos( 2 * ph ) ) / 2;
 	const fwd = clamp( 0.035 * speed + 0.03 * x.az, - 0.15, 0.4 ), roll = clamp( - 0.025 * x.ax, - 0.15, 0.15 );
-	put( s, 'pelvis', x.lean * 0.08, 0.99 - 0.45 * c, 0.05 * c );
-	put( s, 'pelvisRot', - 0.1 * fwd - 0.35 * c, 0.12 * Math.sin( ph ) * amp * run, roll * 0.5 );
-	put( s, 'belly', - 0.45 * fwd - 0.3 * c, 0, roll * 0.5 - 0.15 * x.lean );
-	s[ O.chest ] = - 0.45 * fwd - 0.3 * c;
+	put( s, 'pelvis', x.lean * 0.08, 0.99 - 0.45 * c, CROUCH.back * c );
+	put( s, 'pelvisRot', - 0.1 * fwd - CROUCH.hip * c, 0.12 * Math.sin( ph ) * amp * run, roll * 0.5 );
+	put( s, 'belly', - 0.45 * fwd - CROUCH.spine * c, 0, roll * 0.5 - 0.15 * x.lean );
+	s[ O.chest ] = - 0.45 * fwd - CROUCH.spine * c;
 	s[ O.chest + 2 ] += - 0.2 * x.lean;
 	s[ O.extra ] = - 0.4 * ( 1 - x.carry );
 	put( s, 'head', 0, 0, 0.2 * x.lean );
@@ -161,7 +167,9 @@ function prone( s, x ) {
 	}
 
 	s[ O.misc + 2 ] = 1;
-	put( s, 'extra', - 0.35, - 0.5, 0 );
+	// The marker rolls from one elbow to the other with the crawl, so the
+	// arms are seen to work. A roll about the bore does not move the aim.
+	put( s, 'extra', - 0.35, - 0.5 + 0.3 * sn, 0 );
 
 }
 
