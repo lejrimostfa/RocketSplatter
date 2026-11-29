@@ -29,7 +29,7 @@ import { handFrame, curlHand } from './skinHands.js';
 const HEAD_JOINTS = [ 'Head', 'head_end', 'headfront' ];
 
 /** @returns {Promise<object>} the skin, for createMannequin( { skin } ) and for the material in players.js */
-export async function loadPaintballer( url = '/characters/paintballer.glb' ) {
+export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }characters/paintballer.glb` ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	let src = null;

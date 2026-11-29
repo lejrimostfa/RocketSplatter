@@ -55,7 +55,7 @@ export function placeUnderstory( { seed = 53, spots = [], field = FIELD, sets = 
 
 }
 
-export async function createUnderstory( { url = '/forest/understory.glb', spots = [], sun = { x: 0, y: 1, z: 0 }, ...layout } = {} ) {
+export async function createUnderstory( { url = `${ import.meta.env.BASE_URL }forest/understory.glb`, spots = [], sun = { x: 0, y: 1, z: 0 }, ...layout } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	const pieces = placeUnderstory( { spots, ...layout } );

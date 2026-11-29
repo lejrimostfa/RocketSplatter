@@ -12,7 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, equirectUV, uniform, vec3, sin, cos } from 'three/tsl';
 
-export async function loadPhotoSky( name, base = '/sky/' ) {
+export async function loadPhotoSky( name, base = `${ import.meta.env.BASE_URL }sky/` ) {
 
 	const res = await fetch( `${ base }${ name }.json` );
 	if ( ! res.ok ) throw new Error( `sky ${ name }: ${ res.status }` );

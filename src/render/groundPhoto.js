@@ -14,7 +14,7 @@ import { valueNoise } from 'infinitex/src/core/hash.js';
 
 export const GROUND_SIZE = 2; // metres covered by one repeat of a photo
 
-export async function loadGroundPhotos( base = '/ground/' ) {
+export async function loadGroundPhotos( base = `${ import.meta.env.BASE_URL }ground/` ) {
 
 	const res = await fetch( `${ base }ground.json` );
 	if ( ! res.ok ) throw new Error( `ground photos: ${ res.status }` );

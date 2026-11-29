@@ -37,7 +37,7 @@ export function placeFirs( { seed = 31, field = FIELD, ...o } = {} ) {
 
 }
 
-export async function createFirs( { url = '/trees/firs.glb', ...layout } = {} ) {
+export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/firs.glb`, ...layout } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	const spots = placeFirs( layout );

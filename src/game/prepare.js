@@ -27,6 +27,11 @@ import { createPlayer } from './players.js';
 import { createHopper } from './hopper.js';
 import { PAINTS } from './teams.js';
 
+const BODY_FILES = {
+	mannequin: () => import( './mannequin.js' ), markerModel: () => import( './markerModel.js' ),
+	mannequinStub: () => import( './mannequinStub.js' ), paintballer: () => import( './paintballer.js' ),
+};
+
 // The local player's id: the visor and the lens belong to it in every mode.
 export const LOCAL_ID = 'you';
 
@@ -93,7 +98,8 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 
 	await clock.step( 'Loading the bodies' );
 	// The body is loaded by name so that ?stub can swap in the stand-in.
-	const from = ( f ) => import( /* @vite-ignore */ `./${ f }.js` );
+	// Each import is written out, so the build bundles them.
+	const from = ( f ) => BODY_FILES[ f ]();
 	const stub = query.has( 'stub' );
 	const body = stub ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
 	// The generated body (paintballer.js) is drawn on the mannequin's bones. ?mannequin keeps the tubes, and so does a failed load.
