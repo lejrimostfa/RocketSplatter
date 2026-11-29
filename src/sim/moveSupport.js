@@ -1,0 +1,104 @@
+// The mover on its support: the heightfield or a walkable top
+// (world-support.js). followGround keeps the feet on it, steps up and down by
+// up to p.stepUp, or lets the body fall and land on the next support.
+// fitPosture refuses to stand up, or to rise from prone, under a layer too
+// low for it: the posture stays, state.headroom gives the free height and
+// state.postureBlocked the posture refused. Emits `postureBlocked` when a
+// refusal starts. With no walkable collider every result equals the old one.
+
+import { supportAt } from './world-support.js';
+import { footprint } from './moveShape.js';
+
+const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
+const ORDER = [ 'prone', 'crouch', 'stand' ];
+
+/** The support under (x, z) for feet at the mover's height. */
+export function underFeet( ctx, x = ctx.state.pos.x, z = ctx.state.pos.z ) {
+
+	return supportAt( ctx.world, x, z, ctx.state.pos.y + ctx.p.stepUp );
+
+}
+
+/**
+ * Keeps the feet on the support, or applies gravity in the air.
+ * Returns 'ground', 'left' (the support dropped away), 'air' or 'landed'.
+ * On 'landed', mem.lastFall holds the fall height. Sets state.support.
+ */
+export function followGround( ctx, h ) {
+
+	const { state: s, p, mem } = ctx;
+	// Asked at the feet before this substep's fall, so a top passed on the way down still catches them.
+	const g = underFeet( ctx );
+	if ( s.mode === 'air' ) {
+
+		s.vel.y -= p.gravity * h;
+		s.pos.y += s.vel.y * h;
+		if ( s.pos.y > g.y ) {
+
+			mem.airPeak = Math.max( mem.airPeak, s.pos.y );
+			return 'air';
+
+		}
+
+		mem.lastFall = mem.airPeak - g.y;
+		s.pos.y = g.y; s.vel.y = 0; s.grounded = true; s.support = g.colliderId;
+		return 'landed';
+
+	}
+
+	let snap = p.snapDown + Math.hypot( s.vel.x, s.vel.z ) * h * p.snapSlope;
+	// On a layer or just off one, a drop of stepUp is a step down, not a fall.
+	if ( g.colliderId !== null || s.support != null ) snap = Math.max( snap, p.stepUp );
+	if ( s.pos.y - g.y <= snap ) {
+
+		s.pos.y = g.y; s.vel.y = 0; s.grounded = true; s.support = g.colliderId;
+		return 'ground';
+
+	}
+
+	s.grounded = false; s.vel.y = 0; mem.airPeak = s.pos.y; s.support = null;
+	return 'left';
+
+}
+
+/**
+ * Free height above the feet under the lowest walkable layer over the body.
+ * A layer whose underside is within stepUp of the feet is a wall, not a
+ * ceiling, and is left to the push out. Infinity when nothing is overhead.
+ */
+export function headroomOver( ctx ) {
+
+	const { state: s, world, p } = ctx;
+	const r = p.radius + Math.max( p.reach.stand[ 0 ], p.reach.crouch[ 0 ] );
+	let room = Infinity;
+	for ( const c of world.colliders ) {
+
+		if ( ! c.walkable ) continue;
+		const gap = ( c.type === 'cyl' ? c.center.y : c.center.y - c.half.y ) - s.pos.y;
+		if ( gap <= p.stepUp || gap >= room ) continue;
+		if ( footprint( c, s.pos.x, s.pos.z, Q ).dist < r ) room = gap;
+
+	}
+
+	return room;
+
+}
+
+/**
+ * The posture to take for the wanted one. Going lower is always allowed.
+ * Going higher takes the tallest posture that fits under the headroom, never
+ * lower than the current one. Fills state.headroom and state.postureBlocked.
+ */
+export function fitPosture( ctx, want ) {
+
+	const { state: s, p } = ctx;
+	const room = s.headroom = headroomOver( ctx );
+	const ci = ORDER.indexOf( s.posture );
+	let k = ORDER.indexOf( want );
+	while ( k > ci && room < p.headroom[ ORDER[ k ] ] ) k --;
+	const blocked = ORDER[ k ] === want ? null : want;
+	if ( blocked && blocked !== s.postureBlocked ) ctx.emit( 'postureBlocked', { playerId: ctx.id, posture: blocked, headroom: room } );
+	s.postureBlocked = blocked;
+	return ORDER[ k ];
+
+}

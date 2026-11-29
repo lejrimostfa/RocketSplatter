@@ -17,6 +17,10 @@
  * @property {string} surface key of SURFACES
  * @property {boolean} [vaultable]  a low barrier a runner may vault
  * @property {boolean} [soft]       inflatable: gives a little under pressure
+ * @property {boolean} [walkable]   a layer: its flat top (the rotated rectangle)
+ *   holds a mover and anything dropped, it is stepped onto up to stepUp and
+ *   climbed up to climbMax with the vault key. Its underside is a ceiling: a
+ *   posture passes under it when its headroom fits (movementParams.js).
  *
  * A vertical cylinder. `center` is the centre of its base.
  * @typedef {Object} CylCollider
@@ -28,6 +32,7 @@
  * @property {string} surface
  * @property {boolean} [vaultable]
  * @property {boolean} [soft]
+ * @property {boolean} [walkable]   its top disc is a layer, as for a box
  *
  * @typedef {BoxCollider|CylCollider} Collider
  *
@@ -44,6 +49,13 @@
  * @property {V3} normal
  * @property {string} surface
  *
+ * What holds a point up: the heightfield or a walkable top (world.supportAt).
+ * @typedef {Object} SupportSample
+ * @property {number} y
+ * @property {V3} normal              straight up on a top
+ * @property {string} surface         the collider's surface on a top
+ * @property {string|null} colliderId null on the heightfield
+ *
  * @typedef {Object} CastHit
  * @property {number} t        0..1 along the segment
  * @property {V3} point
@@ -58,6 +70,9 @@
  * @property {Collider[]} colliders
  * @property {(x:number,z:number)=>GroundSample} groundAt
  * @property {(a:V3,b:V3,opts?:{ignorePlayerId?:string})=>CastHit|null} segmentCast
+ * @property {(x:number,z:number,y?:number)=>SupportSample} supportAt
+ *   the highest support at or below y (default Infinity: the top one). The
+ *   heightfield always counts, so under it you get the heightfield.
  * @property {(id:string,capsules:HitCapsule[]|null)=>void} setPlayerShape
  *
  * One frame of intent for a mover, from the keyboard or from a bot.
@@ -86,8 +101,13 @@
  * @property {number} speed      horizontal
  * @property {number} exertion   0 rested .. 1 out of breath
  * @property {number} stride     phase of the gait, radians, 2 PI = two steps
- * @property {string} surface
+ * @property {string} surface   of the support under the feet
  * @property {boolean} grounded
+ * @property {string|null} support      id of the walkable collider stood on, null on the heightfield or off the ground
+ * @property {number} headroom          free height above the feet under a walkable layer, Infinity when open. Updated on the ground.
+ * @property {string|null} postureBlocked the posture wanted but refused for lack of headroom, else null
+ * @property {{active:boolean, kind:'vault'|'climb'|null, t:number, colliderId:string|null, from:V3|null, to:V3|null, top:number, handPoint:V3|null}} vault
+ *   a climb is a vault whose `to` is on the top of the collider
  */
 
 export {};

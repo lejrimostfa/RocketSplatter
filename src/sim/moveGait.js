@@ -2,7 +2,10 @@
 // velocity gets there under the grip limit, the exertion that sprinting
 // costs, and the stride phase that places footfalls.
 // Emits `footstep` on the bus at each half cycle and on hard landings, and
-// spikes state.stepImpulse for the camera bob.
+// spikes state.stepImpulse for the camera bob. A footstep lands on the
+// support under the foot (world-support.js), so on a top it has its surface.
+
+import { supportAt } from './world-support.js';
 
 /** Exertion above the trim start shaves a little off the sprint. */
 function sprintSpeed( s, p ) {
@@ -110,7 +113,7 @@ function emitStep( ctx, foot, kind, strength ) {
 	// Right of travel is (cos yaw, 0, -sin yaw).
 	const side = kind === 'land' ? 0 : ( foot === 'L' ? - p.footOffset : p.footOffset );
 	const x = s.pos.x + Math.cos( yaw ) * side, z = s.pos.z - Math.sin( yaw ) * side;
-	const g = world.groundAt( x, z );
+	const g = supportAt( world, x, z, s.pos.y + p.stepUp );
 	s.stepImpulse = Math.max( s.stepImpulse, Math.min( 1, strength ) );
 	ctx.emit( 'footstep', { playerId: ctx.id, foot, point: { x, y: g.y, z }, yaw, surface: g.surface, speed: sp, kind } );
 

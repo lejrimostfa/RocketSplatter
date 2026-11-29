@@ -8,8 +8,14 @@
 // chunks, so a sprint never tunnels. It fills state.contact and emits
 // `playerContact` (throttled) while the wanted velocity presses into a
 // collider. Only world.colliders and world.groundAt are used.
+// The geometry lives in moveShape.js and ground following in moveSupport.js.
+// Both are re-exported here for the modules and tests that import them.
 
-const EPS = 1e-9;
+import { footprint, spanOf, overlapsBand } from './moveShape.js';
+
+export { footprint, spanOf, overlapsBand } from './moveShape.js';
+export { followGround } from './moveSupport.js';
+
 const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 }, QK = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
 // Centres of the footprint's circles, as offsets from the feet.
 const OX = [ 0, 0, 0, 0, 0, 0, 0 ], OZ = [ 0, 0, 0, 0, 0, 0, 0 ];
@@ -42,77 +48,6 @@ function nearest( c, s, count ) {
 
 }
 
-/**
- * Signed distance in XZ from (x,z) to a collider footprint, written into `out`.
- * (nx,nz) is the unit normal from the collider toward the point, (px,pz)
- * the closest point on the outline. dist < 0 means inside.
- */
-export function footprint( c, x, z, out = Q ) {
-
-	if ( c.type === 'cyl' ) {
-
-		const dx = x - c.center.x, dz = z - c.center.z;
-		const d = Math.hypot( dx, dz );
-		out.nx = d > EPS ? dx / d : 1;
-		out.nz = d > EPS ? dz / d : 0;
-		out.dist = d - c.radius;
-		out.px = c.center.x + out.nx * c.radius;
-		out.pz = c.center.z + out.nz * c.radius;
-		return out;
-
-	}
-
-	const cos = Math.cos( c.yaw || 0 ), sin = Math.sin( c.yaw || 0 );
-	const wx = x - c.center.x, wz = z - c.center.z;
-	// World to local is a rotation by -yaw about Y.
-	const lx = wx * cos - wz * sin, lz = wx * sin + wz * cos;
-	const hx = c.half.x, hz = c.half.z;
-	const ox = Math.abs( lx ) - hx, oz = Math.abs( lz ) - hz;
-	let nlx, nlz, plx, plz;
-	if ( ox > 0 || oz > 0 ) {
-
-		plx = Math.max( - hx, Math.min( hx, lx ) );
-		plz = Math.max( - hz, Math.min( hz, lz ) );
-		const ex = lx - plx, ez = lz - plz, d = Math.hypot( ex, ez );
-		nlx = ex / d; nlz = ez / d; out.dist = d;
-
-	} else if ( ox > oz ) {
-
-		nlx = lx >= 0 ? 1 : - 1; nlz = 0; plx = nlx * hx; plz = lz; out.dist = ox;
-
-	} else {
-
-		nlx = 0; nlz = lz >= 0 ? 1 : - 1; plx = lx; plz = nlz * hz; out.dist = oz;
-
-	}
-
-	out.nx = nlx * cos + nlz * sin;
-	out.nz = - nlx * sin + nlz * cos;
-	out.px = c.center.x + plx * cos + plz * sin;
-	out.pz = c.center.z - plx * sin + plz * cos;
-	return out;
-
-}
-
-/** Vertical span [bottom, top] of a collider. */
-export function spanOf( c ) {
-
-	return c.type === 'cyl'
-		? [ c.center.y, c.center.y + c.height ]
-		: [ c.center.y - c.half.y, c.center.y + c.half.y ];
-
-}
-
-/** True when the collider overlaps the capsule height band at feet y. */
-export function overlapsBand( c, y, height, p ) {
-
-	const cyl = c.type === 'cyl';
-	const b = cyl ? c.center.y : c.center.y - c.half.y;
-	const t = cyl ? c.center.y + c.height : c.center.y + c.half.y;
-	return y + p.stepClear < t && y + height > b;
-
-}
-
 function pressureOf( wish, q, p ) {
 
 	const into = - ( wish.x * q.nx + wish.z * q.nz );
@@ -120,7 +55,7 @@ function pressureOf( wish, q, p ) {
 
 }
 
-function pushOut( ctx, height, wish ) {
+function pushOut( ctx, height, wish, room ) {
 
 	const { state: s, world, p, mem } = ctx;
 	const count = layout( ctx ), span = p.radius + Math.max( mem.front || 0, mem.back || 0 ) + ( p.leanReach || 0 );
@@ -130,7 +65,7 @@ function pushOut( ctx, height, wish ) {
 		let moved = false;
 		for ( const c of world.colliders ) {
 
-			if ( ! overlapsBand( c, s.pos.y, height, p ) ) continue;
+			if ( ! overlapsBand( c, s.pos.y, height, p, room ) ) continue;
 			const dx = s.pos.x - c.center.x, dz = s.pos.z - c.center.z;
 			const far = span + ( c.type === 'cyl' ? c.radius : Math.hypot( c.half.x, c.half.z ) );
 			if ( dx * dx + dz * dz > far * far ) continue;
@@ -172,14 +107,14 @@ export function clearContact( s ) {
 
 }
 
-function probeContact( ctx, height, wish, h ) {
+function probeContact( ctx, height, wish, h, room ) {
 
 	const { state: s, world, p, mem } = ctx;
 	const count = layout( ctx );
 	let best = null, bestP = - 1;
 	for ( const c of world.colliders ) {
 
-		if ( ! overlapsBand( c, s.pos.y, height, p ) ) continue;
+		if ( ! overlapsBand( c, s.pos.y, height, p, room ) ) continue;
 		const q = nearest( c, s, count );
 		if ( q.dist > p.radius + p.contactSkin ) continue;
 		const pr = pressureOf( wish, q, p );
@@ -211,62 +146,24 @@ function probeContact( ctx, height, wish, h ) {
 /**
  * Moves the feet by vel * h in XZ, in chunks, pushing out of colliders and
  * clipping the velocity. `wish` is the wanted velocity used for pressure.
+ * `room` is the height the body needs under a walkable layer (p.headroom).
  * Returns the largest normal speed removed by an obstacle.
  */
-export function moveAndCollide( ctx, h, height, wish ) {
+export function moveAndCollide( ctx, h, height, wish, room = height ) {
 
 	const s = ctx.state;
 	const len = Math.hypot( s.vel.x, s.vel.z ) * h;
 	const n = Math.max( 1, Math.ceil( len / ctx.p.maxChunk ) );
-	let impact = pushOut( ctx, height, wish );
+	let impact = pushOut( ctx, height, wish, room );
 	for ( let i = 0; i < n; i ++ ) {
 
 		s.pos.x += s.vel.x * h / n;
 		s.pos.z += s.vel.z * h / n;
-		impact = Math.max( impact, pushOut( ctx, height, wish ) );
+		impact = Math.max( impact, pushOut( ctx, height, wish, room ) );
 
 	}
 
-	probeContact( ctx, height, wish, h );
+	probeContact( ctx, height, wish, h, room );
 	return impact;
-
-}
-
-/**
- * Keeps the feet on the heightfield, or applies gravity in the air.
- * Returns 'ground', 'left' (the ground dropped away), 'air' or 'landed'.
- * On 'landed', mem.lastFall holds the fall height.
- */
-export function followGround( ctx, h ) {
-
-	const { state: s, world, p, mem } = ctx;
-	const g = world.groundAt( s.pos.x, s.pos.z );
-	if ( s.mode === 'air' ) {
-
-		s.vel.y -= p.gravity * h;
-		s.pos.y += s.vel.y * h;
-		if ( s.pos.y > g.y ) {
-
-			mem.airPeak = Math.max( mem.airPeak, s.pos.y );
-			return 'air';
-
-		}
-
-		mem.lastFall = mem.airPeak - g.y;
-		s.pos.y = g.y; s.vel.y = 0; s.grounded = true;
-		return 'landed';
-
-	}
-
-	const snap = p.snapDown + Math.hypot( s.vel.x, s.vel.z ) * h * p.snapSlope;
-	if ( s.pos.y - g.y <= snap ) {
-
-		s.pos.y = g.y; s.vel.y = 0; s.grounded = true;
-		return 'ground';
-
-	}
-
-	s.grounded = false; s.vel.y = 0; mem.airPeak = s.pos.y;
-	return 'left';
 
 }

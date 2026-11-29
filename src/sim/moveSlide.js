@@ -1,10 +1,12 @@
 // Tactical (hip) slide and knee slide. The body keeps its momentum and loses
 // it to the kinetic friction of the surface under it, read every substep,
 // plus the slope. Emits `slideStarted`, one `slideMoved` per furrow segment
-// and `slideEnded` on the bus. Uses moveCollide for obstacles and ground.
+// and `slideEnded` on the bus. Uses moveCollide for obstacles and
+// moveSupport for the ground, which may be a walkable top.
 
 import { surfaceOf } from '../core/surfaces.js';
-import { moveAndCollide, followGround } from './moveCollide.js';
+import { moveAndCollide } from './moveCollide.js';
+import { followGround, underFeet } from './moveSupport.js';
 
 const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
 
@@ -14,7 +16,7 @@ const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
  */
 export function trySlide( ctx ) {
 
-	const { state: s, p, mem, world } = ctx;
+	const { state: s, p, mem } = ctx;
 	if ( s.mode !== 'ground' || ! s.grounded || s.posture !== 'stand' ) return false;
 	if ( s.slide.cooldown > 0 || mem.runTime < p.slideRunBefore ) return false;
 	const sp = Math.hypot( s.vel.x, s.vel.z );
@@ -31,7 +33,7 @@ export function trySlide( ctx ) {
 	mem.segFrom = v3( s.pos );
 	mem.segLen = 0;
 	ctx.setPosture( 'crouch' );
-	const surface = world.groundAt( s.pos.x, s.pos.z ).surface;
+	const surface = underFeet( ctx ).surface;
 	ctx.emit( 'slideStarted', { playerId: ctx.id, kind, point: v3( s.pos ), dir: { x: sl.dir.x, y: 0, z: sl.dir.z }, speed: sp, surface } );
 	return true;
 
@@ -50,9 +52,9 @@ function emitSegment( ctx, sp, surface ) {
 /** Ends the slide. `toAir` when the ground dropped away under it. */
 export function endSlide( ctx, input, toAir ) {
 
-	const { state: s, p, mem, world } = ctx;
+	const { state: s, p, mem } = ctx;
 	const sl = s.slide;
-	const surface = world.groundAt( s.pos.x, s.pos.z ).surface;
+	const surface = underFeet( ctx ).surface;
 	if ( mem.segLen > 0.01 ) emitSegment( ctx, Math.hypot( s.vel.x, s.vel.z ), surface );
 	ctx.emit( 'slideEnded', { playerId: ctx.id, kind: sl.kind, point: v3( s.pos ), distance: sl.distance, surface } );
 	sl.active = false;
@@ -77,9 +79,9 @@ function turnToward( v, tx, tz, maxAng ) {
 /** One substep of a slide: friction, slope, weak steering, collision. */
 export function updateSlide( ctx, input, h, wishDir ) {
 
-	const { state: s, p, mem, world } = ctx;
+	const { state: s, p, mem } = ctx;
 	const knee = s.mode === 'kneeSlide';
-	const g = world.groundAt( s.pos.x, s.pos.z );
+	const g = underFeet( ctx );
 	const n = g.normal;
 	const mu = surfaceOf( g.surface ).slideMu * p.slideMuScale * ( knee ? p.slideKneeDrag : 1 );
 
@@ -100,7 +102,8 @@ export function updateSlide( ctx, input, h, wishDir ) {
 
 	const x0 = s.pos.x, z0 = s.pos.z;
 	const wish = { x: s.vel.x, y: 0, z: s.vel.z };
-	const impact = moveAndCollide( ctx, h, p.height[ knee ? 'kneeSlide' : 'slide' ], wish );
+	const shape = knee ? 'kneeSlide' : 'slide';
+	const impact = moveAndCollide( ctx, h, p.height[ shape ], wish, p.headroom[ shape ] );
 	const ground = followGround( ctx, h );
 	const d = Math.hypot( s.pos.x - x0, s.pos.z - z0 );
 	s.slide.distance += d;

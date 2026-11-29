@@ -25,7 +25,7 @@ import { solveAim } from '../sim/aim.js';
 import { mulberry32 } from '../sim/rng.js';
 import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
-import { buildColliders, groundAt, SPAWNS } from './field.js';
+import { buildColliders, groundAt, SPAWNS, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
@@ -84,7 +84,10 @@ async function start() {
 
 	// Simulation.
 	// ?range: the target range. Same field, a few pieces of cover, boards, no rivals.
-	const mode = query.has( 'range' ) ? 'range' : 'match';
+	// ?village: SPLAT!, the village street. Another place on the same ground, nobody else there yet.
+	const mode = query.has( 'range' ) ? 'range' : query.has( 'village' ) ? 'village' : 'match';
+	const solo = mode !== 'match';
+	useSite( mode );
 	const colliders = buildColliders( mode );
 	const world = createWorld( { groundAt, colliders } );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
@@ -97,9 +100,11 @@ async function start() {
 	// ?ground=off keeps the procedural soil and no ground beyond the nets.
 	const photos = query.get( 'ground' ) === 'off' ? null : await loadGroundPhotos().catch( ( e ) => { console.warn( 'Ground photos not loaded, the procedural soil stays.', e ); return null; } );
 	const contact = contactTexture( colliders );
-	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact } );
+	const street = mode === 'village' ? await import( './villageProps.js' ) : null;
+	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
 	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
-	const props = createProps( { scene, painter, colliders } );
+	const props = createProps( { scene, painter, colliders, nets: ! street } );
+	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
 	// Real firs replace the stand-in woodland when their file is there
 	// (tools/exportTrees.py). ?trees=off keeps the stand-ins.
 	let firs = null;
@@ -126,12 +131,12 @@ async function start() {
 	const skin = query.has( 'stub' ) || query.has( 'mannequin' ) ? null : await ( await from( 'paintballer' ) ).loadPaintballer().catch( ( e ) => { console.warn( 'Generated body not loaded, the mannequin stands in.', e ); return null; } );
 	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin } );
 	const you = mk( 'you', 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
-	const players = mode === 'range' ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
+	const players = solo ? [ you ] : [ you, mk( 'bot1', 'away', 'Rival 1', SPAWNS.away[ 0 ], false, 5 ), mk( 'bot2', 'away', 'Rival 2', SPAWNS.away[ 1 ], false, 8 ) ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
 	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
 	// On the range nobody is left to beat. A side that never loses and no
 	// clock keep the round live, so the marker fires as in a match.
-	if ( mode === 'range' ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
+	if ( solo ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
 	const range = mode === 'range' ? createRange( { bus, colliders, localId: you.id } ) : null;
 	// A board that rises again is a clean board.
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
@@ -159,7 +164,7 @@ async function start() {
 
 	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) { byId[ e.playerId ].alive = false; byId[ e.playerId ].ammo.cancel(); } } );
 	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out.
-	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: mode === 'range' ? { pods: Infinity } : {} } );
+	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: solo ? { pods: Infinity } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS[ p.team ], scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );

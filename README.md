@@ -16,12 +16,14 @@ npm test           # 288 unit tests: simulation, bots, audio mix, body, stamps, 
 
 | Page | What it is |
 |---|---|
-| `/` | The outdoor slice. Click to play. `?stub` swaps the body for a capsule. |
-| `/?range` | The target range: the same field with a few pieces of cover, eleven boards that fall when hit, and no rivals. Also one click from the start screen. |
+| `/` | The title screen: three modes, by click or by the keys 1, 2, 3 (`docs/captures/title-screen.jpg`). Nothing heavy loads until one is chosen. |
+| `/?match` | The outdoor slice against two rivals. `?stub` swaps the body for a capsule. |
+| `/?range` | The target range: the same field with a few pieces of cover, eleven boards that fall when hit, and no rivals. |
+| `/?village` | SPLAT!, first step: a village street to walk on three levels. Nobody lives there yet. See below. |
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
-Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault, left mouse fire, right mouse or G sight along the marker, R reload, N new round, V wipe the visor, R new round, Tab settings. Crouch, prone and the sight are switches: one press sets them, and they stay until the same key is pressed again or the player runs.
+Keys are read by position, so the WASD cluster is ZQSD on an AZERTY board. Shift sprint, C crouch, X prone, Q and E lean, Alt or F slide after a run, Space vault or climb, left mouse fire, right mouse or G sight along the marker, R reload, N new round, V wipe the visor, R new round, Tab settings. Crouch, prone and the sight are switches: one press sets them, and they stay until the same key is pressed again or the player runs.
 
 ## What was verified in Infinitex
 
@@ -200,10 +202,22 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - WebGL2 fallback (`?webgl`), other GPUs, other browsers.
 - Wet to dry over minutes, and long matches.
 
+**SPLAT!, the village street (first step)**
+
+The third mode is a stealth comedy about a prankster in a village. Its design asks for a first street before anything else. This step builds the place and the way to move in it. It has no inhabitant, no target list and no new kind of ball.
+
+- The street (`src/game/village.js`, unit tested; `docs/captures/village-overview.jpg`): a cambered road, a raised pavement, the mayor's garden wall with a gate, his house, his garage, his car by the kerb, a wheeled bin, a drainage ditch 1.4 m deep with a muddy floor, the slab of a drive over it, a culvert, the neighbour's house, a shed and a crate. `field.js` serves it in place of the paintball field (`useSite`), so ground, grass, marks, paint and sound read it through the same functions.
+- Three levels (`src/sim/moveSupport.js`, `moveClimb.js`, `moveShape.js`, `world-support.js`, unit tested). A collider flagged `walkable` has a top to stand on. A step up to 0.3 m is taken by itself. Space climbs onto a top up to 1.35 m above the feet. Walking off an edge is a fall. A layer blocks a body only where it overlaps it, so a crouched body passes under the slab and only a prone one under the culvert. Standing up under a ceiling is refused.
+- Checked in the game by script: from the garden, Space climbs the bin (feet at 1.11 m), then the garage roof (2.45 m) (`docs/captures/village-from-garage-roof.jpg`). Walking off the roof lands in the street. In the ditch a standing body stops at the slab, a crouched one passes, stops at the culvert, and a prone one passes. The ditch is closed at both ends.
+- Drawn with Infinitex (`src/game/villageProps.js`): lime plaster, brick, concrete, asphalt, planks, plastic. Every box takes paint and mud on its own layer. Roofs, windows and wheels are decor without a collider. Paint memory on the street: 188 MB in 19 layers.
+- On the old field the mover gives the same numbers as before, bit for bit, at about 7 % more cost per step (12.1 against 11.3 microseconds with 30 colliders).
+
+Not in this step, from the design: the inhabitants (hearing, sight, search, pursuit), the target list and its deadline, soap, sticky and fluorescent balls, being caught, the movable bin, sound that reaches a listener through walls. Known limits: the banks of the ditch are ground, so they can be walked up. A step moves the feet at once, the camera does not smooth it. A climb reuses the body's vault pose. The car and the houses are boxes. Nobody has walked the street with mouse and keyboard yet.
+
 **Not done**
 - Indoor arena, reverberant acoustics in use, exposure transitions between spaces.
 - Multiplayer. The pieces meant for it exist (rules as one authority, seeded splats, a small event stream), nothing is networked.
 - Motion blur, compression artifacts, rain on the visor, insects, pollen, dust from dry ground, wildlife, hanging nets that flex.
 - Knee and elbow folds, cloth secondary motion.
 
-**Files over 200 lines, to split next**: `src/game/main.js`, `mannequinGeometry.js`, `mannequinPose.js`, `mannequin.js`, `moveCollide.js`, `sim/world.js`, `sim/rules.js`, `audio/engine.js`.
+**Files over 200 lines, to split next**: `src/game/main.js`, `mannequinGeometry.js`, `mannequinPose.js`, `mannequin.js`, `sim/world.js`, `sim/rules.js`, `audio/engine.js`.

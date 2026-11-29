@@ -29,7 +29,8 @@ const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin o
 // Resolution of the layers: metres per texel wanted for each kind of cover.
 export const TEXEL = { bunker: 0.0042, wood: 0.0034 };
 
-export function createProps( { scene, painter, colliders } ) {
+// nets: false leaves the safety netting out (the village street has walls).
+export function createProps( { scene, painter, colliders, nets = true } ) {
 
 	const paintables = {}, deformers = [], targets = {};
 	const can = createBunkerGeometry();
@@ -122,7 +123,8 @@ export function createProps( { scene, painter, colliders } ) {
 
 	// The stand-in woodland. main.js swaps it for real firs (trees.js).
 	const woodland = createTrees();
-	scene.add( createNets(), woodland );
+	scene.add( woodland );
+	if ( nets ) scene.add( createNets() );
 	scene.updateMatrixWorld( true );
 	return {
 		paintables, deformers, woodland, targets,

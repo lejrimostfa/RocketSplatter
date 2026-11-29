@@ -7,11 +7,11 @@
 
 export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
-	// The other mode is one click away. The page reloads: the field is built at load.
-	const other = new URLSearchParams( location.search );
-	if ( mode === 'range' ) other.delete( 'range' ); else other.set( 'range', '' );
-	const href = location.pathname + ( [ ...other ].length ? '?' + other.toString().replace( /=(&|$)/g, '$1' ) : '' );
-	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">${ mode === 'range' ? 'Back to the match against the rivals' : 'Target range: boards at 8 to 25 m, no rivals' }</a>`;
+	// The other modes are on the title screen (index.html), one click away.
+	// The page reloads: the place is built at load.
+	const href = location.pathname;
+	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in' };
+	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">Back to the title screen: match, target range, SPLAT!</a>`;
 	const cm = ( m ) => ( m * 100 ).toFixed( m < 0.1 ? 1 : 0 ) + ' cm';
 
 	const root = document.createElement( 'div' );
@@ -26,8 +26,8 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
 		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch. X: prone. Press again or run to leave. Q E: lean (A E on AZERTY). R: reload. N: ${ mode === 'range' ? 'start over' : 'new round' }</div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
-		<div class="start"><b>RocketSplatter</b><span>${ mode === 'range' ? 'Target range. Click to start' : 'Click to play' }</span>${ link }
-			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone (press again or run to leave), Q E lean<br>Alt or F slide after a run, Space vault, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
+		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
+			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, X prone (press again or run to leave), Q E lean<br>Alt or F slide after a run, Space vault or climb, left mouse fire, right mouse or G sight along the marker<br>V wipe the visor, R reload, N new round, Tab settings</small></div>`;
 	document.body.appendChild( root );
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );

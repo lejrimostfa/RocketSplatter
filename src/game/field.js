@@ -4,22 +4,36 @@
 // X runs across the field, Z along it. The player starts at +Z looking
 // down -Z, the opponents at -Z.
 
+// A second site shares this file's exports: the village street (village.js).
+// useSite( 'village' ) is called once, before anything is built. Ground,
+// grass, props and marks then read the street through the same functions.
+
+import * as village from './village.js';
+
 export const FIELD = { halfX: 9, halfZ: 14 };
+
+let site = 'field';
+/** Chooses what the exports below describe: 'field' (the default) or 'village'. */
+export function useSite( name ) { site = name === 'village' ? 'village' : 'field'; Object.assign( SPAWNS, name === 'village' ? { home: [ village.VILLAGE_SPAWN ], away: [] } : FIELD_SPAWNS ); return site; }
+export const siteName = () => site;
 
 const smooth = ( a, b, x ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 // Centre line of the muddy lane, and how much of the lane a point is in.
 export const laneCentre = ( z ) => - 1.0 + 1.1 * Math.sin( z * 0.22 );
-export const laneAmount = ( x, z ) => smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) );
+// On the street: where no grass grows.
+export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x ) : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
 
 export function groundHeight( x, z ) {
 
+	if ( site === 'village' ) return village.groundHeight( x, z );
 	return 0.16 * Math.sin( x * 0.31 + 1.3 ) * Math.cos( z * 0.23 ) + 0.05 * Math.sin( x * 0.9 + z * 0.7 ) - 0.09 * laneAmount( x, z );
 
 }
 
 export function groundSurface( x, z ) {
 
+	if ( site === 'village' ) return village.groundSurface( x, z );
 	const lane = laneAmount( x, z );
 	if ( lane > 0.55 ) return 'mud';
 	if ( lane > 0.12 ) return 'wetGrass';
@@ -90,9 +104,10 @@ const RANGE_LAYOUT = [
 	board( 'targetEdge', 'past the barricade', 6.2, - 2.0, { stay: true } ),
 ];
 
-/** @param {'match'|'range'} [mode] */
+/** @param {'match'|'range'|'village'} [mode] */
 export function buildColliders( mode = 'match' ) {
 
+	if ( mode === 'village' ) return village.buildVillageColliders();
 	const out = [];
 	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) {
 
@@ -113,10 +128,11 @@ export function buildColliders( mode = 'match' ) {
 
 }
 
-export const SPAWNS = {
+const FIELD_SPAWNS = {
 	home: [ { x: laneCentre( 12 ), z: 12.2, yaw: 0 } ],
 	away: [ { x: - 4.0, z: - 12.0, yaw: Math.PI }, { x: 4.2, z: - 12.2, yaw: Math.PI } ],
 };
+export const SPAWNS = { ...FIELD_SPAWNS };
 
 // Field position to the UV of the ground mark layer, and back.
 export const fieldUV = ( x, z ) => [ ( x + FIELD.halfX ) / ( 2 * FIELD.halfX ), ( z + FIELD.halfZ ) / ( 2 * FIELD.halfZ ) ];

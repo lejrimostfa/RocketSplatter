@@ -18,8 +18,14 @@ export const MOVEMENT_DEFAULTS = {
 	reachRate: 6, // 1/s, how fast the footprint follows a change of posture
 	// Capsule height above the feet per body shape.
 	height: { stand: 1.8, crouch: 1.2, prone: 0.5, slide: 0.8, kneeSlide: 1.1 },
+	// Free height a body needs under a walkable layer (a slab, a roof). A crouch
+	// ducks lower than its capsule, so it passes under a slab 1 m up.
+	headroom: { stand: 1.8, crouch: 0.95, prone: 0.5, slide: 0.8, kneeSlide: 1.1 },
 	// Colliders whose top is below feet + stepClear are ignored.
 	stepClear: 0.05,
+	// A walkable top at most this far above the feet is stepped onto, and a
+	// drop this deep off one is stepped down. Higher, the top is a wall.
+	stepUp: 0.3,
 	maxChunk: 0.1, // longest move between two push outs
 
 	// Target speeds.
@@ -90,6 +96,13 @@ export const MOVEMENT_DEFAULTS = {
 	vaultClear: 0.08,
 	vaultArcSpeed: 3.0,
 	vaultExit: 0.85,
+
+	// Climb onto a walkable top with the vault key.
+	climbMax: 1.35, // highest top above the feet that can be climbed
+	climbDepth: 0.5, // a vaultable walkable top shallower than this is crossed
+	climbIn: 0.35, // how far past the edge the feet end, at most half the depth
+	climbSpeed: 2.2, // m/s of rise: a climb lasts at least rise / climbSpeed
+	climbExit: 1.5, // top speed on the top after a climb
 
 	// Contact with cover.
 	contactSkin: 0.02,

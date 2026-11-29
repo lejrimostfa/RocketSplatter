@@ -1,9 +1,11 @@
 // Static world for the simulation: a heightfield ground, box and cylinder
 // cover, and the hit capsules of every player. segmentCast() finds the
 // nearest hit along a segment. Ballistics and line of sight use it.
+// supportAt() gives the heightfield or walkable top under a point (world-support.js).
 // No bus traffic: the world only answers queries.
 
 import { castBox, castCyl, castCapsule, castNormal } from './world-shapes.js';
+import { supportAt } from './world-support.js';
 
 const D = { x: 0, y: 0, z: 0 };
 const P = { x: 0, y: 0, z: 0 };
@@ -202,6 +204,8 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 
 	}
 
-	return { colliders, groundAt, segmentCast, setPlayerShape };
+	const world = { colliders, groundAt, segmentCast, setPlayerShape };
+	world.supportAt = ( x, z, y = Infinity ) => supportAt( world, x, z, y );
+	return world;
 
 }
