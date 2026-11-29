@@ -132,13 +132,28 @@ export function createMarkerHold( model, arms ) {
 		 * the pod waits upright beside the opening. tilt 1: the forearm has
 		 * rolled, the mouth is in the opening. Sets the wrist and the hand
 		 * rotation, body frame.
+		 * shoulder (body frame), when given: the hand grips the pod from the
+		 * side the arm comes from, knuckles pointing away from the shoulder
+		 * across the pod, as a hand holds a bottle. So the forearm can line up
+		 * with the hand, and tipping the pod is a roll of the forearm. Without
+		 * it the knuckles point along the barrel.
 		 */
-		pourGrip( M, tilt, outWrist, outQ ) {
+		pourGrip( M, tilt, outWrist, outQ, shoulder = null ) {
 
 			const roll = POUR.roll[ 0 ] + ( POUR.roll[ 1 ] - POUR.roll[ 0 ] ) * tilt, sn = Math.sin( roll ), cs = Math.cos( roll );
 			_a.set( sn, cs, 0 ); // the mouth of the pod, marker frame
-			outWrist.lerpVectors( POUR.wait, POUR.tip, tilt ).addScaledVector( _a, - POD.length / 2 ).applyQuaternion( M.q ).add( M.pos );
-			aimQuaternion( podAxis, arms.L.palm, _a.applyQuaternion( M.q ), _p.set( cs, - sn, 0 ).applyQuaternion( M.q ), outQ );
+			outWrist.lerpVectors( POUR.wait, POUR.tip, tilt ).addScaledVector( _a, - POD.length / 2 ).applyQuaternion( M.q ).add( M.pos ); // the pod's centre
+			_a.applyQuaternion( M.q );
+			_p.set( cs, - sn, 0 ).applyQuaternion( M.q ); // palm side, knuckles along the barrel
+			if ( shoulder ) {
+
+				// Knuckles: from the shoulder to the pod, across the pod. Palm = knuckles x pod.
+				_v.subVectors( outWrist, shoulder ).addScaledVector( _a, - _v.subVectors( outWrist, shoulder ).dot( _a ) );
+				if ( _v.lengthSq() > 1e-6 ) _p.crossVectors( _v.normalize(), _a );
+
+			}
+
+			aimQuaternion( podAxis, arms.L.palm, _a, _p, outQ );
 			return outWrist.sub( _p.copy( pod.position ).applyQuaternion( outQ ) );
 
 		},

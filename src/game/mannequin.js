@@ -14,8 +14,11 @@ import { buildMannequinGeometry, BONES, REST, LEN, ARMS, EYE, CAPSULES, SEGMENTS
 import { createPoser, vaultEye, O } from './mannequinPose.js';
 import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, closestOnTube, secant } from './mannequinIK.js';
 import { createMarkerModel, createMarkerHold } from './markerModel.js';
+import { bestElbow, shareTwist, hingeFrames } from './armTwist.js';
 
 const TWIST = 70 * Math.PI / 180;
+// Share of the hand's roll the forearm bone takes (armTwist.js). The wrist keeps the rest.
+const FOREARM_ROLL = 0.5;
 const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
 const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
 const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
@@ -109,7 +112,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0 };
 	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V(), m: new THREE.Matrix4() };
-	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V() };
+	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V(), hd: V(), straight: V() };
 	// Loading a pod: where the left hand finds one on the pack (pack frame),
 	// and how far it swings out around the flank on the way to the hopper.
 	const POD_AT = V( - 0.2, 0.02, 0.08 ), SWING = V( - 0.12, 0, - 0.05 ), ld = { pour: V(), pack: V(), q: new THREE.Quaternion() };
@@ -139,13 +142,40 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	// The arms are the generated body's, 8 cm shorter than the grips were
 	// laid out for: holding at 40 degrees up or down, sighting or leaning,
 	// the left shoulder comes 5 to 9 cm forward.
-	const REACH_MORE = 0.1;
-	const arm = ( k, target ) => {
+	// The hand's rotation Q[ 'hand' + k ] is set before. `free` 0..1 moves the
+	// elbow toward where the forearm lines up with the hand (armTwist.js):
+	// used while the left hand loads a pod, far from its grip. Then the
+	// forearm takes its share of the hand's roll.
+	// The memories of the frame before (elbow chosen, twist of the wrist). The
+	// eye fit solves several times a frame: each pass reads `was`, writes
+	// `now`, and pose() commits once the frame is solved.
+	const REACH_MORE = 0.1, mem2 = Object.fromEntries( [ 'L', 'R' ].map( ( k ) => [ k, { was: V(), now: V(), on: false, next: false, twist: null, twistNow: null } ] ) );
+	const commitArms = () => { for ( const m of Object.values( mem2 ) ) { m.was.copy( m.now ); m.on = m.next; m.twist = m.twistNow; } };
+	const arm = ( k, target, free = 0 ) => {
 
 		const sh = P[ 'upperArm' + k ], short = sh.distanceTo( target ) - ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.999;
 		if ( short > 0 ) sh.add( tmp.p.subVectors( target, sh ).setLength( Math.min( short, REACH_MORE ) ) );
+		vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest );
+		if ( free > 0 ) {
+
+			const len = tmp.pole.length() || 1, m = mem2[ k ];
+			m.next = false;
+			if ( bestElbow( sh, target, ARM_LENS[ 0 ], ARM_LENS[ 1 ], Q[ 'hand' + k ], ARMS[ k ].d, BACK, m.on ? m.was : null, tmp.straight, m.twist ) ) {
+
+				m.now.copy( tmp.straight ); m.next = true;
+				// The pole toward that elbow, from the middle of shoulder and wrist.
+				tmp.hd.addVectors( sh, target ).multiplyScalar( 0.5 );
+				tmp.pole.multiplyScalar( 1 / len ).lerp( tmp.straight.sub( tmp.hd ).normalize(), free );
+
+			}
+
+		} else mem2[ k ].next = false;
+
 		chain( sh, P[ 'lowerArm' + k ], P[ 'hand' + k ], ARM_LENS, target,
-			vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest ), 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+			tmp.pole, 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+		// Rolls from the elbow's hinge, then the forearm's share of the hand's roll.
+		hingeFrames( sh, P[ 'lowerArm' + k ], P[ 'hand' + k ], ARMS[ k ].d, BACK, tmp.pole, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
+		mem2[ k ].twistNow = shareTwist( Q[ 'lowerArm' + k ], Q[ 'hand' + k ], ARMS[ k ].d, FOREARM_ROLL, mem2[ k ].twist );
 
 	};
 
@@ -180,9 +210,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		const plant = spec[ O.misc + 1 ];
 		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch, yawRel, twist, carry: spec[ O.misc ], out: mem.dead, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
 		const w = hold.wrist( 'R', hold.place( M, ho ), tmp.w );
+		hold.handQ( 'R', M, 0, Q.handR ); // M.q only: the shift below does not change it
 		arm( 'R', w );
 		M.pos.add( t.v.subVectors( P.handR, w ) );
-		hold.handQ( 'R', M, 0, Q.handR );
 		hold.wrist( 'L', M, tmp.w );
 		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
 		// Loading (reloadAnim.js): the left hand leaves the marker for the pack
@@ -190,16 +220,16 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		const load = ctx.reload?.reach > 0 ? ctx.reload : null;
 		if ( load ) {
 
-			hold.pourGrip( M, load.tilt, ld.pour, ld.q );
+			hold.pourGrip( M, load.tilt, ld.pour, ld.q, P.upperArmL );
 			ld.pack.copy( POD_AT ).applyQuaternion( Q.pack ).add( P.pack ).lerp( ld.pour, load.at );
 			ld.pack.add( t.v.copy( SWING ).applyQuaternion( Q.chest ).multiplyScalar( Math.sin( Math.PI * load.at ) ) );
 			tmp.w.lerp( ld.pack, load.reach );
 
 		}
 
-		arm( 'L', tmp.w );
 		hold.handQ( 'L', M, plant, Q.handL );
 		if ( load ) Q.handL.slerp( t.q.copy( Q.pack ).slerp( ld.q, load.at ), load.reach );
+		arm( 'L', tmp.w, load ? Math.min( 1, load.reach * 2.5 ) : 0 );
 		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
 
 	}
@@ -297,6 +327,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		wC = clamp( spec[ O.misc + 2 ], 0, 1 );
 		ff = mode === 'vault' ? 1 : spec[ O.extra + 2 ];
 		fitEye( ( st.eyeHeight ?? p.eye.stand ) + spec[ O.eye ] + ctx.vaultEye );
+		commitArms();
 		writeBones( st, bodyYaw );
 
 	}
