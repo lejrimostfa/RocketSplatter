@@ -107,6 +107,8 @@ export async function play( mode, prepared ) {
 
 	const templeView = temple ? await ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders, renderer, post, query } ) : null;
 	// Each team's start on the floor, and a beam over the rivals' base when a round starts (templeBases.js).
+	// Rings on the pool and the basin where a body wades (templeWake.js).
+	const templeWake = temple ? ( await import( './templeWake.js' ) ).createTempleWake( { bus, materials: [ templeView.baths.water?.material, templeView.gallery.water?.material ] } ) : null;
 	const templeBases = temple ? ( await import( './templeBases.js' ) ).createTempleBases( { scene, bus, spawns: SPAWNS, groundHeight: ( x, z ) => groundAt( x, z ).y } ) : null;
 	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
 	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
@@ -253,6 +255,7 @@ export async function play( mode, prepared ) {
 
 		templeView?.update( camera, dt );
 		templeBases?.update( dt );
+		templeWake?.update( dt );
 
 		if ( innerWidth === 0 || innerHeight === 0 ) return;
 		time += dt;
