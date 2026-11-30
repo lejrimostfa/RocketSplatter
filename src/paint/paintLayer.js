@@ -19,6 +19,8 @@
 import * as THREE from 'three/webgpu';
 import { createStamp, JITTER_COUNT, MAX_DROPS, dotSpec, mulberry } from './stamp.js';
 
+const DRIP_SLOW = 0.55; // 1/s, how fast a running drip loses its speed on a common face
+
 // The round clock starts here, so 0 in the state texture means "never
 // painted" and is always older than any drying time (half floats keep
 // 0.25 s steps up to 512 s, 0.5 s up to 1024 s).
@@ -171,13 +173,14 @@ export class Painter {
 
 	// A drip starts under a fresh splat and runs down the surface.
 	// down: unit vector, gravity projected on the surface, rest space.
-	addDrip( layer, { point, normal, down, radius, length, color, seed = 1 } ) {
+	// run: how many times further it goes than on a common face (its slowing is divided by it: glass).
+	addDrip( layer, { point, normal, down, radius, length, color, seed = 1, run = 1 } ) {
 
 		if ( this.drips.length >= this.budget.maxDrips ) this.drips.shift();
 		const rnd = mulberry( seed );
 		this.drips.push( {
 			layer, point: point.clone(), normal: normal.clone(), down: down.clone(), radius, left: length,
-			speed: 0.05 + 0.08 * rnd(), wait: 0.15 + 0.5 * rnd(), since: 0, color, seed, sway: rnd() * 6.28,
+			speed: 0.05 + 0.08 * rnd(), slow: DRIP_SLOW / run, wait: 0.15 + 0.5 * rnd(), since: 0, color, seed, sway: rnd() * 6.28,
 		} );
 
 	}
@@ -214,7 +217,7 @@ export class Painter {
 			if ( d.wait > 0 ) { d.wait -= dt; continue; }
 			// A drip slows as it thins and stops when it has spent its paint.
 			const move = Math.min( d.speed * dt, d.left );
-			d.speed *= Math.exp( - dt * 0.55 );
+			d.speed *= Math.exp( - dt * d.slow );
 			d.left -= move;
 			d.since += move;
 			d.point.addScaledVector( d.down, move );

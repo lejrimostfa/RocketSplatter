@@ -94,11 +94,11 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	}
 
 	useSite( 'field' );
-	/** Keeps the ground beyond of the chosen place and removes the other. */
+	/** Keeps the ground beyond of the chosen place and removes the other. The temple keeps none. */
 	const chooseBeyond = ( site ) => {
 
 		for ( const [ k, b ] of Object.entries( beyond ) ) if ( k !== site ) { b.outer?.dispose(); b.understory?.dispose(); }
-		return beyond[ site ] ?? beyond.field;
+		return beyond[ site ] ?? ( site === 'temple' ? {} : beyond.field );
 
 	};
 

@@ -24,7 +24,7 @@ import { solveAim } from '../sim/aim.js';
 import { mulberry32 } from '../sim/rng.js';
 import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
-import { buildColliders, groundAt, SPAWNS, useSite } from './field.js';
+import { buildColliders, groundAt, SPAWNS, siteNav, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
@@ -33,6 +33,7 @@ import { createMarks } from './marks.js';
 import { createFieldHistory } from './fieldHistory.js';
 import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
+import { BODYCAM, TEMPLE } from './ballSize.js';
 import { createBodycam } from './bodycam.js';
 import { createHud } from './hud.js';
 import { createPauseMenu } from './pauseMenu.js';
@@ -43,6 +44,7 @@ import { turnBody } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit, createReachTest } from './markerClearance.js';
 import { BOT_SIGHT } from './markerModel.js';
+import { createSoundLog } from '../ai/soundLog.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
 import { paintFor, PAINTS } from './teams.js';
@@ -51,6 +53,7 @@ import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
+import { chooseLeanReach } from './leanReach.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
@@ -63,33 +66,55 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 /**
  * Builds the chosen place on what prepare.js made, and starts the frame.
  * mode: 'match', 'range' (the same field, a few pieces of cover, boards,
- * no rivals) or 'village' (SPLAT!, the village street).
+ * no rivals), 'village' (SPLAT!, the village street) or 'temple' (a match
+ * in the infinitex temple, templeView.js).
  */
 export async function play( mode, prepared ) {
 
-	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock: boot } = prepared;
+	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, clock: boot } = prepared;
+	// The temple draws through the infinitex demo's post (templePost.js), every other place through the bodycam post.
+	let post = prepared.post;
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
 
 	// Simulation.
-	const solo = mode !== 'match';
+	const solo = mode === 'range' || mode === 'village';
+	const temple = mode === 'temple';
 	useSite( mode );
 	// The ground beyond and its ferns, built for both places behind the title: this place's stays.
-	const { outer, understory } = chooseBeyond( mode === 'village' ? 'village' : 'field' );
+	const { outer, understory } = chooseBeyond( mode === 'village' || temple ? mode : 'field' );
 	const colliders = buildColliders( mode );
 	// SPLAT!: soap makes a patch of ground slippery for a while (prank.js).
 	let splat = null;
 	const groundHere = mode === 'village' ? ( x, z ) => { const g = groundAt( x, z ); if ( splat?.prank.slickAt( x, z ) ) g.surface = 'soap'; return g; } : groundAt;
 	const world = createWorld( { groundAt: groundHere, colliders } );
+	// The temple's bots route round walls through its waypoints (ai/waypoints.js). Other sites: null, straight lines.
+	world.nav = siteNav( world );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
 	const rules = createRules( { bus } );
 
 	// Persistence and picture.
-	await step( mode === 'village' ? 'Building the street' : 'Building the field' );
-	const contact = contactTexture( colliders );
+	await step( mode === 'village' ? 'Building the street' : temple ? 'Building the temple' : 'Building the field' );
+	const contact = temple ? null : contactTexture( colliders );
 	const street = mode === 'village' ? await import( './villageProps.js' ) : null;
-	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
-	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
-	const props = createProps( { scene, painter, colliders, nets: ! street } );
+	// The temple has its own floors and walls (templeView.js), no grass, no wood around it.
+	// Its light is the rooms' own (each room's sun, baked light and reflections): the day's sun, sky, haze and environment go.
+	if ( temple ) {
+
+		post = ( await import( './templePost.js' ) ).createTemplePost( { renderer, scene, camera, base: prepared.post } );
+		daylight.sun.removeFromParent();
+		scene.environment = null; scene.fogNode = null;
+
+	}
+
+	const templeView = temple ? await ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders, renderer, post, query } ) : null;
+	// Each team's start on the floor, and a beam over the rivals' base when a round starts (templeBases.js).
+	// Rings on the pool and the basin where a body wades (templeWake.js).
+	const templeWake = temple ? ( await import( './templeWake.js' ) ).createTempleWake( { bus, materials: [ templeView.baths.water?.material, templeView.gallery.water?.material ] } ) : null;
+	const templeBases = temple ? ( await import( './templeBases.js' ) ).createTempleBases( { scene, bus, spawns: SPAWNS, groundHeight: ( x, z ) => groundAt( x, z ).y } ) : null;
+	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
+	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
+	const props = createProps( { scene, painter, colliders, nets: ! street && ! temple } );
+	if ( templeView ) { Object.assign( props.paintables, templeView.paintables ); props.woodland.removeFromParent(); firs?.group.removeFromParent(); }
 	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
 	// The real firs, when prepare.js loaded them, replace the stand-in woodland.
 	if ( firs ) props.woodland.removeFromParent();
@@ -120,7 +145,7 @@ export async function play( mode, prepared ) {
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
-	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height } );
+	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: temple ? TEMPLE : BODYCAM } );
 
 	// Grip to muzzle, the arm of the marker when it is lowered away from
 	// cover, and grip to stock, on the other side of that pivot.
@@ -154,9 +179,15 @@ export async function play( mode, prepared ) {
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	// The temple's post blends frames (TRAA) along the motion and the depth it reads. A shell that writes no
+	// depth was reprojected with the hall behind it: a ring trailed the marker when running. Writing its
+	// depth (the balls inside are drawn before it) removed the ring. Hashed coverage also did, with grain.
+	if ( temple ) for ( const p of players ) { const m = p.mannequin.markerModel?.hopper?.material; if ( m ) Object.assign( m, { depthWrite: true, needsUpdate: true } ); }
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
-	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
+	let time = 0;
+	const soundLog = createSoundLog( bus, () => time ); // bus: shotFired, footstep; the bots hear them
+	let started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
 	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3(), axis = new THREE.Vector3();
 	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
 
@@ -229,6 +260,10 @@ export async function play( mode, prepared ) {
 
 	function frame( dt ) {
 
+		templeView?.update( camera, dt );
+		templeBases?.update( dt );
+		templeWake?.update( dt );
+
 		if ( innerWidth === 0 || innerHeight === 0 ) return;
 		time += dt;
 		const live = rules.state === 'live';
@@ -272,6 +307,8 @@ export async function play( mode, prepared ) {
 		// Sighting: a careful walk, no sprint, a slower hand.
 		const aiming = !! edges.aim && you.alive;
 		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
+		// A lean is a sidestep of 0.3 to 0.5 m: the smallest that clears the line (leanReach.js).
+		if ( move.lean && you.alive ) move = { ...move, leanReach: chooseLeanReach( world, you.mover.state, Math.sign( move.lean ), you.id ?? LOCAL_ID ) };
 		input.state.zoom = 1 - 0.45 * bodycam.sight;
 		hud.setDot( settings.dot || bodycam.sight > 0.6 );
 		// The dot shows where the bore points 20 m out, so it wanders with the hands.
@@ -285,14 +322,15 @@ export async function play( mode, prepared ) {
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
 		vaultHint.update( live && you.alive ? you.mover.state : { mode: 'off' }, you.mover.params );
 
-		// Bots: same mover, same marker, their own eyes.
+		// Bots: same mover, same marker, their own eyes and ears.
+		const sounds = soundLog.take();
 		for ( const { player: p, brain } of bots ) {
 
 			const s = p.mover.state;
 			const enemies = players.filter( ( o ) => o.team !== p.team ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive } ) );
 			const allies = players.filter( ( o ) => o.team === p.team && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
 			// During the scripted run the rivals stand down, so the run can finish.
-			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, selfAlive: p.alive && live && ! demo } );
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo } );
 			p.nearMisses = 0;
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
@@ -333,6 +371,7 @@ export async function play( mode, prepared ) {
 			// The elbows bend round cover (markerClearance.js createReachTest).
 			p.reachTest ??= createReachTest( world, p.id );
 			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
+			p.tone.value = p.mannequin.dead ?? 0; // the outfit greys as the marker goes up (players.js)
 			p.hopper?.after( dt );
 			p.mannequin.eyeWorld( p.eye );
 			p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
@@ -441,7 +480,7 @@ export async function play( mode, prepared ) {
 	if ( post.light.aoNode ) fCam.add( post.light.uniforms.ao, 'value', 0, 1.5, 0.01 ).name( 'ambient occlusion' );
 	if ( post.light.options.blur ) fCam.add( post.light.uniforms.shutter, 'value', 0, 1, 0.01 ).name( 'motion blur (shutter)' );
 	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
-	if ( daylight.photo ) sunHeight.disable(); // the picture of the sky fixes it
+	if ( daylight.photo || temple ) sunHeight.disable(); // the picture of the sky fixes it; the temple's rooms have their own sun
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
@@ -482,6 +521,8 @@ export async function play( mode, prepared ) {
 	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
 	await step( `Compiling shaders (${ stage.backend })` );
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
+	// The temple's rooms are lit and drawn once from their own views, still behind the curtain (templeView.js warm).
+	if ( templeView && ! query.has( 'nowarm' ) ) { await step( 'Lighting the temple' ); await templeView.warm( camera ); }
 	await step( 'First frame' );
 	frame( 1 / 60 );
 	lap( null );
@@ -491,10 +532,11 @@ export async function play( mode, prepared ) {
 	const clock = new THREE.Clock();
 	// Under a headless driver the display loop only shows the current state
 	// again: the driver owns the clock (game.advance).
-	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
+	// Paused, the temple still shows the room the camera is in (a respawn may have moved it, templeView.js).
+	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { templeView?.update( camera, 0 ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
+		bots, splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

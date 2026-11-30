@@ -76,7 +76,8 @@ describe( 'bot perception and fire', () => {
 		const bot = createBot( { id: 'b1', team: 'red', world, rng: makeRng( 3 ) } );
 		const self = makeSelf( 0, 0 );
 		const per = { t: 0, enemies: [ enemy( 'e1', 0, 20 ) ], allies: [], nearMisses: 0 };
-		const out = bot.think( 0.1, self, per );
+		// The enemy is behind: out of the cone, the bot first hears a shot.
+		const out = bot.think( 0.1, self, { ...per, sounds: [ { type: 'shot', sourceId: 'e1', pos: { x: 0, y: 1.4, z: 20 } } ] } );
 		expect( Math.abs( out.input.yaw ) ).toBeLessThanOrEqual( 24 * DEG + 1e-9 );
 		expect( out.fire ).toBeNull();
 		let yaw = out.input.yaw, fired = false;
@@ -130,9 +131,11 @@ describe( 'bot perception and fire', () => {
 		const bot = createBot( { id: 'b1', team: 'red', world, rng: makeRng( 3 ) } );
 		const self = makeSelf( 0, 0 );
 		const per = ( t ) => ( { t, enemies: [ enemy( 'e1', 0, 20 ) ], allies: [], nearMisses: 0 } );
-		// Behind it: the bot turns 180 degrees at 240 degrees per second.
+		// Behind it: the bot does not see it, but hears a shot, then turns 180
+		// degrees at 240 degrees per second and sees it.
 		const frames = [];
-		for ( let i = 0; i < 60; i ++ ) frames.push( bot.think( 0.02, self, per( i * 0.02 ) ) );
+		const shot = { type: 'shot', sourceId: 'e1', pos: { x: 0, y: 1.4, z: 20 } };
+		for ( let i = 0; i < 60; i ++ ) frames.push( bot.think( 0.02, self, { ...per( i * 0.02 ), sounds: i === 0 ? [ shot ] : [] } ) );
 		const first = frames.findIndex( ( f ) => f.sight );
 		expect( first ).toBeGreaterThan( 0 );
 		const off = Math.abs( Math.abs( frames[ first ].input.yaw ) - Math.PI ) / DEG;

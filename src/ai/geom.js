@@ -52,10 +52,15 @@ export function topY( col ) {
  * First collider whose footprint (grown by `pad`) a path from `pos` along the
  * unit ground direction `dir` enters within `dist`. Returns
  * { collider, along } or null. `skip` is an optional filter.
+ * `heights` { stepUp, head }: when given, a collider over the head (its
+ * underside above pos.y + head: a ceiling, a deck), one under the feet, or a
+ * walkable top within a step of the feet (a stair's step) is no blocker.
  */
-export function firstBlocker( colliders, pos, dir, dist, pad, skip ) {
+export function firstBlocker( colliders, pos, dir, dist, pad, skip, heights ) {
 
 	const step = 0.2;
+	const level = heights && Number.isFinite( pos.y ) ? ( c ) => bottomY( c ) <= pos.y + heights.head && topY( c ) > pos.y + 0.05 && ! ( c.walkable && topY( c ) <= pos.y + heights.stepUp + 1e-6 ) : null;
+	if ( level ) colliders = colliders.filter( level );
 	// A collider the bot already touches does not block moving away from it.
 	const touching = new Set( colliders.filter( ( c ) => footprintContains( c, pos.x, pos.z, pad ) ) );
 	for ( let d = step; d <= dist + 1e-6; d += step ) {

@@ -1,7 +1,9 @@
 // Movement of a bot toward a goal: steering around colliders, the sprint,
 // the slide press when arriving fast near cover, the vault press when a
 // vaultable collider is straight ahead, and the conversion of a world
-// direction into the body frame of a MoveInput. No bus.
+// direction into the body frame of a MoveInput. A goal flagged `waypoint`
+// (ai/waypoints.js) is passed through at speed: no slow down, no slide.
+// A collider with `botVault: false` is never vaulted. No bus.
 
 import { firstBlocker, hdist } from './geom.js';
 
@@ -18,6 +20,9 @@ export function toBodyFrame( dir, yaw, scale = 1 ) {
 const rotate = ( d, a ) => ( { x: d.x * Math.cos( a ) + d.z * Math.sin( a ), z: - d.x * Math.sin( a ) + d.z * Math.cos( a ) } );
 
 const ANGLES = [ 0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.6 ];
+// Ceilings and decks over the head, and steps under the feet, do not block (geom.js firstBlocker).
+const HEIGHTS = { stepUp: 0.3, head: 1.9 };
+const vaults = ( c ) => c.vaultable && c.botVault !== false;
 
 /**
  * Turn that frees the path. The first side turns away from the blocker
@@ -26,13 +31,13 @@ const ANGLES = [ 0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.6 ];
  */
 function steerAround( colliders, pos, d, look, pad, s, o, blocker ) {
 
-	const skip = ( k ) => k.vaultable && o.sprintWanted && k.id !== o.spotColliderId;
+	const skip = ( k ) => vaults( k ) && o.sprintWanted && k.id !== o.spotColliderId;
 	const tryside = ( side ) => {
 
 		for ( const a of ANGLES ) {
 
 			const cand = rotate( d, a * side );
-			if ( ! firstBlocker( colliders, pos, cand, look, pad, skip ) ) return { a, side, cand };
+			if ( ! firstBlocker( colliders, pos, cand, look, pad, skip, HEIGHTS ) ) return { a, side, cand };
 
 		}
 
@@ -63,6 +68,7 @@ function steerAround( colliders, pos, d, look, pad, s, o, blocker ) {
  * Plans one frame of movement.
  * @param {{ s:any, self:any, goal:any, sprintWanted:boolean, colliders:any[],
  *   params:any, t:number, rng:()=>number, spotColliderId?:string|null }} o
+ *   goal.waypoint: a node on the way, not the end of it
  * @returns {{ dir:{x:number,z:number}|null, dist:number, scale:number,
  *   sprint:boolean, slide:boolean, vault:boolean }}
  */
@@ -79,14 +85,15 @@ export function planMove( o ) {
 	let d = { x: ( goal.x - pos.x ) / dist, z: ( goal.z - pos.z ) / dist };
 	const look = Math.min( dist, 1.6 );
 	const pad = P.bodyRadius;
-	const sprint = o.sprintWanted && dist > P.sprintDistance;
+	const via = !! goal.waypoint;
+	const sprint = o.sprintWanted && ( dist > P.sprintDistance || via );
 	const speed = self.speed || 0;
-	const block = firstBlocker( colliders, pos, d, look, pad );
+	const block = firstBlocker( colliders, pos, d, look, pad, null, HEIGHTS );
 
 	if ( block ) {
 
 		const c = block.collider;
-		const canVault = c.vaultable && sprint && c.id !== o.spotColliderId;
+		const canVault = vaults( c ) && sprint && c.id !== o.spotColliderId;
 		if ( canVault ) {
 
 			if ( speed >= P.vaultMinSpeed && block.along <= P.vaultLookAhead + pad && o.t >= s.vaultReadyAt ) {
@@ -111,10 +118,10 @@ export function planMove( o ) {
 
 	out.dir = d;
 	out.sprint = sprint;
-	out.scale = sprint ? 1 : Math.min( 1, dist / 1.0 );
+	out.scale = sprint || via ? 1 : Math.min( 1, dist / 1.0 );
 
 	const grounded = ! self.mode || self.mode === 'ground';
-	if ( sprint && s.legSlide && ! s.slideUsed && grounded && speed >= P.slideMinSpeed &&
+	if ( sprint && ! via && s.legSlide && ! s.slideUsed && grounded && speed >= P.slideMinSpeed &&
 		dist <= P.slideDistance && dist > 0.9 ) {
 
 		out.slide = true;

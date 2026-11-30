@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ballHalfAngle, ballWidthScale, pixelsPerRadian, BASE, MIN_PIXELS, FAR, NEAR_GAIN } from '../../src/game/ballSize.js';
+import { ballHalfAngle, ballWidthScale, pixelsPerRadian, BASE, TEMPLE, MIN_PIXELS, FAR, NEAR_GAIN } from '../../src/game/ballSize.js';
 
 const r = 0.0085, ppr = pixelsPerRadian( 72, 1350 );
 const pixels = ( d, k = ppr ) => 2 * ballHalfAngle( d, r, k ) * k;
@@ -59,6 +59,15 @@ describe( 'drawn size of a ball in flight', () => {
 		const zoom = pixelsPerRadian( 48, 1350 ), small = pixelsPerRadian( 72, 600 );
 		expect( pixels( 150, zoom ) ).toBeCloseTo( MIN_PIXELS, 6 );
 		expect( pixels( 150, small ) ).toBeCloseTo( MIN_PIXELS, 6 );
+
+	} );
+
+	it( 'draws far balls smaller with the temple floor, and still shrinks with distance', () => {
+
+		const t = ( d ) => 2 * ballHalfAngle( d, r, ppr, TEMPLE ) * ppr;
+		expect( t( 150 ) ).toBeCloseTo( TEMPLE.minPixels, 6 );
+		for ( const d of [ 10, 25, 45 ] ) expect( t( d ) ).toBeLessThan( pixels( d ) );
+		expect( t( 5 ) ).toBeGreaterThan( t( 40 ) );
 
 	} );
 

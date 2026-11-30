@@ -31,7 +31,7 @@ export function createMover( { id, bus, world, params, start } ) {
 	const p = mergeParams( params );
 	const state = {
 		pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
-		posture: 'stand', mode: 'ground', lean: 0, eyeHeight: p.eye.stand,
+		posture: 'stand', mode: 'ground', lean: 0, leanOff: { x: 0, z: 0 }, eyeHeight: p.eye.stand,
 		speed: 0, exertion: 0, stride: 0, surface: 'soil', grounded: true,
 		support: null, headroom: Infinity, postureBlocked: null, ladder: null, hidden: null, jumped: false,
 		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0 },
@@ -84,10 +84,35 @@ export function createMover( { id, bus, world, params, start } ) {
 		steer( state.vel, vd, surfaceOf( g.surface ).grip, p, h );
 		const x0 = state.pos.x, z0 = state.pos.z;
 		moveAndCollide( ctx, h, p.height[ state.posture ], vd, p.headroom[ state.posture ] );
+		leanStep( input, h );
 		if ( followGround( ctx, h ) === 'left' && ! grabFromTop( ctx ) ) state.mode = 'air';
 		state.speed = Math.hypot( state.vel.x, state.vel.z );
 		if ( state.mode === 'ground' ) advanceStride( ctx, Math.hypot( state.pos.x - x0, state.pos.z - z0 ) );
 		mem.sprinting = gait.sprinting && state.speed > p.jog;
+
+	}
+
+	// A held lean is a real sidestep of the body. The wanted offset is the
+	// view's right times the eased lean times the reach (input.leanReach, else
+	// p.leanStep). The body moves toward it through the colliders, and state.leanOff
+	// adds up what it really moved, so a wall that stops it also fixes the offset.
+	// Walking never touches leanOff, so the offset does not drift. Releasing the
+	// lean walks the same world offset back, even after a turn of the view.
+	function leanStep( input, h ) {
+
+		const o = state.leanOff, r = Number.isFinite( input.leanReach ) ? Math.max( 0, input.leanReach ) : p.leanStep;
+		const calm = state.mode !== 'ground';
+		const sy = Math.sin( state.yaw ), cy = Math.cos( state.yaw ), k = ease( p.leanStepRate, h );
+		const tx = calm ? o.x : cy * state.lean * r, tz = calm ? o.z : - sy * state.lean * r;
+		const dx = ( tx - o.x ) * k, dz = ( tz - o.z ) * k;
+		if ( dx * dx + dz * dz < 1e-10 ) return;
+		const x0 = state.pos.x, z0 = state.pos.z;
+		state.pos.x += dx; state.pos.z += dz;
+		const v = { x: 0, z: 0 }, vx = state.vel.x, vz = state.vel.z;
+		moveAndCollide( ctx, h, p.height[ state.posture ], v, p.headroom[ state.posture ] );
+		state.vel.x = vx; state.vel.z = vz;
+		o.x += state.pos.x - x0; o.z += state.pos.z - z0;
+		if ( Math.abs( state.lean ) < 1e-3 && Math.abs( o.x ) + Math.abs( o.z ) < 2e-3 ) { o.x = 0; o.z = 0; }
 
 	}
 
@@ -176,6 +201,7 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.mode = state.grounded ? 'ground' : 'air';
 			mem.airPeak = state.pos.y;
 			state.vel.x = state.vel.y = state.vel.z = 0;
+			state.leanOff.x = state.leanOff.z = 0; state.lean = 0;
 			state.yaw = state.bodyYaw = yaw; state.speed = 0;
 			mem.front = mem.back = 0;
 			state.slide.active = false; state.vault.active = false;

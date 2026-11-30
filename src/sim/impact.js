@@ -35,7 +35,8 @@ export function resolveImpact( { velocity: v, normal: n, surface, bounces = 0, r
 
 	// Reflect: restitution on the normal part, tangentKeep on the rest.
 	const tx = v.x - vn * n.x, ty = v.y - vn * n.y, tz = v.z - vn * n.z;
-	const e = s.restitution, k = p.tangentKeep;
+	// A surface may keep its own share of the tangential speed: water keeps none, the ball sinks.
+	const e = s.restitution, k = s.tangentKeep ?? p.tangentKeep;
 	const bounceVelocity = {
 		x: tx * k - vn * n.x * e,
 		y: ty * k - vn * n.y * e,

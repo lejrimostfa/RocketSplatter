@@ -28,6 +28,9 @@
  *   It never blocks a mover and has no top, but segmentCast still hits it.
  * @property {number} [drag]        speed factor inside a passable collider, 0..1,
  *   default p.passableDrag (0.6)
+ * @property {boolean} [cover]      false: the bots take no cover behind it (a wall of a building)
+ * @property {boolean} [botVault]   false: the bots never vault it (the temple's pool curb)
+ * @property {number} [vaultMin]    lowest rise a vault takes over it, m (default movementParams vaultMinHeight)
  *
  * A vertical cylinder. `center` is the centre of its base.
  * @typedef {Object} CylCollider
@@ -84,6 +87,8 @@
  *   the highest support at or below y (default Infinity: the top one). The
  *   heightfield always counts, so under it you get the heightfield.
  * @property {(id:string,capsules:HitCapsule[]|null)=>void} setPlayerShape
+ * @property {object} [nav]  the site's waypoint navigation for the bots (ai/waypoints.js), set after
+ *   createWorld (field.js siteNav). Absent on open sites: the bots walk straight.
  *
  * One frame of intent for a mover, from the keyboard or from a bot.
  * @typedef {Object} MoveInput
@@ -95,6 +100,8 @@
  * @property {boolean} crouch    held
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
+ * @property {number} [leanReach]  m the body sidesteps at full lean (about 0.3 to 0.5). Default p.leanStep.
+ *   The game picks the smallest step whose line of sight is clear.
  * @property {boolean} slide     pressed this frame
  * @property {boolean} vault     pressed this frame: climb or vault what is ahead. On a ladder: let go.
  * @property {boolean} [jump]    with vault: jump when nothing is there to climb or vault.
@@ -109,6 +116,7 @@
  * @property {'stand'|'crouch'|'prone'} posture
  * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'|'ladder'} mode
  * @property {number} lean       smoothed -1..1
+ * @property {{x:number,z:number}} leanOff  world offset of the body from where its lean began: what the sidestep really moved
  * @property {number} bodyYaw    where the hips face: the yaw unless the input gives its own
  * @property {number} eyeHeight  smoothed, above the feet
  * @property {number} speed      horizontal

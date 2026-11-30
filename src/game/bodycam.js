@@ -47,7 +47,7 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // little left and down: so the left glove on the foregrip sits about 29
 // degrees under the gaze, inside the view, and the hopper right of centre.
 // Lower and the hands fall under the visor's rim (lookdev round-03).
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: - 0.12, readyYaw: 0.4 };
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: - 0.12, readyYaw: 0.4 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
@@ -134,7 +134,8 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// Sighting steadies the head: the cheek is on the marker.
 		const k = S.intensity * ( 1 - 0.45 * sight ), fast = 1 - 0.8 * S.stabilization;
 		const run = Math.min( 1, state.speed / 6.6 ), grounded = state.mode === 'ground';
-		// Anchor: the simulation's eye height and lean, always trusted.
+		// Anchor: the simulation's eye height, always trusted. A lean moves the body
+		// (state.pos, 0.3 to 0.5 m); leanShift is only the head going a little past it.
 		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
 		base.set( state.pos.x + rx * state.lean * S.leanShift, state.pos.y + state.eyeHeight, state.pos.z + rz * state.lean * S.leanShift );
 		// Over a barrier the simulation only lifts the feet. The body's own

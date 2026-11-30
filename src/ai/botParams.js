@@ -30,6 +30,25 @@ export const BOT_DEFAULTS = Object.freeze( {
 	// Perception.
 	chestFrac: 0.8, // chest height as a share of the eye height
 	sightRange: 70,
+	// Field of view. fovDeg is the full width of the cone around where the bot
+	// looks. Within fovFullDeg of the centre (half angle) it reacts at the
+	// normal time. Toward the edge the reaction takes up to fovSlowMul times as
+	// long. Outside the cone it sees nothing. An enemy it already tracks stays
+	// seen up to fovKeepDeg (half angle), so a strafe does not drop it.
+	fovDeg: 120,
+	fovFullDeg: 30,
+	fovSlowMul: 2,
+	fovKeepDeg: 75,
+	// Hearing (hearing.js). A heard enemy becomes a known position, never a
+	// target. A solid collider between them multiplies the range by hearWallMul.
+	hearShotRange: 45, // metres, a ball leaving a marker
+	hearStepRange: 15, // metres, a footstep of a jog or a sprint
+	hearStepSpeed: 3.2, // m/s: a walk (2.4) makes no noise, a jog (3.8) does
+	hearWallMul: 0.5,
+	hearErrBase: 1.5, // sigma of the position error, metres
+	hearErrPerM: 0.1, // more error per metre of distance
+	hearHoldTime: 1.0, // a burst of sounds keeps one guess for this long
+	hearInvestigate: 0.6, // chance to go and look after a hold when it only heard
 	memoryTime: 15, // a last known position is forgotten after this
 	searchAfter: 5, // nothing seen for this long: go and look
 
@@ -47,7 +66,9 @@ export const BOT_DEFAULTS = Object.freeze( {
 	vaultLookAhead: 1.2,
 	vaultMinSpeed: 1.5,
 	bodyRadius: 0.35,
-	leanOffset: 0.35, // eye offset at full lean
+	leanStep: 0.4, // m the body sidesteps at full lean (input.leanReach)
+	leanEyeShift: 0.06, // m the eye leans past the body, as the bodycam does
+	leanOffset: 0.46, // eye offset from the cover spot at full lean: leanStep + leanEyeShift
 
 	// Timings of the state machine, seconds.
 	holdMin: 0.8,

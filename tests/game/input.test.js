@@ -81,3 +81,38 @@ describe( 'createToggles', () => {
 	} );
 
 } );
+
+describe( 'sprint and the sight', () => {
+
+	it( 'a sprint takes the marker off the sight', () => {
+
+		const t = createToggles();
+		t.press( 'aim' );
+		t.run();
+		expect( t.state.aim ).toBe( false );
+
+	} );
+
+	it( 'a sprint during a slide still lowers the marker, but keeps the crouch', () => {
+
+		const t = createToggles();
+		t.slide();
+		t.press( 'aim' );
+		t.run();
+		expect( t.state.aim ).toBe( false );
+		expect( t.state.crouch ).toBe( true );
+
+	} );
+
+	it( 'a sprint after the slide stands the player up and clears the sight', () => {
+
+		const t = createToggles();
+		t.slide();
+		t.crouchKey( false, SLIDE_LATCH + 0.1 );
+		t.press( 'aim' );
+		t.run();
+		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
+
+	} );
+
+} );

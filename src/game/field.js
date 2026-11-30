@@ -4,29 +4,37 @@
 // X runs across the field, Z along it. The player starts at +Z looking
 // down -Z, the opponents at -Z.
 
-// A second site shares this file's exports: the village street (village.js).
-// useSite( 'village' ) is called once, before anything is built. Ground,
-// grass, props and marks then read the street through the same functions.
+// Two more sites share this file's exports: the village street (village.js)
+// and the temple (temple.js). useSite( name ) is called once, before
+// anything is built. Ground, grass, props and marks then read the chosen
+// site through the same functions.
 
 import * as village from './village.js';
+import * as temple from './temple.js';
+import { propCollider } from './propColliders.js';
 
 export const FIELD = { halfX: 9, halfZ: 14 };
 
 let site = 'field';
-/** Chooses what the exports below describe: 'field' (the default) or 'village'. */
-export function useSite( name ) { site = name === 'village' ? 'village' : 'field'; Object.assign( SPAWNS, name === 'village' ? { home: [ village.VILLAGE_SPAWN ], away: [] } : FIELD_SPAWNS ); return site; }
+const SITE_SPAWNS = { village: { home: [ village.VILLAGE_SPAWN ], away: [] }, temple: temple.TEMPLE_SPAWNS };
+/** Chooses what the exports below describe: 'field' (the default), 'village' or 'temple'. */
+export function useSite( name ) { site = name === 'village' || name === 'temple' ? name : 'field'; Object.assign( SPAWNS, SITE_SPAWNS[ site ] ?? FIELD_SPAWNS ); return site; }
 export const siteName = () => site;
+/** The bots' waypoint navigation of the site (ai/waypoints.js), or null where they walk straight. Set it as world.nav. */
+export const siteNav = ( world ) => ( site === 'temple' ? temple.createTempleNav( world ) : null );
 
 const smooth = ( a, b, x ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 // Centre line of the muddy lane, and how much of the lane a point is in.
 export const laneCentre = ( z ) => - 1.0 + 1.1 * Math.sin( z * 0.22 );
 // On the street: where no grass grows.
-export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x, z ) : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
+// In the temple: stone everywhere.
+export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x, z ) : site === 'temple' ? 1 : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
 
 export function groundHeight( x, z ) {
 
 	if ( site === 'village' ) return village.groundHeight( x, z );
+	if ( site === 'temple' ) return temple.groundHeight( x, z );
 	return 0.16 * Math.sin( x * 0.31 + 1.3 ) * Math.cos( z * 0.23 ) + 0.05 * Math.sin( x * 0.9 + z * 0.7 ) - 0.09 * laneAmount( x, z );
 
 }
@@ -34,6 +42,7 @@ export function groundHeight( x, z ) {
 export function groundSurface( x, z ) {
 
 	if ( site === 'village' ) return village.groundSurface( x, z );
+	if ( site === 'temple' ) return temple.groundSurface( x, z );
 	const lane = laneAmount( x, z );
 	if ( lane > 0.55 ) return 'mud';
 	if ( lane > 0.12 ) return 'wetGrass';
@@ -44,6 +53,8 @@ export function groundSurface( x, z ) {
 const E = 0.05;
 export function groundAt( x, z ) {
 
+	// The temple's floor is flat between its steps: no slope across a step's edge.
+	if ( site === 'temple' ) return temple.groundAt( x, z );
 	const y = groundHeight( x, z );
 	const dx = ( groundHeight( x + E, z ) - groundHeight( x - E, z ) ) / ( 2 * E );
 	const dz = ( groundHeight( x, z + E ) - groundHeight( x, z - E ) ) / ( 2 * E );
@@ -111,20 +122,14 @@ const RANGE_LAYOUT = [
 	board( 'targetEdge', 'past the barricade', 6.2, - 2.0, { stay: true } ),
 ];
 
-/** @param {'match'|'range'|'village'} [mode] */
+/** @param {'match'|'range'|'village'|'temple'} [mode] */
 export function buildColliders( mode = 'match' ) {
 
 	if ( mode === 'village' ) return village.buildVillageColliders();
+	// The temple's own ground, whatever site is in use: the walls stand in, no nets.
+	if ( mode === 'temple' ) return temple.buildTempleColliders();
 	const out = [];
-	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) {
-
-		const y = groundHeight( o.x, o.z );
-		// `home` is where the board stands. range.js moves `center` with the board, and parks it out of reach while the board is down.
-		if ( o.kind === 'target' ) out.push( { id: o.id, kind: o.kind, label: o.label, type: 'box', center: { x: o.x, y: y + o.lift + o.h / 2, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plastic', vaultable: false, size: [ o.w, o.h, o.d ], lift: o.lift, rail: o.rail ?? 0, speed: o.speed ?? 0, stay: !! o.stay, home: { x: o.x, y: y + o.lift + o.h / 2, z: o.z, ground: y } } );
-		else if ( o.kind === 'bunker' ) out.push( { id: o.id, kind: o.kind, type: 'cyl', center: { x: o.x, y: y - 0.03, z: o.z }, radius: o.radius, height: o.height, surface: 'vinyl', soft: true, color: o.color } );
-		else out.push( { id: o.id, kind: o.kind, type: 'box', center: { x: o.x, y: y + o.h / 2 - 0.02, z: o.z }, half: { x: o.w / 2, y: o.h / 2, z: o.d / 2 }, yaw: o.yaw, surface: 'plywood', vaultable: !! o.vaultable, look: o.look, size: [ o.w, o.h, o.d ] } );
-
-	}
+	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) out.push( propCollider( o, groundHeight( o.x, o.z ) ) );
 
 	// Safety netting: four tall thin walls around the field.
 	const { halfX: X, halfZ: Z } = FIELD, H = 3.2;

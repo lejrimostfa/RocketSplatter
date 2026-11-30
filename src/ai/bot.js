@@ -6,6 +6,8 @@
 // Modules: perception.js (line of sight, memory), botModes.js (state machine),
 // cover.js (spots), botMove.js (steering, slide, vault), botFire.js (fire
 // limits), aiming.js (turn cap, aim error, fallback ballistic solver).
+// world.nav (waypoints.js), when the site has one, turns a goal behind a wall
+// into the next waypoint on the way to it.
 
 import { BOT_DEFAULTS, hashId, makeRng } from './botParams.js';
 import { DEG, aimError, fallbackSolveAim, turnToward, yawPitchOf } from './aiming.js';
@@ -68,13 +70,15 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 
 		}
 
-		// Eye, with the lean offset of the mover.
+		// Eye: the body already stepped aside (state.pos), the head leans a little further.
 		const eyeH = self.eyeHeight || P.standEyeHeight;
-		const lean = ( self.lean || 0 ) * P.leanOffset;
+		const lean = ( self.lean || 0 ) * P.leanEyeShift;
 		const sy = Number.isFinite( self.yaw ) ? self.yaw : state.yaw;
 		const eye = { x: self.pos.x + Math.cos( sy ) * lean, y: self.pos.y + eyeH, z: self.pos.z - Math.sin( sy ) * lean };
 
-		const seen = updateMemory( memory, { world, selfId: id, eye, enemies: per.enemies, t, params: P, rng: random } );
+		// The eye sees a cone around where the bot looks (its commanded aim).
+		const look = { yaw: state.yaw, pitch: state.pitch };
+		const seen = updateMemory( memory, { world, selfId: id, eye, enemies: per.enemies, sounds: per.sounds, t, params: P, rng: random, look } );
 		modes.k.target = seen.target;
 		modes.k.known = seen.known;
 
@@ -89,8 +93,9 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		const { target, known } = modes.k;
 		const m = state.mode;
 
+		const aim = modes.goal( self );
 		const move = planMove( {
-			s: state, self, goal: modes.goal( self ), sprintWanted: m === 'advance', colliders: world.colliders || [],
+			s: state, self, goal: aim && world.nav ? world.nav.route( self.pos, aim, id ) : aim, sprintWanted: m === 'advance', colliders: world.colliders || [],
 			params: P, t, rng: random, spotColliderId: state.spot ? state.spot.colliderId : null,
 		} );
 
@@ -119,7 +124,7 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		const input = {
 			moveX: body.moveX, moveZ: body.moveZ, yaw: state.yaw, pitch: state.pitch,
 			sprint: move.sprint && ! move.slide, crouch: m === 'hold' || m === 'suppressed', prone: false,
-			lean: m === 'peek' ? state.peekSide : 0, slide: move.slide, vault: move.vault,
+			lean: m === 'peek' ? state.peekSide : 0, leanReach: P.leanStep, slide: move.slide, vault: move.vault,
 		};
 
 		const f = decideFire( { P, state, target, desired, input, self, eye, t, dt, allies: per.allies, id, rng: random } );

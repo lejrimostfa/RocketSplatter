@@ -55,6 +55,8 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 
 		const { known } = k;
 		if ( known && ! known.visible && t - known.seenT >= P.searchAfter && state.emptyPeeks >= 1 ) return setMode( 'search', t + 10 );
+		// Only heard it: go and look, it is not a target yet.
+		if ( known && known.heard && ! known.visible && hdist( self.pos, known.pos ) > 4 && random() < P.hearInvestigate ) return setMode( 'search', t + 10 );
 		if ( random() < ( known ? P.aggression : 0.7 ) ) {
 
 			const sp = pickSpot( self, 'advance' );

@@ -456,7 +456,10 @@ describe( 'mannequin pose', () => {
 
 		m.pose( state(), 1, { alive: false } );
 		m.muzzleWorld( mp, md );
-		expect( Math.asin( md.y ) / DEG ).toBeCloseTo( 60, 0 );
+		// Eliminated: the marker is held up at 80 degrees, with the hand above the head.
+		expect( Math.asin( md.y ) / DEG ).toBeCloseTo( 80, 0 );
+		expect( m.bones.handR.getWorldPosition( V() ).y ).toBeGreaterThan( m.bones.head.getWorldPosition( V() ).y );
+		expect( m.dead ).toBeCloseTo( 1, 3 );
 
 	} );
 

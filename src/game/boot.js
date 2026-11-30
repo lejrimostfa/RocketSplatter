@@ -3,13 +3,13 @@
 // mode shares starts at once, behind the title (prepare.js). When a mode
 // is chosen the page is not reloaded: the address takes the mode, the
 // loading screen comes back, and main.js builds only that place.
-// A mode in the address (?match, ?range, ?village, or a reload): the same
+// A mode in the address (?match, ?range, ?village, ?temple, or a reload): the same
 // two steps, one after the other.
-// The keys 1, 2, 3 and a click on a card choose. The links of the cards
+// The keys 1 to 4 and a click on a card choose. The links of the cards
 // still work on their own if this file fails to load.
 // Event bus: none.
 
-export const MODES = [ 'match', 'range', 'village' ];
+export const MODES = [ 'match', 'range', 'village', 'temple' ];
 
 const query = new URLSearchParams( location.search );
 const fail = ( e ) => window.showError?.( 'RocketSplatter could not start.\n\n' + ( e?.stack ?? e ) );

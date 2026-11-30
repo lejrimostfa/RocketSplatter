@@ -38,7 +38,8 @@ export function tryVault( ctx, auto = false ) {
 	if ( hit.tIn - p.radius > ( auto ? p.vaultAutoReach : p.vaultReach ) ) return false;
 	const top = spanOf( hit.c )[ 1 ];
 	const rise = top - s.pos.y;
-	if ( rise < p.vaultMinHeight || rise > p.vaultMaxHeight ) return false;
+	// A low ring a walker cannot step onto (the temple's pool curb) sets its own lower bound: vaultMin.
+	if ( rise < ( hit.c.vaultMin ?? p.vaultMinHeight ) || rise > p.vaultMaxHeight ) return false;
 
 	const dist = Math.max( hit.tOut, 0 ) + p.radius + p.vaultLandMargin;
 	const tx = s.pos.x + dx * dist, tz = s.pos.z + dz * dist;
@@ -64,7 +65,8 @@ export function tryVault( ctx, auto = false ) {
 
 /**
  * Puts the mover on the arc from its feet to `to` over collider hit.c.
- * `arc` holds kind, dx, dz, top, rise, lift, dur, speed and, for a climb, exit.
+ * `arc` holds kind, dx, dz, top, rise, lift, dur, speed and, for a climb, exit
+ * and duck (the top has room for a crouch only: the arc is ridden crouched).
  */
 export function startArc( ctx, hit, to, arc ) {
 
@@ -78,7 +80,7 @@ export function startArc( ctx, hit, to, arc ) {
 	mem.vault = { dur: arc.dur, speed: arc.speed, dx, dz, lift: arc.lift, exit: arc.exit };
 	s.mode = 'vault';
 	s.grounded = false; s.support = null;
-	ctx.setPosture( 'stand' );
+	ctx.setPosture( arc.duck ? 'crouch' : 'stand' );
 	ctx.emit( 'vaultStarted', { playerId: ctx.id, colliderId: hit.c.id, from: v3( v.from ), to: v3( to ), height: arc.rise, kind: arc.kind } );
 	return true;
 

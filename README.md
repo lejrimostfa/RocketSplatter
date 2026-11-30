@@ -82,6 +82,7 @@ npm test           # unit tests: simulation, bots, the mayor, hopper, audio mix,
 | `/?match` | The outdoor slice against two rivals. `?stub` swaps the body for a capsule. |
 | `/?range` | The target range: the same field with a few pieces of cover, eleven boards that fall when hit, and no rivals. |
 | `/?village` | SPLAT!, the first outing: five minutes to put paint on the mayor's car and get home, in a village street on three levels, with the mayor about. See below. |
+| `/?temple` | A match in the temple of Infinitex: the round baths, the U corridor and the gallery in one world, two rivals who start in the gallery. See below. |
 | `/proof.html` | The technical proof: a plywood panel and an inflatable bunker, with the six checks of the brief on the right. |
 | `/field.html` | A free camera over the field, no players. `?post` adds the mask and the visor. |
 
@@ -292,6 +293,17 @@ Measured in headless Chrome with WebGPU on this machine (busy, load average 14),
 - The look of the lens and the sensor was judged on six stills against two reference frames, never in motion and never by a player. The cost above is from a hidden browser pane with other work on the GPU.
 - WebGL2 fallback (`?webgl`), other GPUs, other browsers.
 - Wet to dry over minutes, and long matches.
+
+**The temple (`/?temple`), first version, 2026-11-30**
+
+The temple of the sibling project Infinitex (`../infinitex/temple.html`) as a match: the round baths (44 m, a pool with a fountain), the corridor of 83 m in a U, and the gallery (26 m square, a shallow basin, a ramp on the east wall). Captures: `docs/captures/temple-baths.jpg`, `temple-corridor.jpg`, `temple-gallery.jpg`, `temple-paint.jpg`.
+
+- Drawn by the Infinitex demo's own code, unmodified, through the alias `infinitex/demo/*` (`src/game/templeView.js`, `templePieces.js`). Lighter than the demo: one world instead of two, the matters without their micro relief octaves (`micro: 0`) and without their worn states, no light bake, no tank, whale, statues, paintings, beams, dust, mobile, reflection probe or doors. A room is hidden while the corridor's curve hides it.
+- Lit by the game's own sun and sky only, as a first try. The halls read darker and bluer than the demo. If that look is refused, the next step is the Infinitex vertex bake on the lighter scene.
+- Simulation (`src/game/temple.js`, `templeArch.js`, `templeRamp.js`, `templeFrame.js`): 374 colliders, 26 pieces of cover, the first three flights of the ramp walkable to 14 m, a pool curb raised to 0.46 m so it can be vaulted, and a ledge under the water to climb out by (neither is in the demo, both are drawn). Surfaces `stone` and `water`: a ball in water never breaks.
+- Bots route through waypoints when a wall stands between them and their goal (`src/ai/waypoints.js`). Checked by script: both rivals leave the gallery, take the corridor and come down to the baths in about 30 s.
+- Paint: one floor layer seen from above, and a layer per wall, column and fitting on UVs packed for paint (`src/geo/packCharts.js`), 5 cm texels. 123 MB of paint for the temple. Checked by script: splats on a column base and on the floor.
+- Not verified: played with mouse and keyboard, frame time, the look in a visible window (captures come from headless Chrome).
 
 **SPLAT!, the village street (first step)**
 
