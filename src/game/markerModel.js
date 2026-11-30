@@ -83,7 +83,10 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 const V = ( x, y, z ) => new THREE.Vector3( x, y, z );
 const DEG = Math.PI / 180, Z_AXIS = V( 0, 0, 1 );
 // Chest frame offsets: shoulder pocket for the butt, carry and "out" grips.
-const POCKET = V( - 0.07, 0.05, - 0.05 ), CARRY = V( 0.16, - 0.12, - 0.24 ), UP_AT = V( - 0.05, - 0.05, - 0.3 );
+const POCKET = V( - 0.07, 0.05, - 0.05 ), CARRY = V( 0.16, - 0.12, - 0.24 ), UP_AT = V( 0.14, 0.4, - 0.08 ), UP_LOW = V( - 0.05, - 0.05, - 0.3 );
+// Eliminated: the hand goes up over the head (UP_AT, barrel at 80 degrees), as
+// in real paintball. The player's own view (o.high 0) keeps the low hold
+// (UP_LOW, 60 degrees): a hand over the head would fill the screen.
 // Wrist to knuckles direction of each hand in the marker frame, and on a planted palm.
 const HAND_AXIS = { R: V( 0, - 0.35, - 1 ).normalize(), L: V( 0, - 0.5, - 0.85 ).normalize() };
 const PLANT_AXIS = V( 0, - 0.25, - 1 ).normalize();
@@ -182,8 +185,9 @@ export function createMarkerHold( model, arms ) {
 			M.pos.copy( butt ).applyQuaternion( M.q ).negate().add( _v.copy( POCKET ).applyQuaternion( o.chestQ ).add( o.shoulder ) );
 			M.pos.lerp( _v.copy( CARRY ).applyQuaternion( o.chestQ ).add( o.chestP ), o.carry );
 			M.q.slerp( eulerQuat( - 0.75, o.twist + 0.55, 0, _q2 ), o.carry );
-			M.pos.lerp( _v.copy( UP_AT ).applyQuaternion( o.chestQ ).add( o.shoulder ), o.out );
-			M.q.slerp( eulerQuat( 60 * DEG, 0.25 + o.twist, 0, _q2 ), o.out );
+			const hi = o.high ?? 1;
+			M.pos.lerp( _v.copy( UP_LOW ).lerp( UP_AT, hi ).applyQuaternion( o.chestQ ).add( o.shoulder ), o.out );
+			M.q.slerp( eulerQuat( ( 60 + 20 * hi ) * DEG, 0.25 - 0.15 * hi + o.twist, 0, _q2 ), o.out );
 			const f = o.offsets ?? {};
 			// Where the bore points away from the line of sight: sway and lag
 			// (aimModel.js), minus the drop of a lowered marker.

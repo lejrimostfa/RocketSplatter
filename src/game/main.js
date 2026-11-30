@@ -32,6 +32,7 @@ import { contactTexture } from './wear.js';
 import { createMarks } from './marks.js';
 import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
+import { BODYCAM, TEMPLE } from './ballSize.js';
 import { createBodycam } from './bodycam.js';
 import { createHud } from './hud.js';
 import { createPauseMenu } from './pauseMenu.js';
@@ -135,7 +136,7 @@ export async function play( mode, prepared ) {
 	bus.on( 'targetRaised', ( e ) => { const P = props.paintables[ e.targetId ]; if ( P ) painter.clear( P.layer ); } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
-	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height } );
+	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: temple ? TEMPLE : BODYCAM } );
 
 	// Grip to muzzle, the arm of the marker when it is lowered away from
 	// cover, and grip to stock, on the other side of that pivot.
@@ -350,6 +351,7 @@ export async function play( mode, prepared ) {
 			// The elbows bend round cover (markerClearance.js createReachTest).
 			p.reachTest ??= createReachTest( world, p.id );
 			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
+			p.tone.value = p.mannequin.dead ?? 0; // the outfit greys as the marker goes up (players.js)
 			p.hopper?.after( dt );
 			p.mannequin.eyeWorld( p.eye );
 			p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );
@@ -510,7 +512,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
+		splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },
