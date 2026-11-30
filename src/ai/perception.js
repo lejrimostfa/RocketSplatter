@@ -3,9 +3,12 @@
 // is never tracked: the bot keeps only the last seen position and time.
 // Pure apart from the cast. No bus.
 
+import { hearSounds } from './hearing.js';
+
 /**
  * Memory record of one enemy:
- *   { id, pos, vel, eyeHeight, aimPoint, seenT, firstSeenT, reactAt, visible }
+ *   { id, pos, vel, eyeHeight, aimPoint, seenT, sightT, firstSeenT, reactAt, visible, heard? }
+ * seenT is the last time anything was known (sight or sound), sightT the last sight.
  * @typedef {Object} EnemyMemory
  */
 
@@ -27,13 +30,35 @@ function visiblePoint( world, selfId, eye, e, params ) {
 
 }
 
+/** Unit vector of a look direction (aim yaw and pitch, as the mover reads them). */
+function lookVector( look ) {
+
+	const cp = Math.cos( look.pitch || 0 );
+	return { x: - Math.sin( look.yaw ) * cp, y: Math.sin( look.pitch || 0 ), z: - Math.cos( look.yaw ) * cp };
+
+}
+
+/**
+ * Reaction time factor at `ang` degrees off the centre of the view: 1 in the
+ * centre, rising to fovSlowMul at the edge of the cone.
+ */
+export function edgeSlowdown( ang, params ) {
+
+	const half = params.fovDeg / 2;
+	if ( ang <= params.fovFullDeg ) return 1;
+	const k = Math.min( 1, ( ang - params.fovFullDeg ) / Math.max( 1e-6, half - params.fovFullDeg ) );
+	return 1 + ( params.fovSlowMul - 1 ) * k;
+
+}
+
 /**
  * Updates `memory` (a Map) from one perception frame.
  * Returns { target, known }: the closest visible enemy, and the most
  * recently seen remembered one (visible or not).
  */
-export function updateMemory( memory, { world, selfId, eye, enemies, t, params, rng } ) {
+export function updateMemory( memory, { world, selfId, eye, enemies, t, params, rng, look, sounds } ) {
 
+	const lv = look && Number.isFinite( look.yaw ) && params.fovDeg > 0 && params.fovDeg < 360 ? lookVector( look ) : null;
 	let target = null, targetDist = Infinity;
 	for ( const e of enemies || [] ) {
 
@@ -47,7 +72,17 @@ export function updateMemory( memory, { world, selfId, eye, enemies, t, params, 
 
 		const rec = memory.get( e.id );
 		const d = Math.hypot( e.pos.x - eye.x, e.pos.y - eye.y, e.pos.z - eye.z );
-		const p = d <= params.sightRange ? visiblePoint( world, selfId, eye, e, params ) : null;
+		// Inside the cone, or a little beyond it for an enemy already tracked.
+		let ang = 0;
+		if ( lv && d > 1e-6 ) {
+
+			const dot = ( ( e.pos.x - eye.x ) * lv.x + ( e.pos.y + 1 - eye.y ) * lv.y + ( e.pos.z - eye.z ) * lv.z ) / Math.hypot( e.pos.x - eye.x, e.pos.y + 1 - eye.y, e.pos.z - eye.z );
+			ang = Math.acos( Math.max( - 1, Math.min( 1, dot ) ) ) * 180 / Math.PI;
+
+		}
+
+		const limit = rec && rec.visible ? params.fovKeepDeg : params.fovDeg / 2;
+		const p = d <= params.sightRange && ang <= limit ? visiblePoint( world, selfId, eye, e, params ) : null;
 		if ( ! p ) {
 
 			if ( rec ) rec.visible = false;
@@ -55,12 +90,12 @@ export function updateMemory( memory, { world, selfId, eye, enemies, t, params, 
 
 		}
 
-		const fresh = ! rec || ( ! rec.visible && t - rec.seenT > params.reacquireGap );
+		const fresh = ! rec || ( ! rec.visible && t - ( rec.sightT ?? rec.seenT ) > params.reacquireGap );
 		const r = rec || { id: e.id };
 		if ( fresh ) {
 
 			r.firstSeenT = t;
-			r.reactAt = t + params.reactionMin + ( params.reactionMax - params.reactionMin ) * rng();
+			r.reactAt = t + ( params.reactionMin + ( params.reactionMax - params.reactionMin ) * rng() ) * edgeSlowdown( ang, params );
 
 		}
 
@@ -69,6 +104,8 @@ export function updateMemory( memory, { world, selfId, eye, enemies, t, params, 
 		r.eyeHeight = e.eyeHeight || params.standEyeHeight;
 		r.aimPoint = p;
 		r.seenT = t;
+		r.sightT = t;
+		r.heard = false;
 		r.visible = true;
 		memory.set( e.id, r );
 		if ( d < targetDist ) {
@@ -79,6 +116,8 @@ export function updateMemory( memory, { world, selfId, eye, enemies, t, params, 
 		}
 
 	}
+
+	hearSounds( memory, { world, selfId, eye, sounds, enemies, t, params, rng } );
 
 	let known = null;
 	for ( const [ id, r ] of memory ) {
