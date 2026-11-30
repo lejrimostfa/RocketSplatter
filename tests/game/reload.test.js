@@ -83,7 +83,9 @@ describe( 'hopper and pod models', () => {
 		const inside = ( p ) => ( p.x / SHELL.half.x ) ** 2 + ( p.y / SHELL.half.y ) ** 2 + ( p.z / SHELL.half.z ) ** 2;
 		expect( inside( SHELL.inlet ) ).toBeLessThan( 0.85 );
 		expect( inside( SHELL.neck ) ).toBeCloseTo( 1, 6 );
-		expect( SHELL.lidNormal.y ).toBeGreaterThan( 0.8 );
+		// The lid on the left flank, still facing up enough for balls to fall in.
+		expect( SHELL.lidNormal.x ).toBeLessThan( - 0.5 );
+		expect( SHELL.lidNormal.y ).toBeGreaterThan( 0.2 );
 		expect( SHELL.lidNormal.z ).toBeGreaterThan( 0 ); // toward the player
 		// 200 balls take under 60 % of the room their centres and radius span.
 		const room = 4 / 3 * Math.PI * ( SHELL.half.x + BALL ) * ( SHELL.half.y + BALL ) * ( SHELL.half.z + BALL );

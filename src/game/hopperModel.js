@@ -7,8 +7,8 @@
 // Each ball is shaded by its neighbours (attribute aOcc): dark where it
 // touches the heap, lit where it faces the open. That is the contact shadow
 // of a heap, without any shadow map.
-// The lid sits on the top of the shell, toward the player. It hinges on the
-// right, so it opens away from the hand that pours.
+// The lid sits on the left flank, high, toward the player: under the hand
+// that pours.
 // The pod is a clear tube of 140 balls, mouth along +Y. Its balls are a
 // fixed stack that empties from the bottom as they are poured.
 // Frames: the hopper group sits at the shell's centre in the marker frame,
@@ -20,24 +20,49 @@ import { attribute, normalLocal, dot, float, mix, positionLocal, smoothstep, vec
 import { valueNoise } from 'infinitex/src/core/hash.js';
 
 export const BALL = 0.00865; // m, radius of a .68 calibre ball
-// The shell: centre in the marker frame and half sizes, metres.
-// On the feed neck of the generated marker (public/gear/marker.glb, top at
-// y 0.204, z -0.114): the shell's bottom sits on it.
-export const HOPPER = { x: 0, y: 0.257, z: - 0.114, rx: 0.055, ry: 0.06, rz: 0.095 };
+// The shell: centre in the marker frame and half sizes, metres. A loader
+// is a long bottle lying along the barrel, flat sided, not a round jar: 28
+// cm long, 10 wide, 14 tall. On the feed neck of the generated marker
+// (public/gear/marker.glb, top at y 0.204, z -0.114), the neck under its middle.
+export const HOPPER = { x: 0, y: 0.27, z: - 0.114, rx: 0.052, ry: 0.07, rz: 0.14 };
+// Drawn as a superellipsoid of power SQUARE through the same half sizes:
+// flatter sides, fuller shoulders. It holds the ellipsoid the heap is
+// simulated in (hopperGrid.js wall), so a ball never shows through it.
+const SQUARE = 3.2;
 const WALL = 0.003;
-// The opening under the lid: 35 degrees from the top toward the player.
-const LID_AT = 35 * Math.PI / 180, LID_RADIUS = 0.03;
-const lidPoint = new THREE.Vector3( 0, HOPPER.ry * Math.cos( LID_AT ), HOPPER.rz * Math.sin( LID_AT ) );
-const lidNormal = new THREE.Vector3( 0, lidPoint.y / HOPPER.ry ** 2, lidPoint.z / HOPPER.rz ** 2 ).normalize();
+// How far out the drawn shell is, along a direction (a, b, c) of the unit ellipsoid.
+const bulge = ( a, b, c ) => 1 / ( Math.abs( a ) ** SQUARE + Math.abs( b ) ** SQUARE + Math.abs( c ) ** SQUARE ) ** ( 1 / SQUARE );
+// The lid: on the left flank, high and toward the back, under the hand
+// that pours. Its point on the drawn shell, its axis out of the shell.
+const LID_DIR = new THREE.Vector3( - 0.78, 0.56, 0.28 ).normalize(), LID_RADIUS = 0.03;
+const onEllipsoid = new THREE.Vector3( HOPPER.rx * LID_DIR.x, HOPPER.ry * LID_DIR.y, HOPPER.rz * LID_DIR.z );
+const lidPoint = onEllipsoid.clone().multiplyScalar( bulge( LID_DIR.x, LID_DIR.y, LID_DIR.z ) );
+const lidNormal = new THREE.Vector3( onEllipsoid.x / HOPPER.rx ** 2, onEllipsoid.y / HOPPER.ry ** 2, onEllipsoid.z / HOPPER.rz ** 2 ).normalize();
 const half = { x: HOPPER.rx - BALL - WALL, y: HOPPER.ry - BALL - WALL, z: HOPPER.rz - BALL - WALL };
 
 /** The numbers the simulation needs, in the shell frame. */
 export const SHELL = {
 	half, radius: BALL,
 	neck: { x: 0, y: - half.y, z: 0 }, // the feed neck, under the middle
-	inlet: lidPoint.clone().addScaledVector( lidNormal, - 0.022 ), // just under the lid
+	inlet: onEllipsoid.clone().addScaledVector( lidNormal, - 0.022 ), // just inside, under the lid
 	lidPoint, lidNormal, lidRadius: LID_RADIUS,
 };
+
+/** The drawn shell: a unit sphere pushed out to the superellipsoid, at the half sizes. */
+function bottleGeometry() {
+
+	const g = new THREE.SphereGeometry( 1, 40, 24 ), P = g.attributes.position;
+	for ( let i = 0; i < P.count; i ++ ) {
+
+		const a = P.getX( i ), b = P.getY( i ), c = P.getZ( i ), k = bulge( a, b, c );
+		P.setXYZ( i, a * k * HOPPER.rx, b * k * HOPPER.ry, c * k * HOPPER.rz );
+
+	}
+
+	g.computeVertexNormals();
+	return g;
+
+}
 
 export const POD = { radius: 0.038, length: 0.23, balls: 140 };
 
@@ -73,12 +98,13 @@ function ballMaterial( shaded ) {
 // dust settles low and in patches, fine scratches run round the egg, and a
 // smear of dried paint sits where a hit splashed it. Each one raises the
 // roughness and the opacity where it is, so the balls show through the
-// clean parts only. Coordinates: the unit sphere the shell is scaled from.
+// clean parts only. Coordinates: the shell brought to a unit shape (unit).
 const DUST = new THREE.Color( 0x8f8d82 ), DRIED = new THREE.Color( 0xb0612a );
-function smoked() {
+// unit: half sizes that bring the positions to a unit shape (the shell's are in metres).
+function smoked( unit = vec3( 1, 1, 1 ) ) {
 
 	const mat = new THREE.MeshStandardNodeMaterial( { color: 0x3a4654, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false } );
-	const p = positionLocal;
+	const p = positionLocal.div( unit );
 	const low = smoothstep( 0.4, - 0.9, p.y );
 	const dust = smoothstep( 0.25, 0.75, valueNoise( p.xz.mul( 2.6 ).add( p.y.mul( 1.7 ) ) ) ).mul( low.mul( 0.6 ).add( 0.4 ) );
 	const scratch = smoothstep( 0.72, 0.95, valueNoise( vec2( p.y.mul( 70 ).add( p.x.mul( 9 ) ), p.z.mul( 3 ) ) ) ).mul( smoothstep( 0.4, 0.7, valueNoise( p.xz.mul( 5 ).add( 3.3 ) ) ) );
@@ -99,8 +125,7 @@ export function createHopperModel( { ballColor = 0x55e62e, capacity = 200 } = {}
 	group.position.set( HOPPER.x, HOPPER.y, HOPPER.z );
 	const dark = darkPlastic();
 
-	const shell = new THREE.Mesh( new THREE.SphereGeometry( 1, 24, 16 ), smoked() );
-	shell.scale.set( HOPPER.rx, HOPPER.ry, HOPPER.rz );
+	const shell = new THREE.Mesh( bottleGeometry(), smoked( vec3( HOPPER.rx, HOPPER.ry, HOPPER.rz ) ) );
 	shell.renderOrder = 2; // after the balls it holds
 	group.add( shell );
 
