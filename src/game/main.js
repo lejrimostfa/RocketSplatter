@@ -378,7 +378,7 @@ export async function play( mode, prepared ) {
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
 		if ( spectate ) { camera.position.fromArray( spectate.pos ); camera.lookAt( ...spectate.target ); camera.updateMatrixWorld(); }
-		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ) );
+		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ), camera );
 
 		// The sun through the visor: where it is on screen, and whether cover hides it.
 		const sun = daylight.uniforms.sunDir.value;
@@ -388,6 +388,8 @@ export async function play( mode, prepared ) {
 		const u = post.uniforms;
 		u.sunUV.value.set( sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5 );
 		u.sunVis.value += ( ( ahead && ! blocked ? 1 : 0 ) - u.sunVis.value ) * Math.min( 1, dt * 8 );
+		// The shafts find what blocks the sun on screen: they only need it in front.
+		u.sunAhead.value += ( ( ahead ? 1 : 0 ) - u.sunAhead.value ) * Math.min( 1, dt * 8 );
 		u.fog.value = visor.state.fog;
 		// The lens focuses on what the view points at.
 		const seen = world.segmentCast( camera.position, tmp.copy( camera.position ).addScaledVector( fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ), 60 ), { ignorePlayerId: you.id } );
@@ -431,7 +433,9 @@ export async function play( mode, prepared ) {
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
+	fCam.add( post.settings, 'shafts', 0, 2, 0.01 ).name( 'sun shafts' );
 	if ( post.light.aoNode ) fCam.add( post.light.uniforms.ao, 'value', 0, 1.5, 0.01 ).name( 'ambient occlusion' );
+	if ( post.light.options.blur ) fCam.add( post.light.uniforms.shutter, 'value', 0, 1, 0.01 ).name( 'motion blur (shutter)' );
 	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
 	if ( daylight.photo ) sunHeight.disable(); // the picture of the sky fixes it
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );

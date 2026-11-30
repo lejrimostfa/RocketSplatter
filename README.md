@@ -168,6 +168,14 @@ Same machine, 1280x960, WebGPU, the view after the vault: 3.1 ms per frame for s
 
 Ambient occlusion (GTAO) and temporal anti-aliasing (TRAA) run on the scene pass before the lens (`src/render/scenePass.js`, `docs/captures/63-ambient-occlusion-and-traa.jpg`). Bunkers and walls sit on the ground, the grass and the trees look denser, and thin edges stop shimmering. TRAA replaces MSAA, so the pair costs little: 6.1 to 6.8 ms per frame on the range, 7.9 to 8.0 ms in the village (1280x960, whole frame, GPU). The occlusion alone costs about 1.5 ms. `?noao` and `?notaa` turn each one off, and the settings panel has an ambient occlusion slider. The cost: the asphalt and fine textures are a little softer. No ghosting was seen on a moving rival in a scripted run.
 
+Then light and air (`docs/captures/64-shadows-haze-shafts-blur.jpg`):
+- **Cascaded shadows** (`src/render/sky.js`, three cascades to 90 m). The firs now shade the whole field and the village street, not only the 30 m around the player. Each fir casts the shadow of its decimated version, drawn only by the shadow cameras (`SHADOW_LAYER`). The near cascade is redrawn every frame, the middle one every second frame, the far one every fourth.
+- **Haze** (`sky.js`): far things take the colour of the sky behind them, 13 % at 50 m and 43 % at 100 m.
+- **Sun shafts** (`src/render/sunShafts.js`): light streaks from the sky seen through branches toward the eye. They are worked out on screen, so they fade as the sun leaves the frame. A wall in front of the sun stops them.
+- **Motion blur** (`scenePass.js`): a shutter open for half a frame. The hands, the marker and the hopper move with the camera, so they stay sharp.
+
+All four cost about 1 ms per frame on the range and were within the noise in the village. The timings were noisy because other sessions were using the GPU: one run on the range read 15 ms and was not reproduced. Flags: `?nocsm`, `?nohaze`, `?noblur`. The settings panel has sliders for the sun shafts and the shutter.
+
 The scripted acceptance run (`play the acceptance run` in the settings, or `game.demo()`) was played headless with fixed steps and checked by events and screenshots: sprint down the lane, hip slide of 2.5 m in the mud that stops behind the bunker, shoulder pressed into it (pressure 0.55, the bunker dents and recovers), 8 balls lobbed down the field, run to the low wall, vault. After it: 16 furrow segments, 30 footprints, 19 mud transfers (thigh, hip, shin of the slider, then the bunker it leaned on), visible from an outside camera. Rivals then eliminated the player with a valid hit and the round ended for their team.
 
 ## What works, what is approximate, what is missing

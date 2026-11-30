@@ -4,6 +4,9 @@
 //   far    the others: the same trees decimated to about a quarter
 // Three trees, each drawn as instances, turned and scaled so the wood does
 // not repeat. Needles are alpha tested cards, both sides.
+// Shadows: the trees on screen cast none. Every tree casts the shadow of its
+// far version instead, drawn only by the sun's shadow cameras (SHADOW_LAYER).
+// The sun's cascades (render/sky.js) draw them up to three times a frame.
 // placeFirs() is pure, so the layout can be tested without a renderer.
 // Event bus: none.
 
@@ -11,6 +14,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../sim/rng.js';
 import { FIELD } from './field.js';
+import { SHADOW_LAYER } from '../render/layers.js';
 
 export const FIRS = { count: 56, near: 14, margin: 3.4, depth: 17, spacing: 2.6, scale: [ 0.58, 0.86 ] };
 
@@ -64,16 +68,31 @@ export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/fi
 
 			}
 
-			const inst = new THREE.InstancedMesh( part.geometry, mat, here.length );
-			here.forEach( ( t, i ) => inst.setMatrixAt( i, m.compose( p.set( t.x, - 0.15, t.z ), q.setFromAxisAngle( up, t.yaw ), s.setScalar( t.scale ) ) ) );
-			inst.instanceMatrix.needsUpdate = true;
-			inst.computeBoundingSphere();
-			// The sun's shadow box only reaches the near ring.
-			inst.castShadow = lod === 'near';
+			const instances = ( list ) => {
+
+				const inst = new THREE.InstancedMesh( part.geometry, mat, list.length );
+				list.forEach( ( t, i ) => inst.setMatrixAt( i, m.compose( p.set( t.x, - 0.15, t.z ), q.setFromAxisAngle( up, t.yaw ), s.setScalar( t.scale ) ) ) );
+				inst.instanceMatrix.needsUpdate = true;
+				inst.computeBoundingSphere();
+				group.add( inst );
+				return inst;
+
+			};
+
+			const inst = instances( here );
+			inst.castShadow = false;
 			inst.receiveShadow = true;
 			inst.name = `${ node.name }:${ mat.name }`;
 			triangles += ( part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position.count ) / 3 * here.length;
-			group.add( inst );
+			// The shadow of every tree of this letter, near ones included, from the far version.
+			if ( lod === 'far' ) {
+
+				const caster = instances( spots.filter( ( t ) => 'abc'[ t.kind ] === letter ) );
+				caster.castShadow = true;
+				caster.layers.set( SHADOW_LAYER );
+				caster.name = `${ node.name }:${ mat.name }:shadow`;
+
+			}
 
 		} );
 

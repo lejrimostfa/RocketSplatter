@@ -6,19 +6,25 @@
 //        a little each frame and the frames are blended along the motion,
 //        so thin grass, nets and edges stop shimmering. It also cleans the
 //        noise of the occlusion, which then takes fewer samples.
+//   blur motion blur, as a camera shutter open for `shutter` of a frame:
+//        what moves across the view smears along its motion. The hands
+//        and the marker move with the camera, so they stay sharp.
 // One pass writes colour, view normals and motion (MRT). The occlusion
 // darkens the colour, then the anti-aliasing resolves it into a texture
 // the lens samples at any point (sceneTex).
-// URL flags, to compare looks and costs: ?noao, ?notaa.
+// URL flags, to compare looks and costs: ?noao, ?notaa, ?noblur.
 // Event bus: none. post.js builds it; the settings panel drives the
-// occlusion strength through `uniforms.ao`.
+// occlusion strength and the shutter through `uniforms.ao` and `uniforms.shutter`.
 
-import { pass, mrt, output, normalView, velocity, uniform, mix, vec4, convertToTexture } from 'three/tsl';
+import { pass, mrt, output, normalView, velocity, uniform, mix, vec4, int, convertToTexture } from 'three/tsl';
+import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { ao as gtao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 
 export const SCENE_PASS_DEFAULTS = {
-	ao: true, aa: true,
+	ao: true, aa: true, blur: true,
+	shutter: 0.5, // of a frame: 1/120 s at 60 fps
+	blurSamples: 8,
 	aoStrength: 1, // 0 is off, 1 is the full occlusion
 	aoRadius: 0.8, // metres a surface looks around for what hides the sky
 	aoScale: 0.5, // the occlusion is worked out at half resolution
@@ -30,16 +36,17 @@ export function createScenePass( { scene, camera, options = {} } ) {
 	const O = { ...SCENE_PASS_DEFAULTS, ...options };
 	if ( params.has( 'noao' ) ) O.ao = false;
 	if ( params.has( 'notaa' ) ) O.aa = false;
+	if ( params.has( 'noblur' ) ) O.blur = false;
 
 	// TRAA needs a pass without MSAA.
 	const scenePass = pass( scene, camera, O.aa ? { samples: 0 } : {} );
 	const targets = { output };
 	if ( O.ao ) targets.normal = normalView;
-	if ( O.aa ) targets.velocity = velocity;
+	if ( O.aa || O.blur ) targets.velocity = velocity;
 	scenePass.setMRT( mrt( targets ) );
 
 	const depthTex = scenePass.getTextureNode( 'depth' );
-	const uniforms = { ao: uniform( O.ao ? O.aoStrength : 0 ) };
+	const uniforms = { ao: uniform( O.ao ? O.aoStrength : 0 ), shutter: uniform( O.blur ? O.shutter : 0 ) };
 	let colour = scenePass.getTextureNode( 'output' ), aoNode = null, aaNode = null;
 
 	if ( O.ao ) {
@@ -57,6 +64,8 @@ export function createScenePass( { scene, camera, options = {} } ) {
 	let sceneTex;
 	if ( O.aa ) { aaNode = traa( colour, depthTex, scenePass.getTextureNode( 'velocity' ), camera ); sceneTex = aaNode.getTextureNode(); }
 	else sceneTex = O.ao ? convertToTexture( colour ) : colour;
+	// Velocity is in NDC (-1..1), the blur steps in uv (0..1): half of it.
+	if ( O.blur ) sceneTex = convertToTexture( motionBlur( sceneTex, scenePass.getTextureNode( 'velocity' ).xy.mul( uniforms.shutter.mul( 0.5 ) ), int( O.blurSamples ) ) );
 
 	return { scenePass, sceneTex, depthTex, aoNode, aaNode, uniforms, options: O };
 

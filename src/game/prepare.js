@@ -26,7 +26,7 @@ import { createWorld } from '../sim/world.js';
 import { createPlayer } from './players.js';
 import { createHopper } from './hopper.js';
 import { PAINTS } from './teams.js';
-import { OUTSIDE_LAYER } from '../render/layers.js';
+import { OUTSIDE_LAYER, SHADOW_LAYER } from '../render/layers.js';
 
 const BODY_FILES = {
 	mannequin: () => import( './mannequin.js' ), markerModel: () => import( './markerModel.js' ),
@@ -58,9 +58,10 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	const stage = await createStage( { fov: 72, near: 0.03, far: 260, maxPixelRatio: 1.25, toneMapping: THREE.NeutralToneMapping, exposure: 0.9 } );
 	const { renderer, camera } = stage;
 	const scene = new THREE.Scene(), bus = createBus();
-	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048 } );
+	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048, cascades: query.has( 'nocsm' ) ? 0 : 3, haze: query.has( 'nohaze' ) ? 0 : 0.0075 } );
 	// The local player's head is drawn for outside views only (render/layers.js): its shadow is one of them.
 	daylight.sun.shadow.camera.layers.enable( OUTSIDE_LAYER );
+	daylight.sun.shadow.camera.layers.enable( SHADOW_LAYER );
 	daylight.set( { elevation: 55, azimuth: - 128 } );
 	// A photographed sky when its files are there (tools/bakeSky.py). ?sky=off keeps the analytic one.
 	if ( query.get( 'sky' ) !== 'off' ) await loadPhotoSky( 'meadow_2' ).then( ( p ) => { daylight.usePhoto( p ); daylight.set( { azimuth: 25 } ); }, warn( 'Photo sky not loaded, the analytic sky stays.' ) );

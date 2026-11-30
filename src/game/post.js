@@ -24,6 +24,7 @@
 
 import * as THREE from 'three/webgpu';
 import { createScenePass } from '../render/scenePass.js';
+import { sunShafts } from '../render/sunShafts.js';
 import { screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
@@ -35,7 +36,7 @@ import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
 export const POST_DEFAULTS = {
 	lens: LENS_DEFAULT, distortion: lensPreset( LENS_DEFAULT ).distortion, fringe: 1, vignette: 0.32, grain: 0.5,
 	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1, saturation: SENSOR.saturation,
-	visor: true, flare: true, autoExposure: true, exposureKey: 0.13,
+	visor: true, flare: true, shafts: 1, autoExposure: true, exposureKey: 0.13,
 };
 // Disc radius per dioptre out of focus, and its limit, in frame heights.
 const DOF = { perDioptre: 0.0032, max: 0.0065 };
@@ -47,7 +48,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	const u = {
 		exposure: uniform( 1 ), distortion: uniform( S.distortion ), fringe: uniform( S.fringe ), vignette: uniform( S.vignette ), grain: uniform( S.grain ),
 		visor: uniform( 1 ), fog: uniform( 0 ), sunUV: uniform( new THREE.Vector2( 0.5, - 1 ) ), sunVis: uniform( 0 ), flare: uniform( 1 ),
-		aspect: uniform( 1.6 ), time: uniform( 0 ), wet: uniform( 1 ), dirt: uniform( 0.55 ),
+		aspect: uniform( 1.6 ), time: uniform( 0 ), shafts: uniform( 1 ), sunAhead: uniform( 0 ), wet: uniform( 1 ), dirt: uniform( 0.55 ),
 		// Lens and sensor. sunScreen is sunUV seen through the distortion.
 		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
 		px: uniform( 1 / 900 ), pxUV: uniform( new THREE.Vector2( 1 / 1600, 1 / 900 ) ), near: uniform( camera.near ), far: uniform( camera.far ),
@@ -70,6 +71,9 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	const glare = exp( dot( toSun, toSun ).mul( - 5 ) ).mul( u.sunVis );
 	const flare = exp( dot( toSun, toSun ).mul( - 60 ) ).mul( 0.9 ).add( exp( abs( toSun.y ).mul( - 90 ) ).mul( exp( abs( toSun.x ).mul( - 2.2 ) ) ).mul( 0.16 ) );
 	col = col.add( vec3( 1.0, 0.86, 0.66 ).mul( flare ).mul( u.sunVis ).mul( u.flare ).mul( 1.2 ) );
+	// Shafts of sunlight through what stands against the sky (render/sunShafts.js).
+	const isSky = ( p ) => smoothstep( u.far.mul( 0.9 ), u.far.mul( 0.98 ), perspectiveDepthToViewZ( depthTex.sample( p ).r, u.near, u.far ).negate() );
+	col = col.add( sunShafts( { sceneTex, uv: uvd, isSky, sunAt: u.sunUV, amount: u.sunAhead.mul( u.shafts ), aspect: u.aspect } ) );
 
 	// Visor.
 	const v = screenUV;
@@ -172,6 +176,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		u.sunScreen.value.set( spot.x, spot.y );
 		u.visor.value = S.visor ? 1 : 0;
 		u.flare.value = S.flare ? 1 : 0;
+		u.shafts.value = S.shafts;
 		pipeline.render();
 		if ( S.autoExposure && ++ frameNo % 6 === 0 && ! reading ) {
 
