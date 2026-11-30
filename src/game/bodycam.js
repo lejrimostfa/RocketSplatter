@@ -30,6 +30,7 @@ const PRONE_REST = - 0.3;
 // down to it while the hand bears the weight (the same window as the pose,
 // mannequinPose.js vault), then comes back to the aim for the landing.
 const VAULT_LOOK = 1; // share of the pitch to the hand point
+const BODY_REACH = 0.3; // m the lens may follow the posed eye away from the simulation's anchor
 const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
 // A sprint seen through a camera on the mask, as in bodycam footage. Each
 // footfall drops the head and jolts it toward the planted foot, and the
@@ -140,7 +141,10 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// Body motion on top: how far the posed head is from that anchor.
 		if ( bodyEye ) {
 
-			eye.copy( bodyEye ).sub( base ).clampLength( 0, 0.14 );
+			// Looking 72 degrees down, the posed eye sits 22 cm ahead of the axis
+			// and 8 cm under the anchor. A 14 cm cap left the lens inside the head,
+			// and the view saw the body from inside. 30 cm covers every upright hold.
+			eye.copy( bodyEye ).sub( base ).clampLength( 0, BODY_REACH );
 			body.lerp( eye, Math.min( 1, dt * ( 30 - 22 * S.stabilization ) ) );
 
 		} else body.multiplyScalar( Math.exp( - dt * 8 ) );

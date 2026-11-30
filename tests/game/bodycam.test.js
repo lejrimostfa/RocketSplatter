@@ -92,3 +92,19 @@ describe( 'bodycam at a run', () => {
 	} );
 
 } );
+
+describe( 'bodycam looking down', () => {
+
+	it( 'keeps the lens on the posed eye when the head leans 22 cm ahead, not inside the head', () => {
+
+		// Looking 72 degrees down, the posed eye is 22 cm ahead of the body axis and 8 cm low.
+		const camera = new THREE.PerspectiveCamera( 72, 4 / 3, 0.03, 500 );
+		const cam = createBodycam( { camera, bus: { on: () => () => {} }, playerId: 'you', world: { colliders: [] } } );
+		const state = { pos: { x: 0, y: 0, z: 0 }, eyeHeight: 1.68, lean: 0, speed: 0, posture: 'stand', mode: 'ground', exertion: 0, stride: 0, accel: { x: 0, z: 0 } };
+		const eye = new THREE.Vector3( 0, 1.6, - 0.22 );
+		for ( let i = 0; i < 60; i ++ ) cam.update( 1 / 60, state, 0, - 1.25, eye );
+		expect( camera.position.distanceTo( eye ) ).toBeLessThan( 0.01 );
+
+	} );
+
+} );
