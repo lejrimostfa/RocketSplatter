@@ -28,7 +28,7 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 	opaqueShadows( renderer ); // shadow shaders without the matters' colour graph, as the demo's kit
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	// Built with the default grade: its bloom pass exists (strength above 0), each room sets the values.
-	const ix = createPost( renderer, scene, camera, { lit: true, taa: true, grade: {} } );
+	const ix = createPost( renderer, scene, camera, { lit: true, taa: ! new URLSearchParams( location.search ).has( 'notaa' ), grade: {} } );
 	// The infinitex scene pass draws every layer but the hair's. The game hides the player's own head
 	// from the eye on OUTSIDE_LAYER (render/layers.js): without this, sighting (G) put the eye inside
 	// the mask, black over the screen. The pass follows the camera's OUTSIDE bit (a spectator sees it).

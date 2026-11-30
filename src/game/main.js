@@ -176,6 +176,10 @@ export async function play( mode, prepared ) {
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	// The temple's post blends frames (TRAA) along the motion and the depth it reads. A shell that writes no
+	// depth was reprojected with the hall behind it: a ring trailed the marker when running. Writing its
+	// depth (the balls inside are drawn before it) removed the ring. Hashed coverage also did, with grain.
+	if ( temple ) for ( const p of players ) { const m = p.mannequin.markerModel?.hopper?.material; if ( m ) Object.assign( m, { depthWrite: true, needsUpdate: true } ); }
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
 	let time = 0;
@@ -524,7 +528,8 @@ export async function play( mode, prepared ) {
 	const clock = new THREE.Clock();
 	// Under a headless driver the display loop only shows the current state
 	// again: the driver owns the clock (game.advance).
-	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
+	// Paused, the temple still shows the room the camera is in (a respawn may have moved it, templeView.js).
+	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { templeView?.update( camera, 0 ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
 		bots, splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,

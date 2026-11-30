@@ -31,6 +31,7 @@ import { PRESETS } from 'infinitex/demo/thermes/matters.js';
 import bathsLight from 'infinitex/demo/assets/bake/temple-baths.ixbake?url';
 import galleryLight from 'infinitex/demo/assets/bake/temple-gallery.ixbake?url';
 import { createTemplePaint } from './templePaint.js';
+import { CORRIDOR, alongCorridor, templeZone } from './templeFrame.js';
 import { poolLedge } from './templePieces.js';
 
 const WARM_VIEWS = { baths: [ 'hall', 'pool' ], gallery: [ 'door', 'glass' ] }; // the demo's preset views (thermes/roomparts.js, gallery/world.js)
@@ -67,7 +68,7 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 	console.info( `Temple: ${ paint.parts } painted parts, ${ ( paint.texels / 1e6 ).toFixed( 1 ) } M texels of paint (${ ( paint.texels * 12 / 2 ** 20 ).toFixed( 0 ) } MB). ${ baths.status }. ${ gallery.status }` );
 
 	// The rooms are lit one after the other, each shown alone: a room's reflections must see only itself.
-	const order = [ baths, gallery ], MID = here.length / 2;
+	const order = [ baths, gallery ], MID = CORRIDOR.length / 2;
 	let shown = null, clock = 0;
 
 	function show( room ) {
@@ -81,12 +82,15 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 
 	}
 
-	// Which room the walker is in: the swap is halfway down the corridor, as in the demo (temple.js).
+	// Which room the walker is in: the swap is halfway down the corridor, as in the demo (temple.js),
+	// with a metre of slack each way. The game's own map of the rooms decides (templeFrame.js): the
+	// infinitex corridor's `along` also answers for points of the hall, so a respawn from the gallery
+	// to the baths kept the gallery shown, and the baths vanished.
 	function roomAt( p ) {
 
-		const s = here.along( p );
-		// Out of the corridor (a spawn, a respawn): the rooms lie either side of x = 20.
-		if ( s === null ) return p.x < GALLERY_AT.x / 2 ? baths : gallery;
+		const zone = templeZone( p.x, p.z );
+		if ( zone !== 'corridor' ) return zone === 'gallery' ? gallery : baths;
+		const s = alongCorridor( p.x, p.z, 1 ) ?? MID;
 		if ( shown === baths && s > MID + 1 ) return gallery;
 		if ( shown === gallery && s < MID - 1 ) return baths;
 		return shown ?? ( s < MID ? baths : gallery );
