@@ -2,7 +2,9 @@
 // It never invents motion: every term has a cause in the body.
 //   body    the eye of the posed mannequin (footfalls, crouch, slide, vault)
 //   gait    small roll and yaw with the stride, growing with speed
-//   sprint  unstable: band-limited jitter above running speed
+//   sprint  unstable: band-limited jitter above running speed, a head bob,
+//           a shoulder swing and a jolt at each footfall (RUN_CAM); the
+//           lowered marker bounces with the steps
 //   inertia the head pitches into braking and rolls into side pushes
 //   breath  slow pitch, faster and deeper with exertion
 //   knocks  springs kicked by landings, near misses and hits; they ring
@@ -29,6 +31,13 @@ const PRONE_REST = - 0.3;
 // mannequinPose.js vault), then comes back to the aim for the landing.
 const VAULT_LOOK = 1; // share of the pitch to the hand point
 const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
+// A sprint seen through a camera on the mask, as in bodycam footage. Each
+// footfall drops the head and jolts it toward the planted foot, and the
+// stride swings the shoulders. Full at a sprint, nothing below a jog. The
+// head is lowest at the footfall (state.stride at a multiple of PI).
+// Amplitudes: m for the bob, rad for the angles, rad/s for the jolt kicks.
+const RUN_CAM = { bob: 0.028, pitch: 0.022, roll: 0.045, yaw: 0.02, jitter: 1.6, joltPitch: 0.8, joltRoll: 0.45, joltYaw: 0.3, marker: 0.06 };
+const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 'stand' ? smooth( 3.8, 6.4, state.speed ) : 0;
 
 export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
@@ -37,7 +46,9 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const S = { ...BODYCAM_DEFAULTS, ...settings };
 	// Springs: angle (x pitch, y yaw, z roll) and a vertical dip.
 	const rot = new THREE.Vector3(), rotVel = new THREE.Vector3();
-	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0, low = 0;
+	let dip = 0, dipVel = 0, breath = 0, jitterT = 0, recoil = 0, pull = 0, lower = 0, vaulting = 0, low = 0, runShare = 0;
+	// Footfall jolts: a stiff spring (about 8 Hz) in radians, kicked by each sprint step.
+	const jolt = new THREE.Vector3(), joltVel = new THREE.Vector3();
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const aim = createAimModel();
@@ -50,6 +61,16 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const offs = [
 		bus.on( 'paintballPassed', ( ev ) => { if ( ev.listenerId === playerId ) { kick( ( Math.random() - 0.3 ) * 0.9, ( Math.random() - 0.5 ) * 1.4, ( Math.random() - 0.5 ) * 0.8 ); aim.kick( ( Math.random() - 0.5 ) * 1.6, ( Math.random() - 0.5 ) * 1.6 ); } } ),
 		bus.on( 'footstep', ( ev ) => { if ( ev.playerId === playerId && ev.kind === 'land' ) { kick( - 1.1, 0, 0, 0.9 ); aim.kick( ( Math.random() - 0.5 ) * 0.8, - 2.4 ); } } ),
+		// A sprint step: the head drops and rolls toward the planted foot.
+		bus.on( 'footstep', ( ev ) => {
+
+			if ( ev.playerId !== playerId || runShare <= 0 || ( ev.kind !== 'sprint' && ev.kind !== 'walk' ) ) return;
+			const side = ev.foot === 'L' ? 1 : - 1, w = runShare * ( 0.75 + 0.5 * Math.random() );
+			joltVel.x -= RUN_CAM.joltPitch * w;
+			joltVel.y += RUN_CAM.joltYaw * w * ( Math.random() - 0.5 ) * 2;
+			joltVel.z += RUN_CAM.joltRoll * w * side;
+
+		} ),
 		bus.on( 'shotFired', ( ev ) => { if ( ev.shooterId === playerId ) { recoil = 0.022; kick( 0.12, ( Math.random() - 0.5 ) * 0.1, 0 ); aim.kick( ( Math.random() - 0.5 ) * 0.22, 0.34 ); } } ),
 		bus.on( 'playerEliminated', ( ev ) => { if ( ev.playerId === playerId ) kick( - 1.6, 0.8, 1.2, 0.5 ); } ),
 	];
@@ -89,7 +110,10 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// How far the marker stays above the gaze (rad, 0 or more). Sighting
 		// brings it back onto the line of sight.
 		marker.rest = prone ? Math.max( 0, PRONE_REST - aimPitch ) * ( 1 - sight ) : 0;
-		marker.pull = pull + crawl * CRAWL_PULL * Math.sin( state.stride ?? 0 ); marker.lower = Math.max( lower * loose, T.lower ); marker.load = load; marker.swayX = A.swayX; marker.swayY = A.swayY; marker.recoil = recoil; marker.sight = Math.max( sight, ready );
+		// At a run the lowered marker bounces with each step and swings with the shoulders.
+		const run = sprintShare( state ) * RUN_CAM.marker * ( 1 - sight ), st = state.stride ?? 0;
+		marker.pull = pull + crawl * CRAWL_PULL * Math.sin( st ); marker.lower = Math.max( lower * loose, T.lower ); marker.load = load;
+		marker.swayX = A.swayX + run * 0.7 * Math.sin( st ); marker.swayY = A.swayY + run * Math.cos( 2 * st ); marker.recoil = recoil; marker.sight = Math.max( sight, ready );
 		return marker;
 
 	}
@@ -126,6 +150,11 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		if ( jitterT <= 0 ) { jitterT = 0.05 + Math.random() * 0.09; jitterTo.set( Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5 ); }
 		jitter.lerp( jitterTo, Math.min( 1, dt * 14 ) );
 		const unstable = grounded ? Math.max( 0, ( state.speed - 4.6 ) / 2 ) : state.mode === 'slide' ? 0.5 : 0.2;
+		// Running: the stride's swing and the footfall jolts (RUN_CAM).
+		runShare = sprintShare( state );
+		joltVel.addScaledVector( jolt, - 2500 * dt ).multiplyScalar( Math.exp( - dt * 22 ) );
+		jolt.addScaledVector( joltVel, dt );
+		const runK = runShare * fast, shake = 1 + RUN_CAM.jitter * runShare;
 
 		// Springs settle: about 3 Hz, damped.
 		rotVel.addScaledVector( rot, - 330 * dt ).multiplyScalar( Math.exp( - dt * 13 ) );
@@ -149,11 +178,15 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		}
 
 		const pitch = aimPitch + look + aim.out.swayY * weld
-			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast + rot.x * 0.02 );
-		const yaw = aimYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast + rot.y * 0.02 );
-		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast + rot.z * 0.02 );
+			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast * shake + rot.x * 0.02
+				+ runK * ( RUN_CAM.pitch * Math.cos( stride * 2 + 0.6 ) + jolt.x ) );
+		const yaw = aimYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast * shake + rot.y * 0.02
+			+ runK * ( RUN_CAM.yaw * Math.sin( stride ) + jolt.y ) );
+		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast * shake + rot.z * 0.02
+			+ runK * ( RUN_CAM.roll * Math.sin( stride ) + jolt.z ) );
 
-		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 ), z: 0 } );
+		// The bob is the body's own: not filtered by the stabilization.
+		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 - runShare * RUN_CAM.bob * Math.cos( stride * 2 ) ), z: 0 } );
 		keepOut( camera.position );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
 		const fov = S.fov + ( S.aimFov - S.fov ) * sight * sight * ( 3 - 2 * sight );

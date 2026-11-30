@@ -50,3 +50,45 @@ describe( 'bodycam over a vault', () => {
 	} );
 
 } );
+
+describe( 'bodycam at a run', () => {
+
+	// The view over 3 s at a fixed speed, the stride turning as the feet do
+	// (a step every 1.8 m at a sprint), with the sprint footfalls on a real bus.
+	function sweep( speed, kind ) {
+
+		const camera = new THREE.PerspectiveCamera( 72, 4 / 3, 0.03, 500 );
+		const handlers = [], bus = { on: ( t, f ) => { if ( t === 'footstep' ) handlers.push( f ); return () => {}; } };
+		const cam = createBodycam( { camera, bus, playerId: 'you', world: { colliders: [] } } );
+		const e = new THREE.Euler( 0, 0, 0, 'YXZ' ), roll = [], ys = [];
+		let stride = 0;
+		for ( let i = 0; i < 180; i ++ ) {
+
+			const before = stride;
+			stride = ( stride + speed / 60 / 1.8 * Math.PI ) % ( 2 * Math.PI );
+			if ( Math.floor( before / Math.PI ) !== Math.floor( stride / Math.PI ) || stride < before ) handlers.forEach( ( f ) => f( { playerId: 'you', kind, foot: stride < Math.PI ? 'R' : 'L' } ) );
+			const state = { pos: { x: 0, y: 0, z: 0 }, eyeHeight: 1.68, lean: 0, speed, posture: 'stand', mode: 'ground', exertion: 0.2, stride, accel: { x: 0, z: 0 } };
+			cam.update( 1 / 60, state, 0, 0, null );
+			roll.push( e.setFromQuaternion( camera.quaternion, 'YXZ' ).z ); ys.push( camera.position.y );
+
+		}
+
+		const pp = ( v ) => Math.max( ...v ) - Math.min( ...v );
+		return { roll: pp( roll ), bob: pp( ys ) };
+
+	}
+
+	it( 'shakes like a camera on a running head at a sprint, and stays calm at a walk', () => {
+
+		const sprint = sweep( 6.5, 'sprint' ), walk = sweep( 2.4, 'walk' );
+		// Bodycam footage of a sprint: the horizon rocks a few degrees, the head bobs 5 to 8 cm.
+		expect( sprint.roll * 180 / Math.PI ).toBeGreaterThan( 3 );
+		expect( sprint.roll * 180 / Math.PI ).toBeLessThan( 9 );
+		expect( sprint.bob ).toBeGreaterThan( 0.05 );
+		expect( sprint.bob ).toBeLessThan( 0.08 );
+		expect( walk.roll * 180 / Math.PI ).toBeLessThan( 1 );
+		expect( walk.bob ).toBeLessThan( 0.01 );
+
+	} );
+
+} );
