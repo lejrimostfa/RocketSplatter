@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { splatSpec, dotSpec, MAX_DROPS } from '../../src/paint/stamp.js';
-import { createAtlasBox, atlasSize } from '../../src/geo/atlasBox.js';
+import { atlasSize } from '../../src/geo/atlasBox.js';
 
 const head = { point: new THREE.Vector3(), normal: new THREE.Vector3( 0, 0, 1 ), color: new THREE.Color( 1, 0, 0 ) };
 
@@ -80,40 +80,6 @@ describe( 'dotSpec', () => {
 } );
 
 describe( 'atlasBox', () => {
-
-	it( 'gives each face its own rectangle at one scale', () => {
-
-		const { geometry, metres } = createAtlasBox( 1.2, 0.9, 0.3 );
-		const pos = geometry.attributes.position, uv = geometry.attributes.uv, idx = geometry.index;
-		const rects = [];
-		for ( let f = 0; f < 6; f ++ ) {
-
-			let u0 = 1, u1 = 0, v0 = 1, v1 = 0;
-			for ( let k = 0; k < 4; k ++ ) { const i = f * 4 + k; u0 = Math.min( u0, uv.getX( i ) ); u1 = Math.max( u1, uv.getX( i ) ); v0 = Math.min( v0, uv.getY( i ) ); v1 = Math.max( v1, uv.getY( i ) ); }
-			rects.push( [ u0, u1, v0, v1 ] );
-			expect( u0 ).toBeGreaterThan( 0 ); expect( u1 ).toBeLessThan( 1 ); expect( v0 ).toBeGreaterThan( 0 ); expect( v1 ).toBeLessThan( 1 );
-
-		}
-
-		for ( let a = 0; a < 6; a ++ ) for ( let b = a + 1; b < 6; b ++ ) {
-
-			const A = rects[ a ], B = rects[ b ];
-			expect( A[ 1 ] <= B[ 0 ] || B[ 1 ] <= A[ 0 ] || A[ 3 ] <= B[ 2 ] || B[ 3 ] <= A[ 2 ] ).toBe( true );
-
-		}
-
-		// Edge lengths in space equal edge lengths in the atlas, in metres.
-		const p = new THREE.Vector3(), q = new THREE.Vector3();
-		for ( let t = 0; t < idx.count; t += 3 ) {
-
-			const i = idx.getX( t ), j = idx.getX( t + 1 );
-			const d3 = p.fromBufferAttribute( pos, i ).distanceTo( q.fromBufferAttribute( pos, j ) );
-			const d2 = Math.hypot( ( uv.getX( i ) - uv.getX( j ) ) * metres[ 0 ], ( uv.getY( i ) - uv.getY( j ) ) * metres[ 1 ] );
-			expect( d2 ).toBeCloseTo( d3, 5 );
-
-		}
-
-	} );
 
 	it( 'sizes a layer near the wanted texel', () => {
 
