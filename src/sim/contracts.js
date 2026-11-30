@@ -100,6 +100,8 @@
  * @property {boolean} crouch    held
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
+ * @property {number} [leanReach]  m the body sidesteps at full lean (about 0.3 to 0.5). Default p.leanStep.
+ *   The game picks the smallest step whose line of sight is clear.
  * @property {boolean} slide     pressed this frame
  * @property {boolean} vault     pressed this frame: climb or vault what is ahead. On a ladder: let go.
  * @property {boolean} [jump]    with vault: jump when nothing is there to climb or vault.
@@ -114,6 +116,7 @@
  * @property {'stand'|'crouch'|'prone'} posture
  * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'|'ladder'} mode
  * @property {number} lean       smoothed -1..1
+ * @property {{x:number,z:number}} leanOff  world offset of the body from where its lean began: what the sidestep really moved
  * @property {number} bodyYaw    where the hips face: the yaw unless the input gives its own
  * @property {number} eyeHeight  smoothed, above the feet
  * @property {number} speed      horizontal

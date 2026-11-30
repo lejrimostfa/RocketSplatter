@@ -70,9 +70,9 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 
 		}
 
-		// Eye, with the lean offset of the mover.
+		// Eye: the body already stepped aside (state.pos), the head leans a little further.
 		const eyeH = self.eyeHeight || P.standEyeHeight;
-		const lean = ( self.lean || 0 ) * P.leanOffset;
+		const lean = ( self.lean || 0 ) * P.leanEyeShift;
 		const sy = Number.isFinite( self.yaw ) ? self.yaw : state.yaw;
 		const eye = { x: self.pos.x + Math.cos( sy ) * lean, y: self.pos.y + eyeH, z: self.pos.z - Math.sin( sy ) * lean };
 
@@ -122,7 +122,7 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		const input = {
 			moveX: body.moveX, moveZ: body.moveZ, yaw: state.yaw, pitch: state.pitch,
 			sprint: move.sprint && ! move.slide, crouch: m === 'hold' || m === 'suppressed', prone: false,
-			lean: m === 'peek' ? state.peekSide : 0, slide: move.slide, vault: move.vault,
+			lean: m === 'peek' ? state.peekSide : 0, leanReach: P.leanStep, slide: move.slide, vault: move.vault,
 		};
 
 		const f = decideFire( { P, state, target, desired, input, self, eye, t, dt, allies: per.allies, id, rng: random } );

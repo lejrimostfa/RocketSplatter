@@ -47,7 +47,9 @@ export const BOT_DEFAULTS = Object.freeze( {
 	vaultLookAhead: 1.2,
 	vaultMinSpeed: 1.5,
 	bodyRadius: 0.35,
-	leanOffset: 0.35, // eye offset at full lean
+	leanStep: 0.4, // m the body sidesteps at full lean (input.leanReach)
+	leanEyeShift: 0.06, // m the eye leans past the body, as the bodycam does
+	leanOffset: 0.46, // eye offset from the cover spot at full lean: leanStep + leanEyeShift
 
 	// Timings of the state machine, seconds.
 	holdMin: 0.8,
