@@ -14,8 +14,45 @@
 import * as THREE from 'three/webgpu';
 import { aimQuaternion, eulerQuat, clamp } from './mannequinIK.js';
 import { createHopperModel, createPodModel, HOPPER, SHELL, POD } from './hopperModel.js';
+import { roundedSlab } from 'infinitex/src/tools/unfoldCoords.js';
 
 const BARREL = 0.36;
+
+// Every part's uv is in metres, so the Infinitex matters of players.js keep
+// one scale on every face (docs: ~/infinitex/docs/edges.md).
+// A box: edges rounded to 0.3 of its thinnest side (at most 3 mm), its
+// coordinates unfolded over them, so the anodising runs on round the edges.
+const box = ( w, h, d ) => roundedSlab( w, h, d, { radius: Math.min( 0.003, 0.3 * Math.min( w, h, d ) ), segments: 2 } );
+// A cylinder: around times the radius, along in metres; its caps take their
+// x and z. The tank's dome: unrolled from its pole.
+function metric( geo ) {
+
+	const P = geo.attributes.position, U = geo.attributes.uv, q = geo.parameters;
+	if ( geo.type === 'SphereGeometry' ) for ( let i = 0; i < U.count; i ++ ) {
+
+		// From the pole, the distance walked over the surface, in the direction
+		// of the point: no pinch at the pole as with around and along.
+		const x = P.getX( i ), z = P.getZ( i ), l = Math.hypot( x, z ), s = q.radius * Math.acos( Math.min( 1, P.getY( i ) / q.radius ) );
+		U.setXY( i, l > 1e-9 ? x / l * s : 0, l > 1e-9 ? z / l * s : 0 );
+
+	} else {
+
+		// The side's vertices come first, the caps' after them.
+		const side = ( q.radialSegments + 1 ) * ( q.heightSegments + 1 ), r = ( q.radiusTop + q.radiusBottom ) / 2;
+		for ( let i = 0; i < U.count; i ++ ) {
+
+			if ( i < side ) U.setXY( i, U.getX( i ) * 2 * Math.PI * r, U.getY( i ) * q.height );
+			else U.setXY( i, P.getX( i ), P.getZ( i ) );
+
+		}
+
+	}
+
+	return geo;
+
+}
+
+const cylinder = ( ...a ) => metric( new THREE.CylinderGeometry( ...a ) );
 
 /** @param {{ ballColor?: number | number[] }} [o]  the colour, or colours, of the paint in the hopper. */
 export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
@@ -35,20 +72,20 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 
 	};
 
-	add( new THREE.BoxGeometry( 0.034, 0.07, 0.24 ), body, 0, 0.065, - 0.05 );
-	add( new THREE.CylinderGeometry( 0.014, 0.015, BARREL, 14 ), body, 0, 0.075, - 0.17 - BARREL / 2, Math.PI / 2 );
-	add( new THREE.CylinderGeometry( 0.042, 0.042, 0.24, 16 ), tank, 0, 0.045, 0.19, Math.PI / 2 );
-	add( new THREE.SphereGeometry( 0.042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), tank, 0, 0.045, 0.31, Math.PI / 2 );
-	add( new THREE.BoxGeometry( 0.03, 0.11, 0.045 ), dark, 0, - 0.02, 0.01, - 0.2 );
-	add( new THREE.BoxGeometry( 0.006, 0.03, 0.008 ), body, 0, 0.005, - 0.035, 0.3 );
-	add( new THREE.BoxGeometry( 0.004, 0.006, 0.06 ), body, 0, - 0.012, - 0.035 );
-	add( new THREE.BoxGeometry( 0.03, 0.08, 0.035 ), dark, 0, - 0.005, - 0.15 );
-	add( new THREE.CylinderGeometry( 0.018, 0.022, 0.03, 12 ), dark, 0, 0.11, - 0.04 );
+	add( box( 0.034, 0.07, 0.24 ), body, 0, 0.065, - 0.05 );
+	add( cylinder( 0.014, 0.015, BARREL, 14 ), body, 0, 0.075, - 0.17 - BARREL / 2, Math.PI / 2 );
+	add( cylinder( 0.042, 0.042, 0.24, 16 ), tank, 0, 0.045, 0.19, Math.PI / 2 );
+	add( metric( new THREE.SphereGeometry( 0.042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2 ) ), tank, 0, 0.045, 0.31, Math.PI / 2 );
+	add( box( 0.03, 0.11, 0.045 ), dark, 0, - 0.02, 0.01, - 0.2 );
+	add( box( 0.006, 0.03, 0.008 ), body, 0, 0.005, - 0.035, 0.3 );
+	add( box( 0.004, 0.006, 0.06 ), body, 0, - 0.012, - 0.035 );
+	add( box( 0.03, 0.08, 0.035 ), dark, 0, - 0.005, - 0.15 );
+	add( cylinder( 0.018, 0.022, 0.03, 12 ), dark, 0, 0.11, - 0.04 );
 	// Ported tip of the barrel, trigger guard, and the collar that clamps the feed neck.
-	add( new THREE.CylinderGeometry( 0.0185, 0.0185, 0.05, 14 ), dark, 0, 0.075, - 0.17 - BARREL + 0.03, Math.PI / 2 );
-	add( new THREE.BoxGeometry( 0.004, 0.004, 0.06 ), body, 0, - 0.034, - 0.03 );
-	add( new THREE.BoxGeometry( 0.004, 0.024, 0.004 ), body, 0, - 0.023, - 0.06 );
-	add( new THREE.CylinderGeometry( 0.024, 0.024, 0.012, 14 ), body, 0, 0.106, - 0.04 );
+	add( cylinder( 0.0185, 0.0185, 0.05, 14 ), dark, 0, 0.075, - 0.17 - BARREL + 0.03, Math.PI / 2 );
+	add( box( 0.004, 0.004, 0.06 ), body, 0, - 0.034, - 0.03 );
+	add( box( 0.004, 0.024, 0.004 ), body, 0, - 0.023, - 0.06 );
+	add( cylinder( 0.024, 0.024, 0.012, 14 ), body, 0, 0.106, - 0.04 );
 	// The hopper with its lid and its load, and the pod the left hand pours.
 	const hopperModel = createHopperModel( { ballColor } ), pod = createPodModel( { ballColor } );
 	object.add( hopperModel.group );

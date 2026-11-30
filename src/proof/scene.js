@@ -6,7 +6,8 @@
 import * as THREE from 'three/webgpu';
 import { uv, vec2 } from 'three/tsl';
 import { createMaterial } from 'infinitex';
-import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
+import { atlasSize } from '../geo/atlasBox.js';
+import { createRoundedAtlasBox } from '../geo/roundedAtlasBox.js';
 import { createBunkerGeometry, createDeformer } from '../geo/bunker.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
@@ -26,10 +27,11 @@ export function buildProofScene( { scene, painter, texelM = 0.0025 } ) {
 	scene.add( ground );
 
 	// Rigid panel: an 18 mm plywood sheet on two posts.
-	const box = createAtlasBox( 1.22, 1.22, 0.018 );
+	// Edges rounded 6 mm, grain coordinates over them (roundedAtlasBox.js).
+	const box = createRoundedAtlasBox( 1.22, 1.22, 0.018, { radius: 0.006 } );
 	const panelSize = atlasSize( box.metres, texelM );
 	const panelLayer = painter.createLayer( { name: 'panel', geometry: box.geometry, ...panelSize } );
-	const panelCoords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+	const panelCoords = () => uv( 1 );
 	const panelIx = createMaterial( PLYWOOD, { coords: panelCoords() } );
 	applyPaint( panelIx, panelLayer, { coords: panelCoords(), profile: 'plywood' } );
 	const panelPlain = createMaterial( PLYWOOD, { coords: panelCoords() } );

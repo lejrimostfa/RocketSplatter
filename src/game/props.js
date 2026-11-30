@@ -4,7 +4,8 @@
 //   wall    low plywood barrier or crate to vault: Infinitex plywood,
 //           PaintLayer, yellow bumpers on the top edges (coverTrim.js)
 //   panel   plywood barricade on posts: same, in a steel frame
-// Every box has its edges rounded in the shader (geo/bevel.js).
+// Every box has really rounded edges, and Infinitex coordinates that run
+// on over them (geo/roundedAtlasBox.js): no hard line at the top edge.
 //   net     safety netting on poles: a procedural mesh pattern, no paint
 //   target  white board on a post, rings every 5 cm, its own PaintLayer
 // Every painted prop takes mud too (applyPaint mud: true), so a muddy
@@ -15,7 +16,8 @@
 import * as THREE from 'three/webgpu';
 import { uv, vec2, vec3, float, fract, abs, min, max, mix, length, smoothstep, fwidth, dFdx, dFdy, positionWorld, positionLocal } from 'three/tsl';
 import { createMaterial } from 'infinitex';
-import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
+import { atlasSize } from '../geo/atlasBox.js';
+import { createRoundedAtlasBox } from '../geo/roundedAtlasBox.js';
 import { createBunkerGeometry, createDeformer } from '../geo/bunker.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
@@ -23,7 +25,6 @@ import { FIELD, TARGET, groundHeight } from './field.js';
 import { BULL } from './range.js';
 import { mulberry } from '../paint/stamp.js';
 import { wearOutdoors, aboveGround } from './wear.js';
-import { roundEdges } from '../geo/bevel.js';
 import { trimCover } from './coverTrim.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -36,6 +37,8 @@ const vinyl = ( color, seed ) => ( { family: 'plastic', intent: 'PVC tarpaulin o
 // the vinyl is `scratched`, scuffs left by bodies sliding up and down it.
 // Resolution of the layers: metres per texel wanted for each kind of cover.
 export const TEXEL = { bunker: 0.0042, wood: 0.0034 };
+// Edge radius of each kind of box, metres: sanded plywood, a thin board.
+export const ROUND = { wall: 0.015, panel: 0.015, target: 0.006 };
 
 // nets: false leaves the safety netting out (the village street has walls).
 export function createProps( { scene, painter, colliders, nets = true } ) {
@@ -69,16 +72,15 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 		} else if ( c.kind === 'wall' || c.kind === 'panel' ) {
 
 			const [ w, h, d ] = c.size;
-			const box = createAtlasBox( w, h, d );
+			// Sanded edges: rounded 1.5 cm. Then the trims (coverTrim.js).
+			const box = createRoundedAtlasBox( w, h, d, { radius: ROUND[ c.kind ] } );
 			const size = atlasSize( box.metres, TEXEL.wood, 1024 );
 			const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
-			const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+			const coords = () => uv( 1 );
 			const ix = createMaterial( { ...PLYWOOD, seed: seed ++ }, { coords: coords() } );
 			wearOutdoors( ix.material, aboveGround( h / 2 ), { seed } );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plywood', mud: true } );
-			// Sanded edges, then the trims (coverTrim.js): yellow bumpers on
-			// what can be vaulted, a steel frame on the tall panels.
-			roundEdges( ix.material, c.size, 0.015 );
+			// Trims: yellow bumpers on what can be vaulted, a steel frame on the tall panels.
 			const mesh = new THREE.Mesh( box.geometry, ix.material );
 			mesh.position.set( c.center.x, c.center.y, c.center.z );
 			mesh.rotation.y = c.yaw;
@@ -101,10 +103,10 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 			// A board of the range: white, so paint of any colour reads on it,
 			// with a ring every 5 cm and a black centre the size of a ball's splat.
 			const [ w, h, d ] = c.size;
-			const box = createAtlasBox( w, h, d );
+			const box = createRoundedAtlasBox( w, h, d, { radius: ROUND.target } );
 			const size = atlasSize( box.metres, TEXEL.wood, 1024 );
 			const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
-			const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+			const coords = () => uv( 1 );
 			const ix = createMaterial( { ...BOARD, seed: seed ++ }, { coords: coords() } );
 			const r = length( positionLocal.xy ), px = fwidth( r ).add( 1e-4 );
 			const onRing = abs( fract( r.div( TARGET.ring ).add( 0.5 ) ).sub( 0.5 ) ).mul( TARGET.ring );
@@ -112,7 +114,6 @@ export function createProps( { scene, painter, colliders, nets = true } ) {
 			const ink = max( rings, smoothstep( float( BULL ).sub( px ), float( BULL ).add( px ), r ).oneMinus() );
 			ix.material.colorNode = mix( ix.material.colorNode, vec3( 0.02, 0.02, 0.025 ), ink.mul( 0.92 ) );
 			applyPaint( ix, layer, { coords: coords(), profile: 'plastic' } );
-			roundEdges( ix.material, c.size, 0.006 );
 			// The board hangs on a hinge at the ground, so it can fall on its
 			// back. The hinge slides along X for a board on a rail.
 			const hinge = new THREE.Group();
