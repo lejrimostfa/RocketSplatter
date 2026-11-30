@@ -20,6 +20,8 @@ import * as THREE from 'three/webgpu';
 import { createPost } from 'infinitex/src/camera/post.js';
 import { GRADE_DEFAULTS } from 'infinitex/src/camera/grade.js';
 import { opaqueShadows } from 'infinitex/src/camera/shadows.js';
+import { HAIR_LAYER } from 'infinitex/src/core/hair3d.js';
+import { OUTSIDE_LAYER } from '../render/layers.js';
 
 export function createTemplePost( { renderer, scene, camera, base } ) {
 
@@ -27,6 +29,13 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	// Built with the default grade: its bloom pass exists (strength above 0), each room sets the values.
 	const ix = createPost( renderer, scene, camera, { lit: true, taa: true, grade: {} } );
+	// The infinitex scene pass draws every layer but the hair's. The game hides the player's own head
+	// from the eye on OUTSIDE_LAYER (render/layers.js): without this, sighting (G) put the eye inside
+	// the mask, black over the screen. The pass follows the camera's OUTSIDE bit (a spectator sees it).
+	const layers = new THREE.Layers();
+	layers.enableAll(); layers.disable( HAIR_LAYER );
+	ix.scenePass.setLayers( layers );
+	const followLayers = () => { if ( camera.layers.isEnabled( OUTSIDE_LAYER ) ) layers.enable( OUTSIDE_LAYER ); else layers.disable( OUTSIDE_LAYER ); };
 	let focus = 12;
 
 	function useRoom( look ) {
@@ -54,6 +63,7 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 		focusAt( d ) { focus = d; },
 		render() {
 
+			followLayers();
 			ix.update( focus ); // the AO radius follows the distance looked at
 			ix.render();
 
