@@ -17,6 +17,7 @@ import { loadPhotoSky } from '../render/photoSky.js';
 import { loadGroundPhotos } from '../render/groundPhoto.js';
 import { Painter } from '../paint/paintLayer.js';
 import { createFirs } from './trees.js';
+import { loadGear } from './gear.js';
 import { useSite } from './field.js';
 import { createOuterGround } from './outerGround.js';
 import { createUnderstory } from './understory.js';
@@ -109,6 +110,13 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	const body = stub ? await from( 'mannequinStub' ) : { ...( await from( 'mannequin' ) ), ...( await from( 'markerModel' ) ) };
 	// The generated body (paintballer.js) is drawn on the mannequin's bones. ?mannequin keeps the tubes, and so does a failed load.
 	const skin = stub || query.has( 'mannequin' ) ? null : await ( await from( 'paintballer' ) ).loadPaintballer().catch( warn( 'Generated body not loaded, the mannequin stands in.' ) );
+	// The generated marker and glove (tools/exportGear.py). ?nogear keeps the code marker and the bare hands.
+	if ( ! stub && ! query.has( 'nogear' ) ) {
+
+		const gear = await loadGear().catch( warn( 'Generated marker and gloves not loaded, the code marker stands in.' ) );
+		if ( gear ) { body.useMarkerMesh?.( gear.marker ); if ( skin ) skin.glove = gear.glove; }
+
+	}
 
 	// The mask, the visor and the lens are the same in every mode.
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: LOCAL_ID } );

@@ -1,4 +1,6 @@
-// Procedural paintball marker: receiver, 0.36 m barrel with a ported tip,
+// Paintball marker. Drawn from a generated mesh (useMarkerMesh,
+// public/gear/marker.glb, Meshy from an OpenAI concept); the code parts
+// below stand in when it is missing: receiver, 0.36 m barrel with a ported tip,
 // a smoked hopper on top with its load of paintballs showing through, air
 // tank at the back as the stock, grip frame, trigger with its guard, and a
 // foregrip. The hopper, its lid, its balls and the pod are in hopperModel.js.
@@ -54,6 +56,17 @@ function metric( geo ) {
 
 const cylinder = ( ...a ) => metric( new THREE.CylinderGeometry( ...a ) );
 
+// Points of the marker, read from the generated mesh (tools/exportGear.py,
+// marker frame: origin on top of the trigger grip): the muzzle, the
+// foregrip, the end of the bottle against the shoulder. The foregrip post
+// spans 20 to 25 cm ahead of the trigger: the left hand takes its back
+// face, at 19 cm, which a prone body can still reach (mannequin tests).
+// The glove's fist covers the post.
+const ANCHORS = { muzzle: [ 0, 0.121, - 0.571 ], gripR: [ 0, 0, 0 ], gripL: [ 0, - 0.01, - 0.19 ], butt: [ 0, 0.073, 0.311 ] };
+let markerMesh = null;
+/** The generated marker (public/gear/marker.glb), shared by every marker made after. null: the code parts. */
+export function useMarkerMesh( object ) { markerMesh = object; }
+
 /** @param {{ ballColor?: number | number[] }} [o]  the colour, or colours, of the paint in the hopper. */
 export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 
@@ -100,10 +113,20 @@ export function createMarkerModel( { ballColor = 0x55e62e } = {} ) {
 
 	};
 
-	const muzzle = point( 'muzzle', 0, 0.075, - 0.17 - BARREL );
-	const gripR = point( 'gripR', 0, 0, 0 );
-	const gripL = point( 'gripL', 0, - 0.01, - 0.15 );
-	const butt = point( 'butt', 0, 0.045, 0.352 );
+	const muzzle = point( 'muzzle', ...ANCHORS.muzzle );
+	const gripR = point( 'gripR', ...ANCHORS.gripR );
+	const gripL = point( 'gripL', ...ANCHORS.gripL );
+	const butt = point( 'butt', ...ANCHORS.butt );
+	// The generated marker, when loaded (useMarkerMesh): it replaces the
+	// parts above, which stay as the stand-in if it failed to load.
+	if ( markerMesh ) {
+
+		for ( const o of [ ...object.children ] ) if ( o.isMesh ) object.remove( o );
+		const m = markerMesh.clone();
+		m.traverse( ( o ) => { if ( o.isMesh ) o.castShadow = o.receiveShadow = true; } );
+		object.add( m );
+
+	}
 	// Swaps the plain materials for others ( { body, dark, tank } ), on every part that uses them.
 	const plain = { body, dark, tank };
 	function setMaterials( mats ) {
@@ -136,7 +159,7 @@ const GRIPS = { L: { turn: [ - 0.3, 1.2 ], tip: [ - 1, 0.45 ], side: 1 }, R: { t
 // That cant clears the view of the player behind the eye. Seen from
 // outside, a marker laid 66 degrees on its side looks wrong, so a body seen
 // from outside (a bot) may pass its own cant and sight point in its offsets.
-const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 ), _at = V( 0, 0, 0 );
+const BORE = V( 0, 0.121, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 ), _at = V( 0, 0, 0 );
 // A bot's hold: canted 30 degrees, the bore 8 cm under the eye, the head
 // tipped and rolled 0.25 rad onto the stock (mannequin.js). eyeDrop goes to
 // the cover test (markerClearance.js), which looks along that bore.

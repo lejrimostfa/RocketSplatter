@@ -123,3 +123,41 @@ and marker are poor models". What it names:
 
 Next for item 1 is a better model, not a pose: a marker with real detail
 and a glove with fingers. That is asset work (pipeline-3d).
+
+## round-04 (2026-11-30, a generated marker and gloves)
+
+Paid: two OpenAI concept images and two Meshy image-to-3D meshes, 30
+credits each (60 in all, balance 1036 after). Sources kept in
+`assets/generated/marker` and `assets/generated/glove`: never delete them.
+
+- The marker is a Meshy mesh (6106 triangles, textures at 1024) from a
+  concept of a speedball marker: black anodised body with screws and
+  grooves, ported barrel, vertical foregrip, braided hose, carbon bottle
+  with a regulator, dried paint flecks. `tools/exportGear.py` puts it in
+  the marker frame (0.882 m long, origin on the trigger grip). The anchors
+  follow the mesh (`markerModel.js` ANCHORS, BORE; `hopperModel.js`
+  HOPPER on its feed neck). The left hand takes the back face of the
+  foregrip, 19 cm out, so a prone body still reaches it (mannequin tests).
+- Gloves: a Meshy left glove closed in a fist (5134 triangles), mirrored
+  for the right hand, on the hand bones (`mannequin.js` gloveFor, axes in
+  `gear.js` GLOVE_AXES). The body's own hands are left out
+  (`paintballer.js` handlessIndex).
+- `?nogear` keeps the code marker and the bare hands.
+
+Score 2/10. The marker and hands fell from first to fourth. What it names:
+
+1. The ground: cracked tiles of dirt, a glossy lane like wet asphalt,
+   an even carpet of grass with a straight edge, bunkers on a hard line.
+2. The trees: thin straight trunks, sparse flat crowns, a haloed edge, a
+   brighter photographed backdrop lit from another side.
+3. Cover: clean primitives, printed speckle, rigid lathed inflatables, not
+   one paint hit on the whole field.
+4. The marker group: same place in every frame (the capture holds still),
+   a hopper of rainbow balls, the left glove an unreadable dark lump at
+   the bottom (it sits in the near blur), the gun sharper than the scene,
+   evenly lit against the sun.
+5. Camera: a uniform black border, thick sharpening halos, a soft sun with
+   no ghosts, painted scratch arcs; stiff upright rivals.
+
+Its one change to raise the score most: a used field. Bare trampled earth,
+patchy grass, litter, and paint on the ground and on every bunker.

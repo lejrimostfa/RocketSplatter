@@ -21,7 +21,9 @@ import { valueNoise } from 'infinitex/src/core/hash.js';
 
 export const BALL = 0.00865; // m, radius of a .68 calibre ball
 // The shell: centre in the marker frame and half sizes, metres.
-export const HOPPER = { x: 0, y: 0.165, z: - 0.04, rx: 0.055, ry: 0.06, rz: 0.095 };
+// On the feed neck of the generated marker (public/gear/marker.glb, top at
+// y 0.204, z -0.114): the shell's bottom sits on it.
+export const HOPPER = { x: 0, y: 0.257, z: - 0.114, rx: 0.055, ry: 0.06, rz: 0.095 };
 const WALL = 0.003;
 // The opening under the lid: 35 degrees from the top toward the player.
 const LID_AT = 35 * Math.PI / 180, LID_RADIUS = 0.03;
