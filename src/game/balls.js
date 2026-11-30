@@ -21,13 +21,14 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, normalWorld, positionWorld, cameraPosition, uniform, dot, max, mix, smoothstep, float, vec3 } from 'three/tsl';
-import { BASE, ballWidthScale, pixelsPerRadian } from './ballSize.js';
+import { BASE, BODYCAM, ballWidthScale, pixelsPerRadian } from './ballSize.js';
 import { SHAPE, wobble, across, bounceKick, splatAlong, shapeBasis } from './ballShape.js';
 
 const SHUTTER = 1 / 120, SPLATS = 24; // breaking balls drawn at once, at most
 
 // viewHeight: () => height of the picture in render pixels, for the floor on the drawn width.
-export function createBalls( { scene, ballistics, bus, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ), viewHeight = () => globalThis.innerHeight || 1080 } ) {
+// look: the floor and gain of that width ({ minPixels, nearGain }, ballSize.js). It depends on the post.
+export function createBalls( { scene, ballistics, bus, sunDir = uniform( new THREE.Vector3( 0.4, 0.8, 0.3 ).normalize() ), viewHeight = () => globalThis.innerHeight || 1080, look = BODYCAM } ) {
 
 	const pool = ballistics.projectiles, r = ballistics.params.diameter / 2, count = pool.length + SPLATS;
 	const geo = new THREE.SphereGeometry( r, 12, 8 );
@@ -92,7 +93,7 @@ export function createBalls( { scene, ballistics, bus, sunDir = uniform( new THR
 	function update( camera, dt = 0 ) {
 
 		const ppr = camera ? pixelsPerRadian( camera.fov, viewHeight() ) : 0;
-		const widthAt = () => ( camera ? ballWidthScale( p.distanceTo( camera.position ), r, ppr ) : BASE );
+		const widthAt = () => ( camera ? ballWidthScale( p.distanceTo( camera.position ), r, ppr, look ) : BASE );
 		for ( let i = 0; i < pool.length; i ++ ) {
 
 			const b = pool[ i ];

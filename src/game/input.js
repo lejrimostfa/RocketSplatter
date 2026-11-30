@@ -29,7 +29,7 @@ export const SLIDE_LATCH = 1.2; // s a slide keeps the crouch against the sprint
 
 /**
  * The three switches. `press` flips the sight, `crouchKey` is fed the state
- * of the crouch key every frame, `run` clears them all, `slide` is the
+ * of the crouch key every frame, `run` takes the marker off the sight and, outside a slide, clears the rest, `slide` is the
  * crouch key pressed during a sprint: it crouches, and for SLIDE_LATCH
  * seconds the sprint does not stand the player up. `clear` always does.
  */
@@ -68,7 +68,8 @@ export function createToggles() {
 			}
 
 		},
-		run() { if ( latch <= 0 ) clear(); },
+		// The sprint always lowers the marker. The latch only guards the crouch.
+		run() { t.aim = false; if ( latch <= 0 ) clear(); },
 		clear,
 	};
 

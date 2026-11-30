@@ -5,7 +5,7 @@
 // Event bus: none here. The mover emits its own events.
 
 import * as THREE from 'three/webgpu';
-import { uv, vec2, vec3, float, attribute, texture, mix, max, min, dot, smoothstep, normalMap } from 'three/tsl';
+import { uv, uniform, vec2, vec3, float, attribute, texture, mix, max, min, dot, smoothstep, normalMap } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
 import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
@@ -101,6 +101,13 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 	const coords = () => uv().mul( vec2( mannequin.atlasMetres[ 0 ], mannequin.atlasMetres[ 1 ] ) );
 	const [ warp, weft ] = UNIFORMS[ team ] ?? UNIFORMS.home;
 	const ix = skin ? { material: skinMaterial( skin, team ) } : createMaterial( jersey( warp, weft, seed ), { coords: coords() } );
+	// Eliminated: the outfit goes dull grey, driven by one uniform per player
+	// (0 alive, 1 out). main.js feeds it from the pose, which eases the same
+	// value into the raised marker, so a respawn fades both back. It is read
+	// before the paint goes on: a splat on a grey body keeps its own colour.
+	const tone = uniform( 0 );
+	const base = ix.material.colorNode, lum = dot( base, vec3( 0.2126, 0.7152, 0.0722 ) );
+	ix.material.colorNode = mix( base, vec3( lum.mul( 0.8 ).add( 0.07 ) ), tone.mul( 0.9 ) );
 	applyPaint( ix, layer, { coords: coords(), profile: 'fabric', mud: true, mudColor: '#4a3826' } );
 	mannequin.setMaterial( ix.material );
 	scene.add( mannequin.root );
@@ -117,7 +124,7 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 
 	const player = {
 		id, team, name, local, mover, mannequin, layer, spawn,
-		aim: { yaw: spawn.yaw, pitch: 0 }, alive: true, cooldown: 0, nearMisses: 0,
+		tone, aim: { yaw: spawn.yaw, pitch: 0 }, alive: true, cooldown: 0, nearMisses: 0,
 		eye: new THREE.Vector3(), muzzle: new THREE.Vector3(), muzzleDir: new THREE.Vector3(),
 		respawn() {
 
