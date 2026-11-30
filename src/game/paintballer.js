@@ -11,6 +11,8 @@
 //     (attribute uvTex) and each has its own texels for paint (uv);
 //   - the joints of the trunk and the legs, which the rig had put on the
 //     front of the body, go back to the middle of their limb (centreJoints);
+//   - the upper arm's weight on the back goes to the trunk, so the
+//     shoulder blade stays put when the arm turns (skinShoulders.js);
 //   - the fingers are curled, since the rig has none (skinHands.js);
 //   - every joint is fitted to the logical bone it stands for (fitSkin),
 //     and each hand is rolled so its palm faces the way the game's does;
@@ -25,6 +27,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { BONES, EYE, ARMS } from './mannequinGeometry.js';
 import { mirrorHalf, fitSkin, centreJoints, withoutBone, metresPerUV } from './skinFit.js';
 import { handFrame, curlHand } from './skinHands.js';
+import { softenShoulders } from './skinShoulders.js';
 
 const HEAD_JOINTS = [ 'Head', 'head_end', 'headfront' ];
 
@@ -39,9 +42,11 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 	const g = src.geometry, sk = src.skeleton, m4 = new THREE.Matrix4(), v = new THREE.Vector3();
 	// A joint's rest position in the mesh's own space: the inverse of its inverse bind matrix, as glTF defines it.
 	const joints = sk.bones.map( ( b, i ) => ( { name: b.name, parent: b.parent?.isBone ? b.parent.name : null, pos: v.setFromMatrixPosition( m4.copy( sk.boneInverses[ i ] ).invert() ).toArray() } ) );
-	const raw = { positions: Float32Array.from( g.attributes.position.array ), normals: Float32Array.from( g.attributes.normal.array ), uvs: g.attributes.uv.array, index: g.index.array, skinIndex: g.attributes.skinIndex.array, skinWeight: g.attributes.skinWeight.array };
+	const raw = { positions: Float32Array.from( g.attributes.position.array ), normals: Float32Array.from( g.attributes.normal.array ), uvs: g.attributes.uv.array, index: g.index.array, skinIndex: Uint16Array.from( g.attributes.skinIndex.array ), skinWeight: Float32Array.from( g.attributes.skinWeight.array ) };
 	// The rig ran the spine along the skin of the chest. The joints of the trunk, the head and the legs go back to the middle of their limb.
 	raw.joints = centreJoints( raw, joints );
+	// The upper arm's weight on the back and the chest goes to the trunk (skinShoulders.js).
+	softenShoulders( raw );
 	// The hand is modelled open and the rig has no finger: its fingers are curled here, once (skinHands.js).
 	const hand = handFrame( raw, 'Left' );
 	if ( hand ) curlHand( raw, hand );

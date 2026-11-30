@@ -454,11 +454,21 @@ describe( 'mannequin pose', () => {
 
 		}
 
-		m.pose( state(), 1, { alive: false } );
+		for ( let i = 0; i < 4; i ++ ) m.pose( state(), 1, { alive: false } ); // the elbows settle over a few frames
 		m.muzzleWorld( mp, md );
-		// Eliminated: the marker is held up at 80 degrees, with the hand above the head.
-		expect( Math.asin( md.y ) / DEG ).toBeCloseTo( 80, 0 );
-		expect( m.bones.handR.getWorldPosition( V() ).y ).toBeGreaterThan( m.bones.head.getWorldPosition( V() ).y );
+		// Eliminated: the marker is held up at 65 degrees in front of the chest,
+		// both upper arms below the horizontal, so the skin's shoulders stay round.
+		expect( Math.asin( md.y ) / DEG ).toBeCloseTo( 65, 0 );
+		for ( const k of [ 'L', 'R' ] ) {
+
+			const up = m.bones[ 'lowerArm' + k ].getWorldPosition( V() ).sub( m.bones[ 'upperArm' + k ].getWorldPosition( V() ) ).normalize();
+			expect( Math.acos( - up.y ) / DEG, k ).toBeLessThan( 70 );
+
+		}
+
+		const chest = m.bones.chest.getWorldPosition( V() ), fwd = V( - Math.sin( 0.4 ), 0, - Math.cos( 0.4 ) );
+		expect( m.bones.handL.getWorldPosition( V() ).sub( chest ).dot( fwd ) ).toBeGreaterThan( 0.2 );
+		expect( m.debug().armReachError.L ).toBeLessThan( 0.005 );
 		expect( m.dead ).toBeCloseTo( 1, 3 );
 
 	} );
