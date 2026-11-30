@@ -1,8 +1,9 @@
 # Publishes the game on GitHub Pages at every push to main.
 # The game reads Infinitex from a sibling folder (vite.config.js: ../infinitex),
-# so both are checked out side by side. Infinitex is pinned to the commit in
-# .github/infinitex-commit: a change there is a deliberate update, a change
-# in Infinitex itself does not move the site.
+# so both are checked out side by side. Infinitex is taken at its main
+# branch, as on the dev machine. A pinned commit went stale each time the game
+# started using new Infinitex code, and the build failed. So push Infinitex
+# before a game commit that needs it.
 # The build is the one checked by hand: npx vite build --base=./, so the
 # site runs from any folder. Tests are not run here: their time budgets are
 # measured on the dev machine and fail on shared runners.
@@ -31,13 +32,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: RocketSplatter
-      - name: Read the Infinitex commit
-        id: infinitex
-        run: echo "sha=$(tr -d '[:space:]' < RocketSplatter/.github/infinitex-commit)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: lejrimostfa/infinitex
-          ref: ${{ steps.infinitex.outputs.sha }}
+          ref: main
           path: infinitex
       - uses: actions/setup-node@v4
         with:
