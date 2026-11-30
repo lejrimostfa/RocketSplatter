@@ -43,11 +43,14 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // The ready hold (markerModel.js place): where the bore sits from the eye
 // (aim frame, m), its cant, pitch and yaw (rad). `ready` 0..1 is how far
 // the marker is carried there from the shoulder when not sighting. Up in
-// front of the chest, the stock turned to the right shoulder, the muzzle a
-// little left and down: so the left glove on the foregrip sits about 29
-// degrees under the gaze, inside the view, and the hopper right of centre.
-// Lower and the hands fall under the visor's rim (lookdev round-03).
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: - 0.12, readyYaw: 0.4 };
+// front of the chest, canted, so the left glove on the foregrip sits about
+// 28 degrees under the gaze, inside the view, and the hopper right of
+// centre. Lower and the hands fall under the visor's rim (lookdev
+// round-03). The bore points at what the eye looks at, 30 m out
+// (markerModel.js READY_ZERO): readyPitch and readyYaw only turn it from
+// there. They once turned it 23 degrees left and 7 down, and the marker
+// did not point at the target until sighted.
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 

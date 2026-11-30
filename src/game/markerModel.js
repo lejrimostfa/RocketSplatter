@@ -166,6 +166,8 @@ const GRIPS = { L: { turn: [ - 0.3, 1.2 ], tip: [ - 1, 0.45 ], side: 1 }, R: { t
 // That cant clears the view of the player behind the eye. Seen from
 // outside, a marker laid 66 degrees on its side looks wrong, so a body seen
 // from outside (a bot) may pass its own cant and sight point in its offsets.
+// The ready hold's bore meets the line of sight this far out: where the shot is zeroed (main.js tryFire).
+export const READY_ZERO = 30;
 const BORE = V( 0, 0.121, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 ), _at = V( 0, 0, 0 );
 // A bot's hold: canted 30 degrees, the bore 8 cm under the eye, the head
 // tipped and rolled 0.25 rad onto the stock (mannequin.js). eyeDrop goes to
@@ -266,7 +268,12 @@ export function createMarkerHold( model, arms ) {
 
 				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
 				_v.copy( _at.fromArray( f.readyAt ) ).applyQuaternion( _q2 ).add( o.eye );
-				_q2.multiply( eulerQuat( f.readyPitch ?? 0, f.readyYaw ?? 0, 0, _q ) ).multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, f.readyCant ?? 0 ) );
+				// The bore points at what the eye looks at, READY_ZERO metres out:
+				// carried beside the line of sight, it converges on it. The
+				// offsets turn it from there (0 by default).
+				const [ ax, ay, az ] = f.readyAt, far = READY_ZERO + az;
+				const yaw = Math.atan2( ax, far ) + ( f.readyYaw ?? 0 ), pitch = Math.atan2( - ay, Math.hypot( ax, far ) ) + ( f.readyPitch ?? 0 );
+				_q2.multiply( eulerQuat( pitch, yaw, 0, _q ) ).multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, f.readyCant ?? 0 ) );
 				M.q.slerp( _q2, f.ready );
 				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.ready );
 
