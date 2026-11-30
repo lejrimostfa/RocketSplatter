@@ -226,6 +226,21 @@ export function createMarkerHold( model, arms ) {
 			// (aimModel.js), minus the drop of a lowered marker.
 			eulerQuat( ( f.swayY || 0 ) - ( f.lower || 0 ), f.swayX || 0, 0, _qo );
 			M.q.multiply( _qo );
+			// At the ready (f.ready, 0..1): held up in front of the chest, the
+			// bore f.readyAt from the eye (aim frame), barely canted, the muzzle a
+			// little down. High enough that the gloves and forearms show at the
+			// bottom of the view, as in mask-camera footage, and the hopper sits
+			// further out than when sighting.
+			if ( f.ready > 0 && o.eye && f.readyAt ) {
+
+				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
+				_v.copy( _at.fromArray( f.readyAt ) ).applyQuaternion( _q2 ).add( o.eye );
+				_q2.multiply( eulerQuat( f.readyPitch ?? 0, f.readyYaw ?? 0, 0, _q ) ).multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, f.readyCant ?? 0 ) );
+				M.q.slerp( _q2, f.ready );
+				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.ready );
+
+			}
+
 			// Sighting: the marker comes up under the eye and is canted to the
 			// right, as players do, so the hopper leaves the line of sight and
 			// the eye looks along the top of the barrel. The same offsets apply

@@ -1,7 +1,8 @@
 // What is drawn of the paint a player carries: the hopper on the marker and
 // the pod in the left hand.
-// The hopper is a smoked egg lying along the barrel. Its balls are one
-// instanced mesh with room for a full load. Where each ball sits comes from
+// The hopper is a smoked egg lying along the barrel, dusty, scratched and
+// smeared (smoked()). Its balls are one instanced mesh with room for a
+// full load. Where each ball sits comes from
 // the simulation (hopperSim.js), every frame: this file only draws them.
 // Each ball is shaded by its neighbours (attribute aOcc): dark where it
 // touches the heap, lit where it faces the open. That is the contact shadow
@@ -15,7 +16,8 @@
 // Event bus: none. hopper.js moves the lid and writes the balls.
 
 import * as THREE from 'three/webgpu';
-import { attribute, normalLocal, dot, float, mix } from 'three/tsl';
+import { attribute, normalLocal, dot, float, mix, positionLocal, smoothstep, vec2, vec3, color } from 'three/tsl';
+import { valueNoise } from 'infinitex/src/core/hash.js';
 
 export const BALL = 0.00865; // m, radius of a .68 calibre ball
 // The shell: centre in the marker frame and half sizes, metres.
@@ -45,11 +47,16 @@ const paintOf = ( list, id ) => list[ Math.floor( Math.abs( Math.sin( id * 12.98
 const shades = new Map(); // hex -> THREE.Color, shared
 const shade = ( hex ) => shades.get( hex ) ?? ( shades.set( hex, new THREE.Color( hex ) ), shades.get( hex ) );
 
-/** A gelatin shell: smooth, glossy, a clear coat over the pigment. Colour from the attribute aTint. */
+/**
+ * A gelatin shell: a soft sheen, not a lacquer, and a little dusty from the
+ * pod and the hopper, so the pigment reads a step duller than the paint it
+ * holds. Colour from the attribute aTint. A mirror clear coat made the load
+ * read as sweets in a jar (lookdev round-01).
+ */
 function ballMaterial( shaded ) {
 
-	const mat = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 } );
-	const tint = attribute( 'aTint', 'vec3' );
+	const mat = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.32 } );
+	const raw = attribute( 'aTint', 'vec3' ), tint = mix( vec3( dot( raw, vec3( 0.2126, 0.7152, 0.0722 ) ) ), raw, 0.78 ).mul( 0.9 );
 	if ( ! shaded ) { mat.colorNode = tint.mul( 0.8 ); return mat; }
 	const o = attribute( 'aOcc', 'vec4' );
 	const facing = dot( normalLocal.normalize(), o.xyz ).mul( 0.5 ).add( 0.5 ); // 1 toward the open, 0 toward the heap
@@ -60,7 +67,26 @@ function ballMaterial( shaded ) {
 
 }
 
-const smoked = () => new THREE.MeshStandardNodeMaterial( { color: 0x3a4654, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false } );
+// The shell: smoked clear plastic, worn the way a field wears it. Milky
+// dust settles low and in patches, fine scratches run round the egg, and a
+// smear of dried paint sits where a hit splashed it. Each one raises the
+// roughness and the opacity where it is, so the balls show through the
+// clean parts only. Coordinates: the unit sphere the shell is scaled from.
+const DUST = new THREE.Color( 0x8f8d82 ), DRIED = new THREE.Color( 0xb0612a );
+function smoked() {
+
+	const mat = new THREE.MeshStandardNodeMaterial( { color: 0x3a4654, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false } );
+	const p = positionLocal;
+	const low = smoothstep( 0.4, - 0.9, p.y );
+	const dust = smoothstep( 0.25, 0.75, valueNoise( p.xz.mul( 2.6 ).add( p.y.mul( 1.7 ) ) ) ).mul( low.mul( 0.6 ).add( 0.4 ) );
+	const scratch = smoothstep( 0.72, 0.95, valueNoise( vec2( p.y.mul( 70 ).add( p.x.mul( 9 ) ), p.z.mul( 3 ) ) ) ).mul( smoothstep( 0.4, 0.7, valueNoise( p.xz.mul( 5 ).add( 3.3 ) ) ) );
+	const smear = smoothstep( 0.62, 0.78, valueNoise( p.zy.mul( 1.4 ).add( 7.1 ) ) ).mul( smoothstep( 0.2, 0.8, p.x.negate() ) );
+	mat.colorNode = mix( mix( color( 0x3a4654 ), color( DUST ), dust.mul( 0.7 ) ), color( DRIED ), smear.mul( 0.85 ) );
+	mat.opacityNode = float( 0.34 ).add( dust.mul( 0.3 ) ).add( scratch.mul( 0.2 ) ).add( smear.mul( 0.55 ) ).min( 0.95 );
+	mat.roughnessNode = float( 0.08 ).add( dust.mul( 0.55 ) ).add( scratch.mul( 0.35 ) ).add( smear.mul( 0.45 ) ).min( 0.9 );
+	return mat;
+
+}
 const darkPlastic = () => new THREE.MeshStandardNodeMaterial( { color: 0x15171b, metalness: 0.2, roughness: 0.8 } );
 
 /** @param {{ ballColor?: number | number[], capacity?: number }} [o]  the colour, or colours, of the paint. */

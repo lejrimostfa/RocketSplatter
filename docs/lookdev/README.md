@@ -75,3 +75,51 @@ fell from second to third. What it names now:
    on a camera that has no visor, the black border, straight lines.
 
 The score is coarse: item 1 sits in every frame and caps it.
+
+## round-03 (2026-11-30, hands and marker)
+
+The critic prompt was wrong until here: it said the camera was strapped to
+the chest. It is in the mask, at the eye (bodycam.js). Corrected in
+`tools/lookdev/critic.md`. So round-03 is judged on a fairer brief.
+
+Fixed, from round-01 and round-02 item 1:
+
+- A ready hold (`bodycam.js` BODYCAM_DEFAULTS readyAt, readyCant,
+  readyPitch, readyYaw; `markerModel.js` place). The old "ready" was 35
+  percent of the way to the sight hold: under the eye, canted 66 degrees.
+  The hopper sat 29 cm from the eye and the hands 37 to 57 degrees under
+  the gaze, under the frame and the visor's rim. Now the marker is held up
+  in front of the chest, the stock turned to the right shoulder, the muzzle
+  a little left and down. Measured in frame 1: left glove 29 degrees under
+  the gaze (was 37), hopper 40 cm away (was 29). Sighting and prone holds
+  unchanged, checked in game.
+- The air bottle is carbon wrap, not brushed steel: the steel mirrored the
+  sky into a white blob under the view at the ready (`players.js`).
+- The hopper keeps its clear shell and every colour (asked for), but is
+  worn: milky dust low and in patches, fine scratches, a smear of dried
+  paint, each raising roughness and opacity (`hopperModel.js` smoked).
+  Balls have a soft sheen instead of a mirror clear coat, a step duller.
+- The player's shadow in frame 5 has no arms out: checked, it is right.
+  The sun is behind at 27 degrees and the arms hold the marker in front of
+  the chest, so the torso hides them from the sun.
+
+Score 2/10. Item 1 changed nature: no longer "no hands", now "the hands
+and marker are poor models". What it names:
+
+1. The marker is flat grey blocks, no screws, hoses, logo or wear; the
+   glove a dark lump with no fingers; the sleeve a smooth tube; the hopper
+   still reads as candy; the group sits at the same pixels in all six
+   frames (the capture holds still on purpose); lit flat against the sun.
+2. Trees: one tree repeated at even spacing, straight poles, sparse flat
+   tufts, a soft bright backdrop lit from another side.
+3. Ground and cover spotless and pasted: even grass, a repeating cracked
+   path, rigid symmetric inflatables, oversized print on the boards, no
+   paint, no contact shading.
+4. People: rivals upright in the open, same top, same pose, weak shadows.
+   It still expects arms in the player's shadow (see above: they are
+   hidden by the torso).
+5. Exposure and visor: no clipped sun core or ghosts, visor dirt only in
+   frame 4, unclipped white panels, a uniform rounded dark frame, edge blur.
+
+Next for item 1 is a better model, not a pose: a marker with real detail
+and a glove with fingers. That is asset work (pipeline-3d).
