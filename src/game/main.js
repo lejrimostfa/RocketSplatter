@@ -43,6 +43,7 @@ import { turnBody } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit, createReachTest } from './markerClearance.js';
 import { BOT_SIGHT } from './markerModel.js';
+import { createSoundLog } from '../ai/soundLog.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
 import { paintFor, PAINTS } from './teams.js';
@@ -174,7 +175,9 @@ export async function play( mode, prepared ) {
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
-	let time = 0, started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
+	let time = 0;
+	const soundLog = createSoundLog( bus, () => time ); // bus: shotFired, footstep; the bots hear them
+	let started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
 	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3(), axis = new THREE.Vector3();
 	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
 
@@ -306,14 +309,15 @@ export async function play( mode, prepared ) {
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
 		vaultHint.update( live && you.alive ? you.mover.state : { mode: 'off' }, you.mover.params );
 
-		// Bots: same mover, same marker, their own eyes.
+		// Bots: same mover, same marker, their own eyes and ears.
+		const sounds = soundLog.take();
 		for ( const { player: p, brain } of bots ) {
 
 			const s = p.mover.state;
 			const enemies = players.filter( ( o ) => o.team !== p.team ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive } ) );
 			const allies = players.filter( ( o ) => o.team === p.team && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
 			// During the scripted run the rivals stand down, so the run can finish.
-			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, selfAlive: p.alive && live && ! demo } );
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo } );
 			p.nearMisses = 0;
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
@@ -517,7 +521,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
+		bots, splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

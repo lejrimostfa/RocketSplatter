@@ -76,7 +76,9 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		const sy = Number.isFinite( self.yaw ) ? self.yaw : state.yaw;
 		const eye = { x: self.pos.x + Math.cos( sy ) * lean, y: self.pos.y + eyeH, z: self.pos.z - Math.sin( sy ) * lean };
 
-		const seen = updateMemory( memory, { world, selfId: id, eye, enemies: per.enemies, t, params: P, rng: random } );
+		// The eye sees a cone around where the bot looks (its commanded aim).
+		const look = { yaw: state.yaw, pitch: state.pitch };
+		const seen = updateMemory( memory, { world, selfId: id, eye, enemies: per.enemies, sounds: per.sounds, t, params: P, rng: random, look } );
 		modes.k.target = seen.target;
 		modes.k.known = seen.known;
 
