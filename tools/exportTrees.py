@@ -68,3 +68,6 @@ bpy.ops.export_scene.gltf(
     export_tangents=False, export_materials='EXPORT',
 )
 print('WROTE', path, f'{os.path.getsize(path) / 1e6:.1f} MB')
+# The exporter darkens the merged twig colour and alpha image: put the right one back.
+import subprocess
+subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'repackFirTwig.py'), path], check=True)

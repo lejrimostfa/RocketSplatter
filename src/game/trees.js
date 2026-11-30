@@ -11,6 +11,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
+import { abs, cameraPosition, dot, float, max, normalViewGeometry, normalWorld, positionWorld, pow, texture, uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../sim/rng.js';
 import { FIELD } from './field.js';
@@ -41,7 +42,64 @@ export function placeFirs( { seed = 31, field = FIELD, ...o } = {} ) {
 
 }
 
-export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/firs.glb`, ...layout } = {} ) {
+// Light on the needles. A crown is thousands of small cards facing every
+// way, so their own normals light it like noise: half of them face away
+// from the sun and stay dark on the sunlit side. Seen from a few metres a
+// fir is lit as one volume, a cone. So each card's normal leans toward
+// the cone's: out from the trunk and a little up (`crown`, the share).
+// Back faces keep the same normal, so a card lit on one side is lit on both.
+// Needles are thin: a part of the sunlight goes through them. A leaf passes
+// on about as much as it reflects, so `through` scales the albedo (1: the
+// same). It shows
+// when looking toward the sun, most at the rim of the crown, where light
+// crosses one layer of needles instead of the whole tree.
+export const FIR_LIGHT = { crown: 0.75, coneUp: 0.5, through: 1, lobe: 3 };
+
+/**
+ * Bends the normals of needle cards toward the crown's cone, in place.
+ * The trunk stands on the geometry's vertical axis through its bounding box
+ * centre. Pure on the attribute arrays.
+ */
+export function crownNormals( geometry, { crown = FIR_LIGHT.crown, coneUp = FIR_LIGHT.coneUp } = {} ) {
+
+	geometry.computeBoundingBox();
+	const c = geometry.boundingBox.getCenter( new THREE.Vector3() );
+	const pos = geometry.attributes.position, nor = geometry.attributes.normal;
+	const n = new THREE.Vector3(), o = new THREE.Vector3();
+	for ( let i = 0; i < pos.count; i ++ ) {
+
+		const dx = pos.getX( i ) - c.x, dz = pos.getZ( i ) - c.z, r = Math.hypot( dx, dz );
+		o.set( dx, coneUp * r, dz );
+		if ( o.lengthSq() < 1e-12 ) o.set( 0, 1, 0 );
+		o.normalize();
+		n.fromBufferAttribute( nor, i );
+		// A card facing in counts as facing out: both its sides are the same card.
+		if ( n.dot( o ) < 0 ) n.negate();
+		n.multiplyScalar( 1 - crown ).addScaledVector( o, crown ).normalize();
+		nor.setXYZ( i, n.x, n.y, n.z );
+
+	}
+
+	nor.needsUpdate = true;
+	return geometry;
+
+}
+
+// Sunlight passed through the needles toward the eye, as emitted light.
+// `sun` is the DirectionalLight. No shadow test: the rim weight stands in
+// for how much of the crown the light must cross.
+function throughLight( map, sun, { through, lobe } ) {
+
+	const radiance = uniform( new THREE.Color() ).onRenderUpdate( () => radiance.value.copy( sun.color ).multiplyScalar( sun.intensity ) );
+	const toSun = uniform( new THREE.Vector3() ).onRenderUpdate( () => toSun.value.subVectors( sun.position, sun.target.position ).normalize() );
+	const look = positionWorld.sub( cameraPosition ).normalize();
+	const forward = pow( max( dot( look, toSun ), 0 ), lobe );
+	const rim = float( 1 ).sub( abs( dot( normalWorld, look.negate() ) ) );
+	return texture( map ).rgb.mul( radiance ).mul( forward.mul( rim.mul( 0.6 ).add( 0.4 ) ).mul( through ) );
+
+}
+
+export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/firs.glb`, light = FIR_LIGHT, sun = null, ...layout } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	const spots = placeFirs( layout );
@@ -63,10 +121,20 @@ export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/fi
 
 				fixed.add( mat );
 				// Needles and dead twigs are cut out of cards. Bark is solid.
-				if ( mat.transparent || mat.alphaTest > 0 ) Object.assign( mat, { transparent: false, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, depthWrite: true } );
+				if ( mat.transparent || mat.alphaTest > 0 ) {
+
+					Object.assign( mat, { transparent: false, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, depthWrite: true } );
+					// The crown's normal on both sides of a card (FIR_LIGHT).
+					if ( light.crown > 0 ) mat.normalNode = normalViewGeometry;
+					if ( sun && light.through > 0 && mat.map ) mat.emissiveNode = throughLight( mat.map, sun, light );
+
+				}
+
 				mat.envMapIntensity = 1;
 
 			}
+
+			if ( light.crown > 0 && mat.normalNode && ! part.geometry.userData.crown ) { crownNormals( part.geometry, light ); part.geometry.userData.crown = true; }
 
 			const instances = ( list ) => {
 

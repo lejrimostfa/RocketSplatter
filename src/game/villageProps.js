@@ -24,8 +24,8 @@ import * as THREE from 'three/webgpu';
 import { uv, vec2, vec3, float, mix, smoothstep, abs, min, pow, step, fract, sin, dot, screenCoordinate, cameraPosition, positionWorld } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { valueNoise } from 'infinitex/src/core/hash.js';
-import { createAtlasBox, atlasSize } from '../geo/atlasBox.js';
-import { roundEdges } from '../geo/bevel.js';
+import { atlasSize } from '../geo/atlasBox.js';
+import { createRoundedAtlasBox } from '../geo/roundedAtlasBox.js';
 import { trimCover, copeWall, roundedBox } from './coverTrim.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
@@ -42,8 +42,8 @@ const plastic = ( color, intent, roughness = 0.45 ) => ( { family: 'plastic', in
 
 // Per kind: the matter, how paint behaves on it, metres per texel wanted,
 // the largest side of its paint layer in texels (1024 when not given), and
-// the radius its edges are rounded to (geo/bevel.js): a car is all curves.
-const KINDS = {
+// the radius its edges are rounded to (geo/roundedAtlasBox.js): a car is all curves.
+export const KINDS = {
 	house: { spec: PLASTER, profile: 'concrete', texel: 0.012, cap: 768, round: 0.03 },
 	garage: { spec: PLASTER, profile: 'concrete', texel: 0.008, round: 0.03 },
 	gardenWall: { spec: BRICK, profile: 'concrete', texel: 0.008, round: 0.02 },
@@ -260,14 +260,13 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 		if ( c.kind === 'hedge' ) { hedge( c ); continue; }
 		const K = KINDS[ c.kind ];
 		if ( ! K ) continue;
-		const [ w, h, d ] = c.size, box = createAtlasBox( w, h, d );
+		const [ w, h, d ] = c.size, box = createRoundedAtlasBox( w, h, d, { radius: K.round } );
 		const size = atlasSize( box.metres, K.texel, K.cap ?? 1024 );
 		const layer = painter.createLayer( { name: c.id, geometry: box.geometry, ...size } );
-		const coords = () => uv().mul( vec2( box.metres[ 0 ], box.metres[ 1 ] ) );
+		const coords = () => uv( 1 );
 		const ix = createMaterial( { ...K.spec, seed: seed ++ }, { coords: coords() } );
 		if ( c.kind !== 'car' && c.kind !== 'carCabin' ) wearOutdoors( ix.material, aboveGround( h / 2 ), { seed } );
 		applyPaint( ix, layer, { coords: coords(), profile: K.profile, mud: true } );
-		roundEdges( ix.material, c.size, K.round );
 		const mesh = part( group, box.geometry, ix.material, c.center.x, c.center.y, c.center.z );
 		mesh.rotation.y = c.yaw;
 		mesh.name = c.id;

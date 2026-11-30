@@ -73,13 +73,13 @@ export function moverParams( size = 1 ) {
 //         fingerprinted where the hands go, scratched
 //   dark  grips, frame, foregrip: textured black rubber, fingerprinted
 //   tank  the air bottle: brushed steel with corrosion pits and prints
-// The parts are small boxes and cylinders: their UVs span a face, so they
-// are scaled to about a hand's width of matter per face.
+// The parts are small rounded boxes and cylinders with uv in metres
+// (markerModel.js), so the matter keeps its real scale on every face.
 let markerMatters = null;
 function markerMaterials() {
 
 	if ( markerMatters ) return markerMatters;
-	const at = uv().mul( 0.22 ), make = ( preset ) => createMaterial( preset, { coords: at } ).material;
+	const at = uv(), make = ( preset ) => createMaterial( preset, { coords: at } ).material;
 	markerMatters = {
 		body: make( { family: 'plastic', intent: 'dark anodised marker housing', color: '#262b33', roughness: 0.38, blast: 0.4, blast_um: 40, scuffs: 0.2, fingerprinted: 0.6, fingerprinted_mm: 40, scratched: 0.35, scratched_mm: 30, scratched_deg: 0, seed: 11 } ),
 		dark: make( { family: 'plastic', intent: 'textured black rubber grip', color: '#15171b', roughness: 0.82, grain: 0.6, grain_um: 120, fingerprinted: 0.7, fingerprinted_mm: 35, seed: 12 } ),

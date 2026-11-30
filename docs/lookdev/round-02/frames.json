@@ -1,0 +1,44 @@
+{
+ "round": "round-02",
+ "commit": "fd88f33",
+ "dirty": true,
+ "date": "2026-11-30T18:33:40.668Z",
+ "frames": [
+  {
+   "id": "1-field-from-spawn",
+   "mode": "match",
+   "exposure": 1.346,
+   "steps": 75
+  },
+  {
+   "id": "2-bunker-close",
+   "mode": "match",
+   "exposure": 2.248,
+   "steps": 29
+  },
+  {
+   "id": "3-rival-7m",
+   "mode": "match",
+   "exposure": 1.564,
+   "steps": 24
+  },
+  {
+   "id": "4-into-the-sun",
+   "mode": "match",
+   "exposure": 1.09,
+   "steps": 30
+  },
+  {
+   "id": "5-ground-at-feet",
+   "mode": "match",
+   "exposure": 3.587,
+   "steps": 32
+  },
+  {
+   "id": "6-wall-and-panel",
+   "mode": "match",
+   "exposure": 2.147,
+   "steps": 36
+  }
+ ]
+}

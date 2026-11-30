@@ -70,9 +70,10 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	await clock.step( 'Loading the grounds and the wood' );
 	// Photographed grounds (tools/bakeGround.py). ?ground=off keeps the procedural soil and no ground beyond the nets.
 	// Real firs (tools/exportTrees.py). ?trees=off keeps the stand-ins.
+	// ?rawfirs drops the crown normals and the light through the needles (trees.js FIR_LIGHT), to compare.
 	const [ photos, firs ] = await Promise.all( [
 		query.get( 'ground' ) === 'off' ? null : loadGroundPhotos().catch( warn( 'Ground photos not loaded, the procedural soil stays.' ) ),
-		query.get( 'trees' ) === 'off' ? null : createFirs().catch( warn( 'Firs not loaded, the stand-in trees stay.' ) ),
+		query.get( 'trees' ) === 'off' ? null : createFirs( { sun: daylight.sun, ...( query.has( 'rawfirs' ) ? { light: { crown: 0, through: 0 } } : {} ) } ).catch( warn( 'Firs not loaded, the stand-in trees stay.' ) ),
 	] );
 	if ( firs ) scene.add( firs.group );
 	// The ground beyond the field and the ferns on it depend on the place:
