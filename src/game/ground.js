@@ -1,7 +1,7 @@
 // The ground of the outdoor field and its persistent state.
 //
 // One mesh, dense in the muddy lane (5 cm) and coarse elsewhere (20 cm).
-// Matter: Infinitex mud in the lane, laid over a cheap soil with
+// Matter: Infinitex trampled soil in the lane (MUD), laid over a cheap soil with
 // Infinitex's own mask and base options (the grass zone is mostly hidden
 // by blades, a full procedural matter there would be paid for nothing).
 // With `photo` (render/groundPhoto.js) that soil is a photographed grass
@@ -28,17 +28,28 @@ export const PRESS_DEPTH = 0.07; // metres at press = 1
 // The lane and its puddles as shader masks, shared with outerGround.js so
 // the lane runs on past the nets. p: world xz.
 export const laneMask = ( p ) => smoothstep( 2.0, 1.25, abs( p.x.sub( sin( p.y.mul( 0.22 ) ).mul( 1.1 ).sub( 1.0 ) ) ).add( valueNoise( p.mul( 1.7 ) ).sub( 0.5 ).mul( 0.7 ) ) );
-export const puddleMask = ( lane, p ) => lane.mul( smoothstep( 0.6, 0.7, valueNoise( p.mul( 0.5 ).add( 3.7 ) ) ) );
-// Standing water: darker, glossy, flat.
-export function wetPuddles( m, puddle ) {
+// A sunny day after a dry spell: a few small puddles left in the deepest
+// ruts, not a sheet of water. They covered a third of the lane, at a
+// roughness of 0.03, and mirrored the sky into a blue slab (lookdev round-04).
+export const puddleMask = ( lane, p ) => lane.mul( smoothstep( 0.8, 0.86, valueNoise( p.mul( 0.9 ).add( 3.7 ) ) ) );
+// The wet ring round a puddle: soil darkened by water it soaked up.
+export const soakMask = ( lane, p ) => lane.mul( smoothstep( 0.7, 0.82, valueNoise( p.mul( 0.9 ).add( 3.7 ) ) ) );
+// Standing water: darker, glossy, flat, under a muddy film that breaks the mirror.
+export function wetPuddles( m, puddle, soak = puddle ) {
 
-	m.colorNode = mix( m.colorNode, m.colorNode.mul( 0.32 ), puddle );
-	m.roughnessNode = mix( m.roughnessNode, float( 0.03 ), puddle );
+	m.colorNode = mix( m.colorNode, m.colorNode.mul( 0.55 ), soak );
+	m.roughnessNode = mix( m.roughnessNode, m.roughnessNode.mul( 0.6 ), soak );
+	m.colorNode = mix( m.colorNode, m.colorNode.mul( 0.45 ), puddle );
+	m.roughnessNode = mix( m.roughnessNode, float( 0.12 ), puddle );
 	m.normalNode = mix( m.normalNode, normalView, puddle ).normalize();
 
 }
 
-export const MUD = { family: 'ground', mode: 'mud', intent: 'wet churned mud of a paintball lane', grain_mm: 60, color: '#4a3622', color2: '#62492f', color3: '#1e150d', crack_mm: 2, curl: 0.15, wet: 0.9, roughness: 0.6, wetness: 0.5, seed: 4 };
+// The lane: soil trampled by boots, dry in the sun. Packed crumbs and
+// clods, a few stones and root fibres, low relief. It was Infinitex's
+// drying mud flat, which cracks into 3 to 10 cm polygons: the critic read
+// it as cracked tiles (lookdev round-04).
+export const MUD = { family: 'ground', mode: 'soil', intent: 'trampled dry soil of a paintball lane, packed by boots', grain_mm: 9, size_variation: 0.7, color: '#7d6649', color2: '#5e4b36', color3: '#2b2119', relief: 0.45, stones: 0.35, roots: 0.25, specks: 0.45, roughness: 0.9, wetness: 0.05, seed: 4 };
 
 // site: another dress for another place (villageProps.js villageGround):
 // { matter, mask( p ), dense: [ x0, x1 ], finish( material, p ), profile }.
@@ -103,7 +114,7 @@ export function createGround( { scene, painter, photo = null, contact = null, si
 	// Puddles: standing water in the low spots of the lane.
 	const puddle = site ? float( 0 ) : puddleMask( lane, p );
 	site?.finish?.( m, p );
-	wetPuddles( m, puddle );
+	wetPuddles( m, puddle, site ? float( 0 ) : soakMask( lane, p ) );
 
 	// Pressed ground: darker and wetter, bent, and really lower in the lane.
 	const press = texture( layer.state.texture, uv() ).b;

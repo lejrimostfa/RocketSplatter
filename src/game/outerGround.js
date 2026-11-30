@@ -19,7 +19,7 @@ import { attribute, positionWorld, normalLocal, vec3, float, mix, smoothstep, cl
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { createMaterial } from 'infinitex';
 import { FIELD, groundHeight, laneAmount, siteName } from './field.js';
-import { PRESS_DEPTH, MUD, laneMask, puddleMask, wetPuddles } from './ground.js';
+import { PRESS_DEPTH, MUD, laneMask, puddleMask, soakMask, wetPuddles } from './ground.js';
 
 export const OUTER = { reach: 130, fine: 34, sink: PRESS_DEPTH + 0.02, grass: [ 0.14, 0.18, 0.06 ], needles: [ 0.17, 0.115, 0.065 ], laneFade: 6 };
 
@@ -151,7 +151,7 @@ export function createOuterGround( { scene, photos, spots = [], sun = { x: 0, y:
 		const fade = smoothstep( float( OUTER.laneFade ), float( 0 ), p.x.abs().sub( FIELD.halfX ).max( p.y.abs().sub( FIELD.halfZ ) ) );
 		const lane = laneMask( p ).mul( fade );
 		shown = createMaterial( MUD, { coords: p, mask: lane, base: { color: material.colorNode, normal: material.normalNode, roughness: material.roughnessNode, metalness: float( 0 ) } } ).material;
-		wetPuddles( shown, puddleMask( lane, p ).mul( fade ) );
+		wetPuddles( shown, puddleMask( lane, p ).mul( fade ), soakMask( lane, p ).mul( fade ) );
 		material.dispose();
 
 	}

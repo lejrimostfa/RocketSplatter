@@ -30,6 +30,7 @@ import { createGrass } from './grass.js';
 import { createProps } from './props.js';
 import { contactTexture } from './wear.js';
 import { createMarks } from './marks.js';
+import { createFieldHistory } from './fieldHistory.js';
 import { createPlayer, CHILD } from './players.js';
 import { createBalls } from './balls.js';
 import { createBodycam } from './bodycam.js';
@@ -94,6 +95,8 @@ export async function play( mode, prepared ) {
 	if ( firs ) props.woodland.removeFromParent();
 
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
+	// A used field: old dry paint on the cover and the ground (fieldHistory.js). The match only.
+	const history = mode === 'match' && ! query.has( 'cleanfield' ) ? createFieldHistory( { bus, marks, world, colliders, colors: PAINTS } ) : null;
 
 	await step( 'Building the players' );
 	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: mode === 'village' ? CHILD : 1 } );
@@ -370,6 +373,7 @@ export async function play( mode, prepared ) {
 
 		props.update( dt );
 		if ( range ) { range.update( dt ); for ( const t of range.targets.values() ) props.poseTarget( t.id, t.x, t.tilt ); }
+		history?.update();
 		painter.update( dt );
 		paintClock.now.value = painter.time;
 		grass?.update( time );

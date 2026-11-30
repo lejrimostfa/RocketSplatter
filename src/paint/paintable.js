@@ -85,13 +85,15 @@ export class Paintable {
 	}
 
 	// A ball broke here: one stamp, a few drips on a steep smooth face, and
-	// a poke when the cover is soft.
-	splat( { rest, dirWorld, speed, color, seed = 1, scale = 1 } ) {
+	// a poke when the cover is soft. age (s) > 0: old paint, stamped dry.
+	splat( { rest, dirWorld, speed, color, seed = 1, scale = 1, age = 0 } ) {
 
 		const S = SURFACES[ this.surface ] ?? SURFACES.plywood;
 		const dir = this.toLocalDir( dirWorld );
 		const spec = splatSpec( { point: rest.point, normal: rest.normal, dir, speed, seed, color, profile: S, scale } );
+		spec.age = age;
 		this.painter.enqueue( this.layer, spec, 0 );
+		if ( age > 0 ) return; // old paint: dry, its drips ran long ago
 		const down = this.toLocalDir( DOWN );
 		const along = down.clone().addScaledVector( rest.normal, - down.dot( rest.normal ) );
 		const steep = along.length();

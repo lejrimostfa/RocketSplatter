@@ -161,3 +161,38 @@ Score 2/10. The marker and hands fell from first to fourth. What it names:
 
 Its one change to raise the score most: a used field. Bare trampled earth,
 patchy grass, litter, and paint on the ground and on every bunker.
+
+## round-05 (2026-11-30, the ground)
+
+Fixed, from round-04 items 1 and 3:
+
+- The lane was Infinitex's drying mud flat, which cracks into 3 to 10 cm
+  polygons: read as cracked tiles. It is now trampled dry soil (`ground.js`
+  MUD, mode soil): packed crumbs, stones, root fibres, low relief, light
+  brown.
+- Puddles covered a third of the lane at a roughness of 0.03 and mirrored
+  the sky into a blue slab. Now a few small ones in the deepest ruts, at
+  0.12, with a ring of soaked soil round them (`puddleMask`, `soakMask`).
+- A used field (`fieldHistory.js`): 650 old shots are simulated at load,
+  from both halves toward the cover along the world's own ray cast, and
+  stamped dry through `marks.stampImpact` (age 600 s, no drips, no sound,
+  no score). Life size, colours weathered toward a dusty beige. Again
+  after each round reset. The match only; `?cleanfield` turns it off.
+
+Score 2/10. The cracked tiles and the blue slab are gone from the critique
+(the lane now reads "smooth brown"). The old paint went straight to first:
+
+1. Paint: in frame 5, close to the ground, the old splats on the dirt read
+   40 to 80 cm wide, flat, clean edged, in many bright colours; whole
+   grass tufts tinted; the same shapes repeat. It asks for many small
+   hits, soaked into the dirt, in one or two faded colours.
+2. Cover: perfect boxes with one speckle pattern, smooth fluted
+   inflatables with milky highlights, a hard line at the ground.
+3. Marker: same spot in every frame (on purpose), the candy hopper, the
+   hopper blurred while the body is sharp, a smooth green sleeve.
+4. Ground: an even grass carpet, a crisp lane edge, an empty plane past
+   the fence.
+5. Trees and background, the net nearly invisible, the sun into the visor.
+
+Next for item 1: old splats on the ground smaller and soaked (darker,
+toward the soil), fewer on the grass, two or three colours of old paint.

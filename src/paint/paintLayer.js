@@ -152,7 +152,9 @@ export class Painter {
 	enqueue( layer, spec, priority = 0 ) {
 
 		spec.priority = priority;
-		spec.time = this.time;
+		// spec.age (s): paint that broke that long ago, so it shows dry. 0.25 s is
+		// the oldest time the state keeps apart from 'never painted' (0).
+		spec.time = spec.age > 0 ? Math.max( 0.25, this.time - spec.age ) : this.time;
 		const q = layer.queue;
 		if ( q.length >= this.budget.maxQueue ) {
 

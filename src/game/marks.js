@@ -45,67 +45,72 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 
 	const flat = ( p ) => new THREE.Vector3( p.x, 0, p.z );
 
-	const offs = [
-		bus.on( 'paintballImpact', ( e ) => {
+	// An impact into the layers. age (s): how long ago it broke, 0 for now.
+	// Old paint (fieldHistory.js) is stamped dry and runs no drips. e.scale
+	// (optional) scales the splat drawn.
+	function stampImpact( e, age = 0 ) {
 
-			d.set( e.velocity.x, e.velocity.y, e.velocity.z ).normalize();
-			v.set( e.point.x, e.point.y, e.point.z );
-			const target = e.colliderId ? paintables[ e.colliderId ] : null;
-			if ( e.outcome !== 'break' ) {
+		d.set( e.velocity.x, e.velocity.y, e.velocity.z ).normalize();
+		v.set( e.point.x, e.point.y, e.point.z );
+		const target = e.colliderId ? paintables[ e.colliderId ] : null;
+		if ( e.outcome !== 'break' ) {
 
-				if ( target?.deformer ) target.deformer.poke( target.mesh.worldToLocal( v.clone() ), target.toLocalDir( d ), Math.min( 1, e.speed / 90 ) );
-				return;
+			if ( target?.deformer ) target.deformer.poke( target.mesh.worldToLocal( v.clone() ), target.toLocalDir( d ), Math.min( 1, e.speed / 90 ) );
+			return;
 
-			}
+		}
 
-			// A soapy ball deposits nothing: it washes a patch (SPLAT!).
-			if ( e.kind === 'soap' ) {
+		// A soapy ball deposits nothing: it washes a patch (SPLAT!).
+		if ( e.kind === 'soap' ) {
 
-				stats.washes ++;
-				if ( e.playerId ) {
-
-					const P = players.get( e.playerId ), rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
-					if ( rest ) painter.enqueue( P.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH * 0.6, seed: e.seed } ) );
-
-				} else if ( e.colliderId === 'ground' ) painter.enqueue( groundLayer, washSpec( { point: flat( e.point ), normal: UP, radius: WASH, seed: e.seed } ) );
-				else if ( target ) {
-
-					const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
-					const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
-					painter.enqueue( target.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH, seed: e.seed } ) );
-
-				}
-
-				return;
-
-			}
-
-			const color = new THREE.Color( e.color );
-			stats.splats ++;
+			stats.washes ++;
 			if ( e.playerId ) {
 
-				const P = players.get( e.playerId );
-				const rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
-				if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: SPLASH.body * settings.size } ) );
-				return;
+				const P = players.get( e.playerId ), rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
+				if ( rest ) painter.enqueue( P.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH * 0.6, seed: e.seed } ) );
+
+			} else if ( e.colliderId === 'ground' ) painter.enqueue( groundLayer, washSpec( { point: flat( e.point ), normal: UP, radius: WASH, seed: e.seed } ) );
+			else if ( target ) {
+
+				const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
+				const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
+				painter.enqueue( target.layer, washSpec( { point: rest.point, normal: rest.normal, radius: WASH, seed: e.seed } ) );
 
 			}
 
-			if ( e.colliderId === 'ground' ) {
+			return;
 
-				painter.enqueue( groundLayer, splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: SPLASH.ground * settings.size } ) );
-				return;
+		}
 
-			}
+		const color = new THREE.Color( e.color );
+		if ( ! age ) stats.splats ++;
+		if ( e.playerId ) {
 
-			if ( ! target ) return;
-			// The simulation hit a primitive. The exact point on the drawn,
-			// possibly bent mesh comes from a short cast along the path.
-			const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
-			const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
-			target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed, scale: SPLASH.cover * settings.size } );
+			const P = players.get( e.playerId );
+			const rest = P?.mannequin.restFromWorld( e.bodyPart, v, d );
+			if ( rest ) painter.enqueue( P.layer, splatSpec( { point: rest.point, normal: rest.normal, dir: rest.dir, speed: e.speed, seed: e.seed, color, profile: SURFACES.fabric, scale: SPLASH.body * settings.size } ) );
+			return;
 
-		} ),
+		}
+
+		if ( e.colliderId === 'ground' ) {
+
+			painter.enqueue( groundLayer, Object.assign( splatSpec( { point: flat( e.point ), normal: UP, dir: d, speed: e.speed, seed: e.seed, color, profile: SURFACES[ e.surface ] ?? SURFACES.soil, scale: SPLASH.ground * settings.size * ( e.scale ?? 1 ) } ), { age } ) );
+			return;
+
+		}
+
+		if ( ! target ) return;
+		// The simulation hit a primitive. The exact point on the drawn,
+		// possibly bent mesh comes from a short cast along the path.
+		const hit = target.castWorld( a.copy( v ).addScaledVector( d, - 0.6 ), b.copy( v ).addScaledVector( d, 0.6 ) );
+		const rest = hit ? hit.rest : { point: target.mesh.worldToLocal( v.clone() ), normal: target.toLocalDir( new THREE.Vector3( e.normal.x, e.normal.y, e.normal.z ) ) };
+		target.splat( { rest, dirWorld: d, speed: e.speed, color, seed: e.seed, scale: SPLASH.cover * settings.size * ( e.scale ?? 1 ), age } );
+
+	}
+
+	const offs = [
+		bus.on( 'paintballImpact', ( e ) => stampImpact( e ) ),
 
 		bus.on( 'footstep', ( e ) => {
 
@@ -194,6 +199,6 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 		} ),
 	];
 
-	return { addPlayer, players, stats, settings, dispose: () => offs.forEach( ( off ) => off() ) };
+	return { addPlayer, stampImpact, players, stats, settings, dispose: () => offs.forEach( ( off ) => off() ) };
 
 }
