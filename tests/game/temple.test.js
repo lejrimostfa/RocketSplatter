@@ -71,7 +71,8 @@ describe( 'the temple as data', () => {
 			// Half widths of the openings: 6 degrees for an alcove, 4 for the vestibule. A body is 0.3 m wide.
 			const off = Math.min( ...[ 0, 26, 78, - 26, - 78 ].map( ( a ) => Math.abs( d - a ) - ( a ? 6 : 4 ) ) );
 			if ( off >= 1 ) expect( blockedAt( d, HALL.R + 0.1 ), `${d} degrees` ).toBe( true );
-			else if ( off <= - 1.5 ) expect( blockedAt( d, HALL.R + 0.5 ), `${d} degrees` ).toBe( false );
+			// A body steps into an alcove's mouth. The statue stands further in (templeFrame.js STATUES).
+			else if ( off <= - 1.5 ) expect( blockedAt( d, HALL.R + 0.1 ), `${d} degrees` ).toBe( false );
 
 		}
 
@@ -81,10 +82,26 @@ describe( 'the temple as data', () => {
 
 	} );
 
-	it( 'gives the bots cover behind columns, piers and urns only', () => {
+	it( 'gives the bots cover behind columns, piers, urns and statues only', () => {
 
 		const cover = colliders.filter( ( c ) => c.kind === 'arch' && c.cover ).map( ( c ) => c.part );
-		expect( new Set( cover ) ).toEqual( new Set( [ 'column', 'pier', 'urn' ] ) );
+		expect( new Set( cover ) ).toEqual( new Set( [ 'column', 'pier', 'urn', 'statue' ] ) );
+
+	} );
+
+	it( 'stands a collider on each of the four statues, so a ball stops and paints there', () => {
+
+		const statues = colliders.filter( ( c ) => c.part === 'statue' );
+		expect( statues.length ).toBe( 4 );
+		for ( const c of statues ) expect( c.height ).toBeGreaterThan( 4 );
+
+	} );
+
+	it( 'lets a walker vault the bunkers sunk in the gallery basin, from the floor round it', () => {
+
+		const sunk = colliders.filter( ( c ) => c.kind === 'bunker' && c.center.y + c.height <= P.vaultMaxHeight );
+		expect( sunk.map( ( c ) => c.id ).sort() ).toEqual( [ 'galleryBunkerA', 'galleryBunkerB' ] );
+		for ( const c of sunk ) { expect( c.vaultable ).toBe( true ); expect( c.botVault ).toBe( false ); }
 
 	} );
 

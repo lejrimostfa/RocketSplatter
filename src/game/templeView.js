@@ -18,7 +18,7 @@
 // Players: the rooms' materials see only their own lights (lightsNode), so a
 // hemisphere light reaches the players alone, where the bake does not.
 //
-// createTempleView( { scene, painter, colliders, renderer, post, query } ) -> { groundLayer, paintables, update( camera, dt ), baths, gallery }
+// createTempleView( { scene, painter, colliders, renderer, post, query } ) -> { groundLayer, paintables, update( camera, dt ), warm( camera ), baths, gallery }
 // Event bus: none. marks.js reads groundLayer and paintables.
 
 import * as THREE from 'three/webgpu';
@@ -38,8 +38,8 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 	const paint = createTemplePaint( { painter, colliders } );
 	const here = createCorridor( { cap: 'end' } ), there = createCorridor( { origin: GALLERY_AT, cap: 'start' } );
 	here.doors.set( 1 ); there.doors.set( 1 );
-	const baths = await buildBathsRoom( { renderer, params: query, extra: here, stored: bathsLight, prepare: paint.prepare( 'baths' ) } );
-	const gallery = await buildGalleryRoom( { renderer, params: query, extra: there, stored: galleryLight, prepare: paint.prepare( 'gallery' ), origin: GALLERY_AT } );
+	const baths = await buildBathsRoom( { renderer, params: query, extra: here, stored: bathsLight, prepare: query.has( 'nopaint' ) ? null : paint.prepare( 'baths' ) } );
+	const gallery = await buildGalleryRoom( { renderer, params: query, extra: there, stored: galleryLight, prepare: query.has( 'nopaint' ) ? null : paint.prepare( 'gallery' ), origin: GALLERY_AT } );
 	scene.add( baths.group, gallery.group );
 	if ( post.ix?.scenePass ) baths.sceneDepth.set( post.ix.scenePass.renderTarget.depthTexture );
 
@@ -101,7 +101,30 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 
 	}
 
-	return { groundLayer: paint.groundLayer, paintables: paint.paintables(), update, baths, gallery, get lit() { return baths.lit && gallery.lit; } };
+	// Before the first frame (main.js, behind the loading screen): each room lit, then drawn through the
+	// post from its warm-up points and its preset views, so the shaders and the passes the game will use
+	// are built now. compileAsync alone misses them: it compiles without the post's outputs (normals,
+	// velocity), and a hidden room is not drawn at all. Without this the first seconds lagged.
+	async function warm( camera ) {
+
+		const pos = camera.position.clone(), quat = camera.quaternion.clone(), idle = () => renderer.backend.device?.queue.onSubmittedWorkDone();
+		const draw = async ( room ) => { camera.updateMatrixWorld(); room.frame( clock, 1 / 60, camera, scene ); post.render(); await idle(); };
+		for ( const room of order ) {
+
+			shown = null; show( room );
+			for ( const r of order ) r.group.visible = r === room;
+			for ( let i = 0; i < 600 && ! room.lit; i ++ ) await draw( room );
+			const points = [ ...room.warm.map( ( [ from, to ] ) => [ from, to ?? from.clone().add( new THREE.Vector3( 0, 0, - 1 ) ) ] ), ...Object.values( room.views ).map( ( v ) => [ new THREE.Vector3( ...v.pos ), new THREE.Vector3( ...v.look ) ] ) ];
+			for ( const [ from, to ] of points ) { camera.position.copy( from ); camera.lookAt( to ); await draw( room ); }
+
+		}
+
+		camera.position.copy( pos ); camera.quaternion.copy( quat ); camera.updateMatrixWorld();
+		shown = null;
+
+	}
+
+	return { groundLayer: paint.groundLayer, paintables: paint.paintables(), update, warm, baths, gallery, get lit() { return baths.lit && gallery.lit; } };
 
 }
 

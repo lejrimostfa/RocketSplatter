@@ -103,6 +103,8 @@ export async function play( mode, prepared ) {
 	}
 
 	const templeView = temple ? await ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders, renderer, post, query } ) : null;
+	// Each team's start on the floor, and a beam over the rivals' base when a round starts (templeBases.js).
+	const templeBases = temple ? ( await import( './templeBases.js' ) ).createTempleBases( { scene, bus, spawns: SPAWNS, groundHeight: ( x, z ) => groundAt( x, z ).y } ) : null;
 	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
 	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
 	const props = createProps( { scene, painter, colliders, nets: ! street && ! temple } );
@@ -245,6 +247,7 @@ export async function play( mode, prepared ) {
 	function frame( dt ) {
 
 		templeView?.update( camera, dt );
+		templeBases?.update( dt );
 
 		if ( innerWidth === 0 || innerHeight === 0 ) return;
 		time += dt;
@@ -498,6 +501,8 @@ export async function play( mode, prepared ) {
 	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
 	await step( `Compiling shaders (${ stage.backend })` );
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
+	// The temple's rooms are lit and drawn once from their own views, still behind the curtain (templeView.js warm).
+	if ( templeView && ! query.has( 'nowarm' ) ) { await step( 'Lighting the temple' ); await templeView.warm( camera ); }
 	await step( 'First frame' );
 	frame( 1 / 60 );
 	lap( null );

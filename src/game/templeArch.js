@@ -32,7 +32,7 @@
 //
 // Event bus: none.
 
-import { CORRIDOR, COLUMNS, DEG, DOOR, HALL, NICHES, PIERS, ROOM, STUB, URNS, VESTIBULE, corridorAt, fromGallery, line } from './templeFrame.js';
+import { CORRIDOR, COLUMNS, DEG, DOOR, HALL, NICHES, PIERS, ROOM, STATUES, STUB, URNS, VESTIBULE, corridorAt, fromGallery, line } from './templeFrame.js';
 import { ramp } from './templeRamp.js';
 
 const T = 0.6; // wall thickness
@@ -121,6 +121,9 @@ function baths( out ) {
 
 	// Bronze urns on stone plinths, 1 m off the wall.
 	URNS.forEach( ( a, i ) => cyl( out, `baths.urn.${i}`, room, 'urn', ( R - 1 ) * Math.sin( a ), ( R - 1 ) * Math.cos( a ), 0.6, 0, 2.86, { cover: true } ) );
+	// The statues in the alcoves, on their drums (infinitex thermes/statues.js, sizes read from the models).
+	// A ball stops on them and paints them (templePaint.js), a walker goes round.
+	for ( const s of STATUES ) for ( const d of s.at ) cyl( out, `baths.statue.${d}`, room, 'statue', s.r * Math.sin( d * DEG ), s.r * Math.cos( d * DEG ), s.radius, 0, s.top, { cover: true } );
 
 	// The pool: its curb, the ledge under the water, the fountain.
 	ring( out, 'baths.curb', room, 'curb', POOL_CURB.inner, POOL_CURB.outer, 0, 2 * Math.PI, 10 * DEG, - HALL.poolDepth, POOL_CURB.top, { vaultable: true, botVault: false, vaultMin: POOL_CURB.vaultMin } );

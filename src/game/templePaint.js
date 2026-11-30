@@ -10,7 +10,8 @@
 //            room's world (infinitex temple/corridor.js): both copies stand
 //            at the same place and share their layers.
 //   high     (HIGH) out of reach of a ball worth painting: left as built.
-// Statues, paintings, water, glass, the tank: not painted.
+//   statues  each statue and its drum, a layer each on their own UVs.
+// Paintings, water, glass, the tank: not painted.
 //
 // createTemplePaint( { painter, colliders } ) -> { groundLayer, prepare( room ), paintables( colliders ), texels }
 // Event bus: none. marks.js reads groundLayer and the paintables.
@@ -28,6 +29,26 @@ const HIGH = new Set( [ 'upper', 'dome', 'capitals', 'architrave', 'cornice', 'g
 const FLOOR = new Set( [ 'floor', 'pool', 'steps', 'basin', 'corridorFloor', 'corridorRunner' ] );
 const TEXEL = 0.05; // m, paint on walls: 3 cm cost 250 MB of layers, 5 cm about a third
 const FLOOR_TEXEL = 0.025;
+const FILL = 0.6; // share of the UV square a generated model's atlas covers
+
+// Area of a mesh's surface in the world, m2.
+function surfaceArea( geometry, matrix ) {
+
+	const P = geometry.attributes.position, idx = geometry.index?.array, n = idx ? idx.length : P.count;
+	const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+	let sum = 0;
+	for ( let t = 0; t < n; t += 3 ) {
+
+		a.fromBufferAttribute( P, idx ? idx[ t ] : t ).applyMatrix4( matrix );
+		b.fromBufferAttribute( P, idx ? idx[ t + 1 ] : t + 1 ).applyMatrix4( matrix );
+		c.fromBufferAttribute( P, idx ? idx[ t + 2 ] : t + 2 ).applyMatrix4( matrix );
+		sum += b.sub( a ).cross( c.sub( a ) ).length() / 2;
+
+	}
+
+	return sum;
+
+}
 
 // applyPaint mixes over the material's colour node: a plain material (no infinitex matter) has none, its colour is the default.
 function colored( m ) {
@@ -69,6 +90,7 @@ export function createTemplePaint( { painter, colliders } ) {
 
 		return ( mesh, { name, kind } ) => {
 
+			if ( kind === 'statue' ) return statue( mesh );
 			if ( kind !== 'part' || ! mesh.geometry.attributes.uv || HIGH.has( name ) ) return;
 			const own = name.startsWith( 'corridor' ) && name !== 'corridor' ? 'corridor' : room;
 			if ( FLOOR.has( name ) ) {
@@ -112,6 +134,26 @@ export function createTemplePaint( { painter, colliders } ) {
 			if ( first ) members[ own ].push( new Paintable( { name: key, mesh, layer, painter, surface: 'stone' } ) );
 
 		};
+
+	}
+
+	// A statue or its drum (infinitex thermes/statues.js): its own UVs are unique (the model's atlas, a
+	// cylinder's wrap), so they carry the layer as they are. The texel is the surface's area spread over
+	// the share of the square the atlas fills (FILL). Each copy has its own geometry and its own layer.
+	function statue( mesh ) {
+
+		const geometry = mesh.geometry;
+		if ( ! geometry.attributes.uv ) return;
+		mesh.updateMatrixWorld( true );
+		const area = surfaceArea( geometry, mesh.matrixWorld ), side = Math.sqrt( area / FILL );
+		const big = geometry.index ? geometry.index.count > 3000 : geometry.attributes.position.count > 3000;
+		const size = big ? 512 : 256, key = 'baths:statue' + members.baths.filter( ( p ) => p.name.startsWith( 'baths:statue' ) ).length;
+		const layer = painter.createLayer( { name: key, geometry, width: size, height: size, texelM: side / size } );
+		texels += size * size;
+		const m = colored( cloneMatter( mesh.material ) );
+		applyPaint( { material: m }, layer, { coords: uv().mul( side ), profile: 'concrete', uvNode: uv() } );
+		mesh.material = m;
+		members.baths.push( new Paintable( { name: key, mesh, layer, painter, surface: 'stone' } ) );
 
 	}
 

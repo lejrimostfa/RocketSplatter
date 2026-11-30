@@ -24,6 +24,14 @@ export const NICHES = [
 export const COLUMNS = [ 13, 39, 65, - 13, - 39, - 65 ].map( ( d ) => d * DEG );
 export const PIERS = [ WINDOW.from - 2.5 * DEG, WINDOW.to + 2.5 * DEG ];
 export const URNS = [ 44, 60, - 44, - 60 ].map( ( d ) => d * DEG );
+// The statues (infinitex thermes/statues.js STATUE_BAYS): bays in degrees, distance from the hall's middle,
+// a radius and a top in metres, read from the models as built (nereid 3.8 m on a 0.8 m drum, dolphins 3.2 m
+// on 0.9 m). The radius is the body of the group: the dolphins' fins reach 0.98 m, but there the demo's
+// walker passes (tests/game/templeSource.test.js), so a ball there flies on to the wall behind.
+export const STATUES = [
+	{ name: 'nereid', at: [ 26, - 26 ], r: HALL.R + 1.5, radius: 0.75, top: 4.6 },
+	{ name: 'dolphins', at: [ 78, - 78 ], r: HALL.R + 1.5, radius: 0.85, top: 4.1 },
+];
 // The pool's water (fountain.js WATER). Its floor is at - HALL.poolDepth.
 export const POOL_WATER = - 0.18;
 // A point of the baths' wall: angle a from +Z towards +X, radius r.

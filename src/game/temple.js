@@ -82,7 +82,18 @@ export const TEMPLE_SPAWNS = {
 /** The colliders of the temple: its architecture (kind 'arch'), then the cover. */
 export function buildTempleColliders() {
 
-	return [ ...buildArchColliders(), ...TEMPLE_LAYOUT.map( ( o ) => ( { ...propCollider( o, groundHeight( o.x, o.z ) ), room: zoneOfProp( o ) } ) ) ];
+	return [ ...buildArchColliders(), ...TEMPLE_LAYOUT.map( ( o ) => sunken( { ...propCollider( o, groundHeight( o.x, o.z ) ), room: zoneOfProp( o ) } ) ) ];
+
+}
+
+// A bunker standing in the gallery's basin shows 0.8 m above the floor round it: low enough to vault
+// from there (sim/moveVault.js measures the rise from the feet, so from inside the basin it stays too tall).
+// The bots do not vault it: their routes go round (ai/waypoints.js).
+const SUNKEN_TOP = 1.25; // m above the floor (y 0), the walker's vaultMaxHeight
+function sunken( c ) {
+
+	if ( c.type === 'cyl' && c.kind === 'bunker' && c.center.y + c.height <= SUNKEN_TOP ) Object.assign( c, { vaultable: true, botVault: false } );
+	return c;
 
 }
 
