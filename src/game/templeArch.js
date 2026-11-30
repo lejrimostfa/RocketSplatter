@@ -12,9 +12,11 @@
 //             up the oculus or past the pyramid falls back between the walls.
 //   corridor  low rooms get a ceiling: the U, the vestibule, the alcoves
 //             and the gallery's stub. A ball cannot leave through the vault.
-//   pool      the curb is a vaultable ring. It is drawn 0.3 m high, its
-//             collider is 0.46 m: a vault needs 0.45 m (movementParams.js),
-//             and a 0.3 m wall would stop a walker with no way over it.
+//   pool      the curb is a vaultable ring. It is drawn 0.3 m high (the
+//             infinitex geometry, kept as it is so its stored light still
+//             loads). Its collider is 0.32 m: just above a step (stepUp
+//             0.3), so it stops a walker. A vault needs 0.45 m
+//             (movementParams.js): the curb sets its own minimum, vaultMin.
 //             Its inner face runs down to the pool's floor. Under the water
 //             a ledge 0.6 m high runs round the inside (POOL_LEDGE): a vault
 //             from the hall lands on it, and it is the way out (a climb
@@ -35,7 +37,7 @@ import { ramp } from './templeRamp.js';
 
 const T = 0.6; // wall thickness
 export const WALL_TOP = { baths: HALL.crown, corridor: CORRIDOR.crown + 0.5, gallery: 40 };
-export const POOL_CURB = { inner: HALL.pool, outer: HALL.pool + 0.5, top: 0.46, drawn: 0.3 };
+export const POOL_CURB = { inner: HALL.pool, outer: HALL.pool + 0.5, top: 0.32, drawn: 0.3, vaultMin: 0.3 };
 export const POOL_LEDGE = { inner: HALL.pool - 0.7, outer: HALL.pool, top: - 0.6 };
 
 // A box: middle (x, z), yaw, half extents across (hx, local x) and along (hz, local z), from y0 to y1.
@@ -121,7 +123,7 @@ function baths( out ) {
 	URNS.forEach( ( a, i ) => cyl( out, `baths.urn.${i}`, room, 'urn', ( R - 1 ) * Math.sin( a ), ( R - 1 ) * Math.cos( a ), 0.6, 0, 2.86, { cover: true } ) );
 
 	// The pool: its curb, the ledge under the water, the fountain.
-	ring( out, 'baths.curb', room, 'curb', POOL_CURB.inner, POOL_CURB.outer, 0, 2 * Math.PI, 10 * DEG, - HALL.poolDepth, POOL_CURB.top, { vaultable: true, botVault: false } );
+	ring( out, 'baths.curb', room, 'curb', POOL_CURB.inner, POOL_CURB.outer, 0, 2 * Math.PI, 10 * DEG, - HALL.poolDepth, POOL_CURB.top, { vaultable: true, botVault: false, vaultMin: POOL_CURB.vaultMin } );
 	ring( out, 'baths.ledge', room, 'ledge', POOL_LEDGE.inner, POOL_LEDGE.outer, 0, 2 * Math.PI, 15 * DEG, - HALL.poolDepth, POOL_LEDGE.top, { walkable: true } );
 	const floor = - HALL.poolDepth;
 	cyl( out, 'baths.fountain.plinth', room, 'fountain', 0, 0, 1.45, floor, floor + 1.32 );

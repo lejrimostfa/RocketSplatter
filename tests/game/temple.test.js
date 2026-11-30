@@ -178,7 +178,8 @@ describe( 'the pool', () => {
 			expect( c.walkable ).toBeFalsy();
 			expect( c.botVault ).toBe( false );
 			// From the hall floor and from the ledge: within the vault's heights.
-			expect( top( c ) ).toBeGreaterThanOrEqual( P.vaultMinHeight );
+			expect( top( c ) ).toBeGreaterThanOrEqual( c.vaultMin ?? P.vaultMinHeight );
+			expect( top( c ) ).toBeGreaterThan( P.stepUp );
 			expect( top( c ) - POOL_LEDGE.top ).toBeLessThanOrEqual( P.vaultMaxHeight );
 			expect( bottom( c ) ).toBeLessThanOrEqual( - HALL.poolDepth );
 

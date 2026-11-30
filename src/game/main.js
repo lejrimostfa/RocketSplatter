@@ -67,7 +67,9 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
  */
 export async function play( mode, prepared ) {
 
-	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock: boot } = prepared;
+	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, clock: boot } = prepared;
+	// The temple draws through the infinitex demo's post (templePost.js), every other place through the bodycam post.
+	let post = prepared.post;
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
 
 	// Simulation.
@@ -91,7 +93,16 @@ export async function play( mode, prepared ) {
 	const contact = temple ? null : contactTexture( colliders );
 	const street = mode === 'village' ? await import( './villageProps.js' ) : null;
 	// The temple has its own floors and walls (templeView.js), no grass, no wood around it.
-	const templeView = temple ? ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders } ) : null;
+	// Its light is the rooms' own (each room's sun, baked light and reflections): the day's sun, sky, haze and environment go.
+	if ( temple ) {
+
+		post = ( await import( './templePost.js' ) ).createTemplePost( { renderer, scene, camera, base: prepared.post } );
+		daylight.sun.removeFromParent();
+		scene.environment = null; scene.fogNode = null;
+
+	}
+
+	const templeView = temple ? await ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders, renderer, post, query } ) : null;
 	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
 	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
 	const props = createProps( { scene, painter, colliders, nets: ! street && ! temple } );
@@ -233,7 +244,7 @@ export async function play( mode, prepared ) {
 
 	function frame( dt ) {
 
-		templeView?.update( camera.position );
+		templeView?.update( camera, dt );
 
 		if ( innerWidth === 0 || innerHeight === 0 ) return;
 		time += dt;
@@ -446,7 +457,7 @@ export async function play( mode, prepared ) {
 	if ( post.light.aoNode ) fCam.add( post.light.uniforms.ao, 'value', 0, 1.5, 0.01 ).name( 'ambient occlusion' );
 	if ( post.light.options.blur ) fCam.add( post.light.uniforms.shutter, 'value', 0, 1, 0.01 ).name( 'motion blur (shutter)' );
 	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
-	if ( daylight.photo ) sunHeight.disable(); // the picture of the sky fixes it
+	if ( daylight.photo || temple ) sunHeight.disable(); // the picture of the sky fixes it; the temple's rooms have their own sun
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
@@ -499,7 +510,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) post.render( 0 ); else frame( dt ); } );
 
 	window.game = {
-		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin,
+		splat, bus, world, rules, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

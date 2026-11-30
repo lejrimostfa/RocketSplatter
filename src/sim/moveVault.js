@@ -38,7 +38,8 @@ export function tryVault( ctx, auto = false ) {
 	if ( hit.tIn - p.radius > ( auto ? p.vaultAutoReach : p.vaultReach ) ) return false;
 	const top = spanOf( hit.c )[ 1 ];
 	const rise = top - s.pos.y;
-	if ( rise < p.vaultMinHeight || rise > p.vaultMaxHeight ) return false;
+	// A low ring a walker cannot step onto (the temple's pool curb) sets its own lower bound: vaultMin.
+	if ( rise < ( hit.c.vaultMin ?? p.vaultMinHeight ) || rise > p.vaultMaxHeight ) return false;
 
 	const dist = Math.max( hit.tOut, 0 ) + p.radius + p.vaultLandMargin;
 	const tx = s.pos.x + dx * dist, tz = s.pos.z + dz * dist;

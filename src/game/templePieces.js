@@ -1,6 +1,5 @@
-// Small pieces of the temple's picture (templeView.js): the pool's ledge,
-// a part's floor split from its walls, and the paintable that stands for
-// every collider of a room. Event bus: none.
+// Small pieces of the temple's picture (templeView.js): the pool's ledge
+// and the paintable that stands for every collider of a room. Event bus: none.
 
 import * as THREE from 'three/webgpu';
 import { merge, surface } from 'infinitex/demo/thermes/building.js';
@@ -15,24 +14,6 @@ export function poolLedge() {
 		surface( 128, 2, ( u, v ) => { const [ x, z ] = ring( u, r0 ); return new THREE.Vector3( x, floor + ( top - floor ) * v, z ); }, { face: new THREE.Vector3( 0, - 0.9, 0 ) } ),
 	];
 	return merge( g );
-
-}
-
-// The triangles of a part that lie on the floor (flat, at y 0), apart from the rest.
-export function splitFloor( geometry ) {
-
-	const P = geometry.attributes.position, idx = geometry.index.array, floor = [], rest = [];
-	const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-	for ( let t = 0; t < idx.length; t += 3 ) {
-
-		a.fromBufferAttribute( P, idx[ t ] ); b.fromBufferAttribute( P, idx[ t + 1 ] ); c.fromBufferAttribute( P, idx[ t + 2 ] );
-		n.subVectors( b, a ).cross( c.clone().sub( a ) ).normalize();
-		( Math.max( a.y, b.y, c.y ) < 0.02 && Math.abs( n.y ) > 0.9 ? floor : rest ).push( idx[ t ], idx[ t + 1 ], idx[ t + 2 ] );
-
-	}
-
-	const part = ( list ) => { const g = geometry.clone(); g.setIndex( list ); return g; };
-	return { floor: part( floor ), rest: part( rest ) };
 
 }
 

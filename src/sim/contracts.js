@@ -30,6 +30,7 @@
  *   default p.passableDrag (0.6)
  * @property {boolean} [cover]      false: the bots take no cover behind it (a wall of a building)
  * @property {boolean} [botVault]   false: the bots never vault it (the temple's pool curb)
+ * @property {number} [vaultMin]    lowest rise a vault takes over it, m (default movementParams vaultMinHeight)
  *
  * A vertical cylinder. `center` is the centre of its base.
  * @typedef {Object} CylCollider

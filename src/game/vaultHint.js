@@ -21,7 +21,7 @@ export function vaultAhead( world, byId, state, p, id ) {
 	const c = hit && ! hit.playerId ? byId.get( hit.colliderId ) : null;
 	if ( ! c?.vaultable ) return null;
 	const rise = c.center.y + c.half.y - state.pos.y;
-	return rise >= p.vaultMinHeight && rise <= p.vaultMaxHeight ? c : null;
+	return rise >= ( c.vaultMin ?? p.vaultMinHeight ) && rise <= p.vaultMaxHeight ? c : null;
 
 }
 
