@@ -8,7 +8,11 @@
 // enters the stamp, only the rest pose does.
 //
 // Two passes per stamp:
-//   colour  rgb = pigment, blended "over" with a wide mask
+//   colour  rgb = pigment, blended "over" with a wide mask; a = where paint
+//           has ever been (MAX). A ball breaking on paint already there mixes
+//           with it: the pass reads a copy of the layer taken just before
+//           (`under`, the Painter makes it) and mixes the two pigments the
+//           way paints mix, subtractively (kmMix): yellow on blue gives green
 //   state   r = time of the deposit, g = mud, b = how deep the ground was
 //           pressed, a = coverage, blended with MAX
 // A wash (soap) is one pass instead: it lowers coverage and mud, with MIN.
@@ -22,13 +26,40 @@
 // Event bus: none. The Painter (paintLayer.js) drives these uniforms.
 
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, uniformArray, vec2, vec4, float, positionGeometry, normalGeometry, uv, instanceIndex,
-	atan, sin, cos, floor, fract, max, clamp, smoothstep, step, mix, If } from 'three/tsl';
+import { Fn, uniform, uniformArray, vec2, vec4, float, positionGeometry, normalGeometry, uv, instanceIndex, texture,
+	atan, sin, cos, floor, fract, max, clamp, smoothstep, step, mix, sqrt, If } from 'three/tsl';
 
 export const MAX_DROPS = 10;
+export const SCRATCH = 2048; // texels: the largest paint layer
 const RAYS = 13;
 const JITTER = [ [ 0, 0 ], [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ];
 export const JITTER_COUNT = JITTER.length;
+
+// Two paints mixed the way pigments mix (Kubelka-Munk, one layer per channel):
+// each reflectance R is turned into its absorption over scattering
+// K/S = (1 - R)^2 / 2R, the two are averaged with weight t, and the result
+// turned back into a reflectance. Light is taken away twice, so yellow and
+// blue give green, not the grey an average of the colours gives.
+export function kmMix( a, b, t ) {
+
+	const ks = ( R ) => { const r = R.clamp( 0.02, 1 ); return float( 1 ).sub( r ).pow( 2 ).div( r.mul( 2 ) ); };
+	const k = mix( ks( a ), ks( b ), t );
+	return k.add( 1 ).sub( sqrt( k.mul( k ).add( k.mul( 2 ) ) ) );
+
+}
+
+// Same, on the CPU, for tests: a, b as [ r, g, b ] in 0..1.
+export function kmMixRGB( a, b, t ) {
+
+	return a.map( ( x, i ) => {
+
+		const ks = ( R ) => { const r = Math.min( 1, Math.max( 0.02, R ) ); return ( 1 - r ) ** 2 / ( 2 * r ); };
+		const k = ks( x ) * ( 1 - t ) + ks( b[ i ] ) * t;
+		return 1 + k - Math.sqrt( k * k + 2 * k );
+
+	} );
+
+}
 
 export function createStamp() {
 
@@ -53,7 +84,18 @@ export function createStamp() {
 		texel: uniform( new THREE.Vector2() ), // one texel in clip units
 		drops: uniformArray( Array.from( { length: MAX_DROPS }, () => new THREE.Vector4() ) ), // x, y in the frame, radius
 		jitter: uniformArray( JITTER.map( ( j ) => new THREE.Vector2( j[ 0 ], j[ 1 ] ) ) ),
+		// 1: a new splat mixes with the paint under it, as equal amounts of
+		// the two (kmMix at 0.5); 0: it covers it (drip steps).
+		blend: uniform( 0 ),
 	};
+	// The layer's colour as it was before this stamp: the Painter copies the
+	// layer into the corner of this one target (SCRATCH square) before each
+	// mixing stamp. One texture for every layer: swapping the texture of a
+	// compiled material did not reach its bindings, and the mix read nothing.
+	const scratch = new THREE.RenderTarget( SCRATCH, SCRATCH, { depthBuffer: false, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } );
+	scratch.texture.colorSpace = THREE.NoColorSpace;
+	u.underScale = uniform( new THREE.Vector2( 1, 1 ) ); // layer size / SCRATCH
+	const under = texture( scratch.texture );
 
 	// Every texel of the layer runs this, so the shape is only evaluated
 	// inside `reach`: a real branch, the rest of the atlas costs a distance.
@@ -122,13 +164,21 @@ export function createStamp() {
 
 	// Pigment. The mask is wider than the outline, so the thresholded edge
 	// never shows a texel of the old colour. Alpha of the target is kept.
+	// Its alpha keeps the largest mask ever drawn: where there is paint to mix with.
 	const colorMaterial = new THREE.NodeMaterial();
 	Object.assign( colorMaterial, base, {
 		blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-		blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+		blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
 	} );
 	colorMaterial.vertexNode = vertex();
-	colorMaterial.fragmentNode = Fn( () => vec4( u.color, smoothstep( 0.06, 0.28, coverage() ).mul( u.paint ) ) )();
+	colorMaterial.fragmentNode = Fn( () => {
+
+		const mask = smoothstep( 0.06, 0.28, coverage() ).mul( u.paint );
+		const old = under.sample( uv().mul( u.underScale ) ).level( 0 );
+		const rgb = mix( u.color, kmMix( old.rgb, u.color, 0.5 ), old.a.mul( u.blend ) );
+		return vec4( rgb, mask );
+
+	} )();
 
 	const stateMaterial = new THREE.NodeMaterial();
 	Object.assign( stateMaterial, base, {
@@ -159,7 +209,7 @@ export function createStamp() {
 
 	} )();
 
-	return { uniforms: u, colorMaterial, stateMaterial, washMaterial };
+	return { uniforms: u, scratch, colorMaterial, stateMaterial, washMaterial };
 
 }
 

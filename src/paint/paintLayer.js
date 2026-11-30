@@ -17,7 +17,7 @@
 // It emits nothing; stats() is polled by the HUD.
 
 import * as THREE from 'three/webgpu';
-import { createStamp, JITTER_COUNT, MAX_DROPS, dotSpec, mulberry } from './stamp.js';
+import { createStamp, JITTER_COUNT, MAX_DROPS, SCRATCH, dotSpec, mulberry } from './stamp.js';
 
 const DRIP_SLOW = 0.55; // 1/s, how fast a running drip loses its speed on a common face
 
@@ -32,6 +32,7 @@ export const PAINT_BUDGET = {
 	maxDrips: 24,
 	dripStep: 0.004, // metres between two stamps of a running drip
 	mipEvery: 3, // frames a layer waits between two mip rebuilds
+	mix: 1, // 1: a splat mixes with the paint under it as pigments do (stamp.js kmMix); 0: it covers it
 };
 
 export class PaintLayer {
@@ -191,17 +192,21 @@ export class Painter {
 		this.frame ++;
 		this.#runDrips( dt );
 		this.#flush();
-		// Mips are rebuilt by hand, one texture of one layer per frame at
-		// most: rebuilding the chains after each stamp cost more than the
-		// stamps, and all of them in one frame made a visible spike.
+		// Mips are rebuilt by hand, one layer per frame at most: rebuilding the
+		// chains after each stamp cost more than the stamps, and all of them
+		// in one frame made a visible spike.
 		for ( const l of this.layers ) {
 
 			if ( l.mipsDirty === 0 || this.frame - l.mipFrame < this.budget.mipEvery ) continue;
-			// 3: both stale. Colour first, state on a later frame.
-			const rt = l.mipsDirty & 1 ? l.color : l.state;
-			this.renderer.backend.generateMipmaps( rt.texture );
-			l.mipsDirty &= rt === l.color ? 2 : 1;
-			if ( l.mipsDirty === 0 ) l.mipFrame = this.frame;
+			// Colour and state together: the display reads both through the
+			// same mips (applyPaint.js). Rebuilt on different frames, a far
+			// pixel saw the new colour over the old coverage, or the reverse,
+			// and with the camera's subpixel jitter fresh paint flickered until
+			// the second one caught up (it never did while shots kept coming).
+			if ( l.mipsDirty & 1 ) this.renderer.backend.generateMipmaps( l.color.texture );
+			if ( l.mipsDirty & 2 ) this.renderer.backend.generateMipmaps( l.state.texture );
+			l.mipsDirty = 0;
+			l.mipFrame = this.frame;
 			break;
 
 		}
@@ -295,7 +300,16 @@ export class Painter {
 				if ( s.wash ) this.#draw( meshes.wash, layer.state );
 				else {
 
-					if ( s.paint > 0 ) this.#draw( meshes.color, layer.color );
+					if ( s.paint > 0 ) {
+
+						// A splat mixes with the paint under it: it reads a copy of the
+						// layer taken now (stamp.js under). Drip steps only cover.
+						const mixes = s.priority === 0 && this.budget.mix > 0 && layer.width <= SCRATCH && layer.height <= SCRATCH;
+						u.blend.value = mixes ? this.budget.mix : 0;
+						if ( mixes ) { r.copyTextureToTexture( layer.color.texture, this.stamp.scratch.texture ); u.underScale.value.set( layer.width / SCRATCH, layer.height / SCRATCH ); }
+						this.#draw( meshes.color, layer.color );
+
+					}
 					this.#draw( meshes.state, layer.state );
 
 				}

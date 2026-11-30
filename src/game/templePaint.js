@@ -18,7 +18,7 @@
 // Event bus: none. marks.js reads groundLayer and the paintables.
 
 import * as THREE from 'three/webgpu';
-import { attribute, materialColor, positionWorld, smoothstep, texture, uv, vec2 } from 'three/tsl';
+import { abs, attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, materialColor, max, positionView, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uv, vec2, vec4 } from 'three/tsl';
 import { cloneMatter } from 'infinitex/demo/temple/roomkit.js';
 import { Paintable } from '../paint/paintable.js';
 import { applyPaint } from '../paint/applyPaint.js';
@@ -33,6 +33,42 @@ const FLOOR_TEXEL = 0.025;
 const GLASS_TEXEL = 0.03; // m, the aquarium's glass: 64 m by 20 m
 const GLASS_LIGHT = 0.3; // the paint on the glass, unlit, at the hall's exposure (2.6)
 const FILL = 0.6; // share of the UV square a generated model's atlas covers
+
+// Paint on the aquarium's glass, seen against the light of the tank. A
+// splat on glass is a blob: thick at its heart, thin at its rim, standing
+// a millimetre or two proud of the pane. So:
+//   colour  light passes through it (Beer-Lambert): the thin rim is light
+//           and clear, the heart deep and darker, more saturated
+//   opacity the rim lets the tank through, the heart hardly
+//   relief  a normal from the thickness (surface gradient, screen
+//           derivatives: the twin has no tangents), lit by the hall from
+//           above and in front: a highlight on the swell while it is wet,
+//           a sheen along the rim when it is dry
+// m: the unlit twin material; cov: the stored coverage (0.5 on the outline);
+// wet: 0..1 from applyPaint.
+export const GLASS_PAINT = { light: GLASS_LIGHT, thick: 1.6e-3, depth: 1.7, shine: 0.9, sheen: 0.22 };
+function glassPaint( m, cov, wet, P = GLASS_PAINT ) {
+
+	const body = smoothstep( 0.45, 0.95, cov );
+	// Through the film: a thin rim keeps most of the light, the heart filters it hard.
+	const pigment = m.colorNode.max( 0.004 );
+	const through = pow( pigment, body.mul( P.depth ).add( 0.45 ) );
+	// Relief: the film's height in metres, its slope seen from the camera.
+	const h = smoothstep( 0.4, 0.92, cov ).mul( P.thick );
+	const dpx = dFdx( positionView ), dpy = dFdy( positionView );
+	const n0 = cross( dpx, dpy ).normalize();
+	const rx = cross( dpy, n0 ), ry = cross( n0, dpx );
+	const grad = rx.mul( dFdx( h ) ).add( ry.mul( dFdy( h ) ) ).div( dot( dpx, rx ) );
+	const n = n0.sub( grad ).normalize();
+	const v = positionViewDirection;
+	// The hall's light: from high in front (the dome and the lamps over the floor).
+	const L = cameraViewMatrix.mul( vec4( 0, 0.85, 0, 0 ) ).xyz.add( v.mul( 0.55 ) ).normalize();
+	const spec = pow( max( dot( reflect( L.negate(), n ), v ), 0 ), 60 ).mul( wet.mul( P.shine ).add( 0.08 ) );
+	const rim = pow( float( 1 ).sub( abs( dot( n, v ) ) ), 3 ).mul( P.sheen );
+	m.colorNode = through.mul( P.light ).add( spec ).add( rim.mul( 0.5 ) );
+	m.opacityNode = smoothstep( 0.3, 0.6, cov ).mul( body.mul( 0.35 ).add( 0.62 ) ).add( spec ).min( 1 );
+
+}
 
 // Area of a mesh's surface in the world, m2.
 function surfaceArea( geometry, matrix ) {
@@ -181,14 +217,14 @@ export function createTemplePaint( { painter, colliders } ) {
 		const layer = painter.createLayer( { name: 'baths:glass', geometry: stamp, ...size } );
 		texels += size.width * size.height;
 		// Unlit: the hall's sun does not reach the glass and the twin has no baked light, so a lit film was
-		// black. The pigment is shown at the light the tank gives it from behind (GLASS_LIGHT).
+		// black. The pigment is shown at the light the tank gives it from behind (GLASS_LIGHT), and its
+		// volume is shaded here (glassPaint): it read as flat cut-out colour.
 		const m = new THREE.MeshBasicNodeMaterial( { color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } );
 		// The base is the pigment itself: where the coverage is partial (the spatter's dots) a black base made dark dots.
 		const at = uv().div( vec2( u1, v1 ) );
 		m.colorNode = texture( layer.color.texture, at ).rgb;
-		applyPaint( { material: m }, layer, { coords: uv(), profile: 'glass', uvNode: at } );
-		m.colorNode = m.colorNode.mul( GLASS_LIGHT );
-		m.opacityNode = smoothstep( 0.3, 0.6, texture( layer.state.texture, at ).a );
+		const { wet } = applyPaint( { material: m }, layer, { coords: uv(), profile: 'glass', uvNode: at } );
+		glassPaint( m, texture( layer.state.texture, at ).a, wet );
 		const twin = new THREE.Mesh( geometry, m );
 		twin.name = 'glass paint';
 		twin.renderOrder = 2;
