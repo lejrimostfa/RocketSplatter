@@ -7,6 +7,7 @@
 // crosses it. A climb is a vault with kind 'climb': same state.vault, same
 // `vaultStarted` and `vaultEnded` events, so the body and the camera follow.
 // No minimum speed: below the vault speed the climb goes where the view looks.
+// Where only a crouch fits on the top, the body lands crouched.
 
 import { spanOf, capsuleBlocked, nearestAhead } from './moveShape.js';
 import { supportAt } from './world-support.js';
@@ -36,13 +37,21 @@ export function tryClimb( ctx, auto = false ) {
 	// whose top is level with it counts: a ring or a row of boxes is one top.
 	const held = supportAt( world, to.x, to.z, top + p.stepUp );
 	if ( held.colliderId !== hit.c.id && ( held.colliderId === null || Math.abs( held.y - top ) > 1e-6 ) ) return false;
-	if ( capsuleBlocked( world, to, p.height.stand, p, p.headroom.stand ) ) return false;
+	// No room to stand there but room to crouch (a top under a slab, the temple's fountain under its bowl):
+	// the climb lands crouched, and the posture stays down while the slab is over the head (moveSupport.js fitPosture).
+	let duck = false;
+	if ( capsuleBlocked( world, to, p.height.stand, p, p.headroom.stand ) ) {
+
+		if ( capsuleBlocked( world, to, p.height.crouch, p, p.headroom.crouch ) ) return false;
+		duck = true;
+
+	}
 
 	// Arc height so the feet clear the near edge. The climb lasts at least rise / climbSpeed.
 	const f = Math.min( 0.95, Math.max( 0.05, hit.tIn / dist ) );
 	const lift = Math.max( 0, ( top + p.vaultClear - ( s.pos.y + rise * f ) ) / bump( f ) );
 	const dur = Math.max( dist / Math.max( sp, p.vaultArcSpeed ), rise / p.climbSpeed );
 	const exit = Math.min( sp * p.vaultExit, p.climbExit );
-	return startArc( ctx, hit, to, { kind: 'climb', dx, dz, top, rise, lift, dur, speed: sp, exit } );
+	return startArc( ctx, hit, to, { kind: 'climb', dx, dz, top, rise, lift, dur, speed: sp, exit, duck } );
 
 }

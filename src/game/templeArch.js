@@ -129,9 +129,10 @@ function baths( out ) {
 	ring( out, 'baths.curb', room, 'curb', POOL_CURB.inner, POOL_CURB.outer, 0, 2 * Math.PI, 10 * DEG, - HALL.poolDepth, POOL_CURB.top, { vaultable: true, botVault: false, vaultMin: POOL_CURB.vaultMin } );
 	ring( out, 'baths.ledge', room, 'ledge', POOL_LEDGE.inner, POOL_LEDGE.outer, 0, 2 * Math.PI, 15 * DEG, - HALL.poolDepth, POOL_LEDGE.top, { walkable: true } );
 	const floor = - HALL.poolDepth;
-	cyl( out, 'baths.fountain.plinth', room, 'fountain', 0, 0, 1.45, floor, floor + 1.32 );
+	// The plinth is climbed from the pool's floor (1.32 m, under climbMax), crouched under the bowl: the bowl is a ceiling.
+	cyl( out, 'baths.fountain.plinth', room, 'fountain', 0, 0, 1.45, floor, floor + 1.32, { walkable: true } );
 	cyl( out, 'baths.fountain.stem', room, 'fountain', 0, 0, 0.45, floor + 1.32, floor + 5.4 );
-	cyl( out, 'baths.fountain.bowl', room, 'fountain', 0, 0, 2.1, floor + 2.9, floor + 3.38 );
+	cyl( out, 'baths.fountain.bowl', room, 'fountain', 0, 0, 2.1, floor + 2.9, floor + 3.38, { walkable: true } );
 	cyl( out, 'baths.fountain.cup', room, 'fountain', 0, 0, 1.0, floor + 4.45, floor + 4.7 );
 
 }

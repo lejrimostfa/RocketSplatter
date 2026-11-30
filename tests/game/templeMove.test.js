@@ -68,6 +68,21 @@ describe( 'the pool, walked', () => {
 
 	} );
 
+	it( 'climbs from the pool\'s floor onto the fountain\'s plinth, crouched under the bowl', () => {
+
+		// In the pool, 2 m south of the fountain, facing it (yaw 0 looks along -Z).
+		const b = body( { x: 0, y: - 1.2, z: 2 }, 0 );
+		run( b.mover, 0.6, { ...IDLE, moveZ: 0.5 } );
+		expect( vaultOnce( b, 0 ) ).toBe( true );
+		expect( b.log[ 0 ] ).toMatchObject( { type: 'vaultStarted', kind: 'climb' } );
+		expect( b.s.pos.y ).toBeCloseTo( - 1.2 + 1.32, 6 );
+		// Standing up is wanted, but the bowl holds the body down.
+		run( b.mover, 0.5, IDLE );
+		expect( b.s.posture ).toBe( 'crouch' );
+		expect( b.s.postureBlocked ).toBe( 'stand' );
+
+	} );
+
 	it( 'stops a walker at the curb: it is no step', () => {
 
 		const b = body( { x: 0, y: 0, z: 11 }, 0 );

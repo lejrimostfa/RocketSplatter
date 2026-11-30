@@ -1,7 +1,7 @@
 // Keyboard and mouse to one MoveInput per frame.
 // Keys are read by physical position (event.code), so the same hand shape
 // works on AZERTY and QWERTY: the WASD cluster is ZQSD on a French board.
-//   move  W A S D        sprint  Shift       crouch  C (press)
+//   walk  W A S D        run  Shift held     crouch  C (press)
 //   prone C held 1 s   lean  Q, E    slide   C while sprinting (or Alt, F)
 //   vault, climb, jump  Space    fire  left mouse    wipe the visor  V
 //   sight along the marker  right mouse or G (press)
@@ -23,6 +23,7 @@
 // Free mouse: share of the view on each side that keeps the head turning,
 // and the turn rates at the very edge, rad/s.
 const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
+const WALK = 0.5; // share of a full stick a key gives without Shift: the walk (movementParams.js walkInput)
 
 export const PRONE_HOLD = 1; // s the crouch key is held to lie down
 export const SLIDE_LATCH = 1.2; // s a slide keeps the crouch against the sprint key
@@ -158,6 +159,8 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 			// Space climbs or vaults what is ahead, else it jumps. A sprint vaults by itself.
 			vault: hit( 'Space' ), jump: true, autoVault: true,
 		};
+		// Keys alone walk (sim/moveGait.js: a stick at walkInput is a walk, 2.4 m/s). Shift held runs.
+		if ( ! sprint ) { move.moveX *= WALK; move.moveZ *= WALK; }
 		// The crouch key during a sprint is a slide. Else a press and a
 		// release inside one frame still count as a press.
 		// C only: Ctrl with a movement key is a browser shortcut (Ctrl + W closes the tab).
