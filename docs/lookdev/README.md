@@ -36,3 +36,42 @@ clear hopper with balls of every colour was asked for (any ball colour,
 the colour of the ball consumed). The mask border is the visor, which the
 critic was told sits in front of the eyes, not the camera. These need the
 user's call before a fix.
+
+## round-02 (2026-11-30, the firs)
+
+Fixed, from round-01 item 2:
+
+- The needle texture was 3.5 times too dark. Blender's glTF exporter
+  linearised the colour twice when it merged colour and alpha into one
+  image: sRGB (25, 21, 8) on average where the photo is (87, 79, 50). The
+  bark images were fine. `tools/repackFirTwig.py` rebuilds that image from
+  the source and `exportTrees.py` now runs it after each export.
+- Needle cards are lit as one cone (`trees.js` crownNormals, FIR_LIGHT):
+  normals lean out from the trunk and up, the same on both sides of a card.
+- Sunlight passes through the needles toward the eye when looking at the
+  sun, most at the rim of the crown (`trees.js` throughLight). One extra
+  texture sample per needle pixel. `?rawfirs` turns both off to compare.
+
+Measured with a fixed exposure: crowns went from near black to olive green
+in front light, and glow green at the rim against the sun.
+
+Score 2/10. The critic no longer names black crowns or missing glow. Trees
+fell from second to third. What it names now:
+
+1. No hands, forearms or marker body; a clear hopper of candy-coloured
+   balls; a shadow with hanging arms; rivals stiff, maskless, upright.
+2. The ground: a lane like lacquer, soil as even cracked cells, an even
+   carpet of grass with hard edges, motion smear on the grass in frame 5,
+   no paint, shells, prints or ruts.
+3. The trees: thin straight trunks of even width at even spacing, sparse
+   tufts, a soft photographed backdrop of another colour and sharpness,
+   an empty plane beyond the fence.
+4. The bunkers: exact boxes with a printed speckle, a flat yellow cap,
+   rigid ribbed inflatables with white glitter, no seams or tie-downs, a
+   clean line at the ground, thin panels standing unsupported.
+5. Light and lens: the sun a soft white cloud, the backlit trees "stay
+   green" where it expects near black against the sun (round-01 asked for
+   glowing rims: the glow may now be too even inside the crown), scratches
+   on a camera that has no visor, the black border, straight lines.
+
+The score is coarse: item 1 sits in every frame and caps it.
