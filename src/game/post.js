@@ -23,7 +23,8 @@
 // coordinates, and calls focusAt() with the distance the view points at.
 
 import * as THREE from 'three/webgpu';
-import { pass, screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
+import { createScenePass } from '../render/scenePass.js';
+import { screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
 import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
@@ -54,12 +55,12 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	};
 
 	const pipeline = new THREE.RenderPipeline( renderer );
-	const scenePass = pass( scene, camera );
-	const sceneTex = scenePass.getTextureNode( 'output' );
+	// The scene with its ambient occlusion and anti-aliasing (render/scenePass.js).
+	const light = createScenePass( { scene, camera, options: settings.scenePass } );
+	const { sceneTex, depthTex } = light;
 
 	// The lens: distortion, fringes, edge softness and depth of field.
 	const c = screenUV.sub( 0.5 );
-	const depthTex = scenePass.getTextureNode( 'depth' );
 	const lens = lensColour( { sceneTex, depthTex, toViewZ: ( d ) => perspectiveDepthToViewZ( d, u.near, u.far ), uv: screenUV, u } );
 	const { uvd, r2 } = lens;
 	let col = sensorDetail( { col: lens.col, centre: lens.centre, around: lens.around, sharpness: lens.sharpness, u } );
@@ -198,7 +199,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	}
 
 	return {
-		pipeline, uniforms: u, settings: S, render, toScreen,
+		pipeline, uniforms: u, settings: S, render, toScreen, light,
 		// The lens in one number. Returns the preset, for the field of view.
 		setLens( lens ) { S.lens = lens; const L = lensPreset( lens ); S.distortion = L.distortion; return L; },
 		// Distance in metres the view points at. The lens settles on it.

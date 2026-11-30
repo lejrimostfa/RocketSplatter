@@ -427,6 +427,7 @@ export async function play( mode, prepared ) {
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
+	if ( post.light.aoNode ) fCam.add( post.light.uniforms.ao, 'value', 0, 1.5, 0.01 ).name( 'ambient occlusion' );
 	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
 	if ( daylight.photo ) sunHeight.disable(); // the picture of the sky fixes it
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
