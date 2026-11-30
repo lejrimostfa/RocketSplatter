@@ -461,7 +461,7 @@ export async function play( mode, prepared ) {
 	fCam.add( post.settings, 'lens', 0, 1, 0.01 ).name( 'lens (wide to fisheye)' ).onChange( ( v ) => { bodycam.settings.fov = post.setLens( v ).fov; } );
 	fCam.add( bodycam.settings, 'fov', 55, 110, 1 ).listen();
 	fCam.add( bodycam.settings, 'aimFov', 30, 70, 1 ).name( 'fov when sighting' );
-	fCam.add( bodycam.settings, 'ready', 0, 0.8, 0.01 ).name( 'marker held up (ready)' );
+	fCam.add( bodycam.settings, 'ready', 0, 1, 0.01 ).name( 'marker at the ready (0: shoulder)' );
 	fCam.add( post.settings, 'distortion', 0, 1, 0.01 ).name( 'lens distortion' ).listen();
 	fCam.add( post.settings, 'dof', 0, 2, 0.01 ).name( 'depth of field' );
 	fCam.add( post.settings, 'veil', 0, 3, 0.01 ).name( 'highlight veil' );

@@ -85,15 +85,44 @@ function headMesh( skin, body ) {
  *   tubes, on the same bones. Each of its joints rides the logical bone it
  *   stands for, with its fit as bind matrix.
  */
+// A glove on the hand bone of side k. skin.glove = { object, d, palm }: the
+// mesh of a left glove and its axes (wrist to fist, out of the palm) in its
+// own frame. The right one is its mirror. The bone's rest frame is the
+// arm's (ARMS: all rest rotations are identity), so the glove's axes are
+// turned onto ARMS[ k ].d and ARMS[ k ].palm.
+function gloveFor( glove, k ) {
+
+	const g = new THREE.Group(), m = glove.object.clone(), x = k === 'L' ? 1 : - 1;
+	m.scale.x *= x;
+	m.traverse( ( o ) => { if ( o.isMesh ) { o.castShadow = o.receiveShadow = true; } } );
+	g.add( m );
+	const d = glove.d.clone(), palm = glove.palm.clone();
+	d.x *= x; palm.x *= x;
+	aimQuaternion( d, palm, ARMS[ k ].d, ARMS[ k ].palm, g.quaternion );
+	if ( glove.offset ) g.position.copy( glove.offset[ k ] );
+	g.name = 'glove' + k;
+	return g;
+
+}
+
 export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS, skin = null } = {} ) {
 
 	const tubes = buildMannequinGeometry( { hideHead } ), { segments } = tubes;
 	let { geometry, atlasMetres, anchors } = tubes;
 	if ( skin ) {
 
-		// First person: the same surface without the head's triangles.
+		// First person: the same surface without the head's triangles. With
+		// gloves, without the hands too. The attributes are shared.
 		geometry = skin.geometry;
-		if ( hideHead ) { geometry = skin.geometry.clone(); geometry.setIndex( new THREE.BufferAttribute( skin.headlessIndex, 1 ) ); }
+		const index = skin.glove ? ( hideHead ? skin.headlessHandlessIndex : skin.handlessIndex ) : hideHead ? skin.headlessIndex : null;
+		if ( index ) {
+
+			geometry = new THREE.BufferGeometry();
+			for ( const [ k, a ] of Object.entries( skin.geometry.attributes ) ) geometry.setAttribute( k, a );
+			geometry.setIndex( new THREE.BufferAttribute( index, 1 ) );
+			geometry.boundingBox = skin.geometry.boundingBox; geometry.boundingSphere = skin.geometry.boundingSphere;
+
+		}
 		atlasMetres = skin.atlasMetres;
 
 	}
@@ -130,6 +159,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	if ( skin ) anchors = skinAnchors( skin, anchors );
 	const marker = markerModel.object, hold = createMarkerHold( markerModel, ARMS );
 	bones.handR.add( marker );
+	if ( skin?.glove ) for ( const k of [ 'L', 'R' ] ) bones[ 'hand' + k ].add( gloveFor( skin.glove, k ) );
 	// The pod rides in the left hand. hopper.js shows it during a reload.
 	const podObject = markerModel.pod?.object;
 	if ( podObject ) { bones.handL.add( podObject ); podObject.position.copy( hold.pod.position ); podObject.quaternion.copy( hold.pod.quaternion ); }

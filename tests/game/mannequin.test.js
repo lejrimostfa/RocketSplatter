@@ -523,7 +523,7 @@ describe( 'marker model', () => {
 	it( 'has its muzzle on the barrel axis ahead of both grips', () => {
 
 		const mk = createMarkerModel();
-		expect( mk.muzzle.position.z ).toBeCloseTo( - 0.53, 2 );
+		expect( mk.muzzle.position.z ).toBeCloseTo( - 0.571, 2 ); // the generated marker (tools/exportGear.py)
 		expect( mk.gripR.position.length() ).toBe( 0 );
 		expect( mk.gripL.position.z ).toBeLessThan( mk.gripR.position.z );
 		expect( mk.butt.position.z ).toBeGreaterThan( 0.3 );

@@ -62,6 +62,7 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 	geometry.computeBoundingBox(); geometry.computeBoundingSphere();
 
 	const head = HEAD_JOINTS.map( ( n ) => joints.findIndex( ( j ) => j.name === n ) ).filter( ( i ) => i >= 0 );
+	const hands = fit.fit.map( ( j, i ) => j.bone === 'handL' || j.bone === 'handR' ? i : - 1 ).filter( ( i ) => i >= 0 );
 	// The paint atlas holds the two halves side by side, so a unit of U is twice the metres of a unit of V.
 	const metres = metresPerUV( fit.positions, half.uvs, half.index );
 	const mat = src.material;
@@ -69,6 +70,9 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 	return {
 		geometry, fit: fit.fit, limbRatio: fit.limbRatio, scale: fit.scale,
 		headlessIndex: withoutBone( half.index, half.skinIndex, half.skinWeight, head ),
+		// Without the hands, for gloves (mannequin.js gloves): the joints fitted to the hand bones.
+		handlessIndex: withoutBone( half.index, half.skinIndex, half.skinWeight, hands ),
+		headlessHandlessIndex: withoutBone( half.index, half.skinIndex, half.skinWeight, [ ...head, ...hands ] ),
 		atlasMetres: [ 2 * metres, metres ],
 		bvh: new MeshBVH( geometry ),
 		textures: { map: mat.map, normalMap: mat.normalMap, roughnessMap: mat.roughnessMap, metalnessMap: mat.metalnessMap },

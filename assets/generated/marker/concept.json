@@ -1,0 +1,21 @@
+{
+ "model": "gpt-image-2.5-flare",
+ "prompt": "Product photo of one modern electronic speedball paintball marker, three-quarter view from the front right, barrel pointing to the left and slightly toward the viewer. No hopper: a bare black feed neck sits on top of the body. A carbon fibre wrapped compressed air bottle forms the stock at the back, with a regulator. Matte black anodised aluminium body with milled grooves and small hex screws, a short ported barrel, black rubber grip panels, a trigger with a guard, a front foregrip under the barrel start, a short braided hose. Light honest wear: scuffs, fine scratches, a few dried paint flecks. Whole object in frame with margin, plain flat light grey background, soft even studio light, no ground, no shadow, no text, no logo, no hands.",
+ "size": "1024x1024",
+ "quality": "high",
+ "n": 1,
+ "images": [],
+ "usage": {
+  "input_tokens": 167,
+  "input_tokens_details": {
+   "image_tokens": 0,
+   "text_tokens": 167
+  },
+  "output_tokens": 1756,
+  "output_tokens_details": {
+   "image_tokens": 1756,
+   "text_tokens": 0
+  },
+  "total_tokens": 1923
+ }
+}

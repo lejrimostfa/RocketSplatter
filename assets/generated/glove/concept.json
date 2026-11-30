@@ -1,0 +1,21 @@
+{
+ "model": "gpt-image-2.5-flare",
+ "prompt": "Product photo of one single right-hand paintball glove, worn shape with no hand visible inside, closed in a firm fist around an invisible horizontal cylinder 3 cm thick, so a round tunnel goes through the curled fingers from side to side. Full fingers, black and dark charcoal synthetic fabric, padded rubber knuckle guards, a velcro wrist strap, stitched seams, worn and slightly dusty, a smear of dried green paint on two fingers. Three-quarter view from the back of the hand and the thumb side. Whole object in frame with margin, plain flat light grey background, soft even studio light, no ground, no shadow, no text, no logo.",
+ "size": "1024x1024",
+ "quality": "high",
+ "n": 1,
+ "images": [],
+ "usage": {
+  "input_tokens": 138,
+  "input_tokens_details": {
+   "image_tokens": 0,
+   "text_tokens": 138
+  },
+  "output_tokens": 1756,
+  "output_tokens_details": {
+   "image_tokens": 1756,
+   "text_tokens": 0
+  },
+  "total_tokens": 1894
+ }
+}

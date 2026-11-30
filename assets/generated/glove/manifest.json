@@ -1,0 +1,89 @@
+{
+ "asset": "glove",
+ "steps": [
+  {
+   "step": "00_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/glove/concept.png",
+     "Product photo of one single right-hand paintball glove, worn shape with no hand visible inside, closed in a firm fist around an invisible horizontal cylinder 3 cm thick, so a round tunnel goes through the curled fingers from side to side. Full fingers, black and dark charcoal synthetic fabric, padded rubber knuckle guards, a velcro wrist strap, stitched seams, worn and slightly dusty, a smear of dried green paint on two fingers. Three-quarter view from the back of the hand and the thumb side. Whole object in frame with margin, plain flat light grey background, soft even studio light, no ground, no shadow, no text, no logo."
+    ]
+   },
+   "files": [],
+   "at": "2026-11-30 20:22:46"
+  },
+  {
+   "step": "01_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 30.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "image",
+     "/Users/mostfa/RocketSplatter/assets/generated/glove",
+     "/Users/mostfa/RocketSplatter/assets/generated/glove/concept.png",
+     "--polycount",
+     "5000",
+     "--pbr",
+     "--remove-lighting",
+     "--name",
+     "rs_glove"
+    ],
+    "output": [
+     "PASS  concept.png  single     extra specks 0 px",
+     "PASS  concept.png  framing    margin 9.2%, fill 80%",
+     "PASS  concept.png  shadow     grey floor pixels 4%",
+     "PREFLIGHT PASS",
+     "model: meshy-7.1 (live spec enum for /v1/image-to-3d: meshy-6, meshy-7, meshy-7.1)",
+     "image: {\"ai_model\": \"meshy-7.1\", \"target_polycount\": 5000, \"topology\": \"triangle\", \"should_texture\": true, \"enable_pbr\": true, \"texture_resolution\": \"2k\", \"origin_at\": \"bottom\", \"should_remesh\": true, \"name\": \"rs_glove\", \"remove_lighting\": true, \"image_url\": \"<data uri>\"}",
+     "cost ~30 credits, balance 1096",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-11-30 20:23:31"
+  },
+  {
+   "step": "00_image",
+   "kind": "image",
+   "task_id": "01a22de9-ba7e-761c-8879-262809f99dc0",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 5000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "name": "rs_glove",
+    "remove_lighting": true,
+    "image_url": "<data uri>"
+   },
+   "files": [
+    "meshy/00_image/model_url__model.glb",
+    "meshy/00_image/fbx__model.fbx",
+    "meshy/00_image/usdz__model.usdz",
+    "meshy/00_image/obj__model.obj",
+    "meshy/00_image/mtl__model.mtl",
+    "meshy/00_image/stl__model.stl",
+    "meshy/00_image/thumbnail_url__preview.png",
+    "meshy/00_image/base_color__texture_0.png",
+    "meshy/00_image/metallic__texture_0_metallic.png",
+    "meshy/00_image/roughness__texture_0_roughness.png",
+    "meshy/00_image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-11-30 20:26:14"
+  }
+ ]
+}

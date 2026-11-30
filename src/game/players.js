@@ -72,7 +72,9 @@ export function moverParams( size = 1 ) {
 //   body  the receiver and the barrel: dark anodised housing, bead blasted,
 //         fingerprinted where the hands go, scratched
 //   dark  grips, frame, foregrip: textured black rubber, fingerprinted
-//   tank  the air bottle: brushed steel with corrosion pits and prints
+//   tank  the air bottle: carbon fibre wrap under a satin clear coat, scuffed
+//         and fingerprinted. Brushed steel mirrored the sky into a white
+//         blob under the view at the ready (lookdev round-03)
 // The parts are small rounded boxes and cylinders with uv in metres
 // (markerModel.js), so the matter keeps its real scale on every face.
 let markerMatters = null;
@@ -83,7 +85,7 @@ function markerMaterials() {
 	markerMatters = {
 		body: make( { family: 'plastic', intent: 'dark anodised marker housing', color: '#262b33', roughness: 0.38, blast: 0.4, blast_um: 40, scuffs: 0.2, fingerprinted: 0.6, fingerprinted_mm: 40, scratched: 0.35, scratched_mm: 30, scratched_deg: 0, seed: 11 } ),
 		dark: make( { family: 'plastic', intent: 'textured black rubber grip', color: '#15171b', roughness: 0.82, grain: 0.6, grain_um: 120, fingerprinted: 0.7, fingerprinted_mm: 35, seed: 12 } ),
-		tank: make( { family: 'metal', intent: 'brushed steel air bottle of a paintball marker', mode: 'brushed', metal: 'steel', roughness: 0.3, tarnish: 0.15, patina: 0, scratches: 0.4, brush_deg: 90, pitted: 0.45, pitted_mm: 14, fingerprinted: 0.4, fingerprinted_mm: 45, seed: 13 } ),
+		tank: make( { family: 'plastic', intent: 'carbon fibre wrapped air bottle, satin clear coat', color: '#1d2024', roughness: 0.42, grain: 0.35, grain_um: 400, scuffs: 0.35, scratched: 0.3, scratched_mm: 25, scratched_deg: 90, fingerprinted: 0.5, fingerprinted_mm: 45, seed: 13 } ),
 	};
 	return markerMatters;
 

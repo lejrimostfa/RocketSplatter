@@ -40,7 +40,14 @@ const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / 
 const RUN_CAM = { bob: 0.028, pitch: 0.022, roll: 0.045, yaw: 0.02, jitter: 1.6, joltPitch: 0.8, joltRoll: 0.45, joltYaw: 0.3, marker: 0.06 };
 const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 'stand' ? smooth( 3.8, 6.4, state.speed ) : 0;
 
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 0.35 };
+// The ready hold (markerModel.js place): where the bore sits from the eye
+// (aim frame, m), its cant, pitch and yaw (rad). `ready` 0..1 is how far
+// the marker is carried there from the shoulder when not sighting. Up in
+// front of the chest, the stock turned to the right shoulder, the muzzle a
+// little left and down: so the left glove on the foregrip sits about 29
+// degrees under the gaze, inside the view, and the hopper right of centre.
+// Lower and the hands fall under the visor's rim (lookdev round-03).
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: - 0.12, readyYaw: 0.4 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
@@ -55,8 +62,8 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const aim = createAimModel();
 	const tuck = createTuck( { world, id: playerId, length: markerLength, stock: stockLength } );
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
-	const marker = { rest: 0, pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0 };
-	let sight = 0, ready = 0, load = 0;
+	const marker = { rest: 0, pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0, ready: 0, readyAt: null, readyCant: 0, readyPitch: 0, readyYaw: 0 };
+	let sight = 0, ready = 0, load = 0, proneUp = 0;
 
 	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
 	const offs = [
@@ -98,23 +105,25 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		const loose = 1 - 0.75 * sight;
 		// The bore's error comes from the aim model: inertia, stance, breath, gait.
 		const A = aim.update( dt, state, aimYaw, aimPitch, sight );
-		// How high the marker is carried. Fully up on the sight; part of the
-		// way at the ready, so the hands and the marker stay in view; almost
-		// fully up when prone, where a marker held at the shoulder would put
-		// a forearm across the eyes.
+		// How the marker is carried. Fully up on the sight. Standing or
+		// crouched, at the ready (S.readyAt), so the gloves and the marker stay
+		// in view. Almost fully up on the sight when prone, where a marker held
+		// at the shoulder would put a forearm across the eyes.
 		const prone = state.mode === 'ground' && state.posture === 'prone';
 		// Crawling, the elbows work: the marker rides forward and back with
 		// each pull, along the line of sight only, so the aim does not move.
 		const crawl = prone ? Math.min( 1, state.speed / 0.5 ) * ( 1 - sight ) : 0;
-		const wantReady = prone ? 0.9 : sprinting || state.mode === 'vault' ? 0 : S.ready;
+		const wantReady = prone || sprinting || state.mode === 'vault' ? 0 : S.ready;
 		ready += ( wantReady - ready ) * Math.min( 1, dt * 6 );
+		proneUp += ( ( prone ? 0.9 : 0 ) - proneUp ) * Math.min( 1, dt * 6 );
 		// How far the marker stays above the gaze (rad, 0 or more). Sighting
 		// brings it back onto the line of sight.
 		marker.rest = prone ? Math.max( 0, PRONE_REST - aimPitch ) * ( 1 - sight ) : 0;
 		// At a run the lowered marker bounces with each step and swings with the shoulders.
 		const run = sprintShare( state ) * RUN_CAM.marker * ( 1 - sight ), st = state.stride ?? 0;
 		marker.pull = pull + crawl * CRAWL_PULL * Math.sin( st ); marker.lower = Math.max( lower * loose, T.lower ); marker.load = load;
-		marker.swayX = A.swayX + run * 0.7 * Math.sin( st ); marker.swayY = A.swayY + run * Math.cos( 2 * st ); marker.recoil = recoil; marker.sight = Math.max( sight, ready );
+		marker.swayX = A.swayX + run * 0.7 * Math.sin( st ); marker.swayY = A.swayY + run * Math.cos( 2 * st ); marker.recoil = recoil; marker.sight = Math.max( sight, proneUp );
+		Object.assign( marker, { ready: ready * ( 1 - lower ), readyAt: S.readyAt, readyCant: S.readyCant, readyPitch: S.readyPitch, readyYaw: S.readyYaw } );
 		return marker;
 
 	}
