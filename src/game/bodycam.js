@@ -24,6 +24,11 @@ const CRAWL_PULL = 0.06; // m the marker rides forward and back with each crawl 
 // Prone, the marker rests on the elbows: it pitches down to 17 degrees at
 // most. Looking lower moves the head alone, so the hands stay in view.
 const PRONE_REST = - 0.3;
+// Over a vault the eyes go to the hand planted on the top: the view pitches
+// down to it while the hand bears the weight (the same window as the pose,
+// mannequinPose.js vault), then comes back to the aim for the landing.
+const VAULT_LOOK = 1; // share of the pitch to the hand point
+const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
 
 export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
 
@@ -132,7 +137,18 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		const ax = THREE.MathUtils.clamp( state.accel?.x ?? 0, - 8, 8 ), az = THREE.MathUtils.clamp( state.accel?.z ?? 0, - 8, 8 );
 		// On the sight the cheek rides the marker: the view takes a share of its sway.
 		const weld = 0.3 * sight;
-		const pitch = aimPitch + aim.out.swayY * weld
+		// Vault: look down at the planted hand, then back up to land.
+		const v = state.vault, hand = state.mode === 'vault' && v?.kind === 'vault' ? v.handPoint : null;
+		let look = 0;
+		if ( hand ) {
+
+			const w = VAULT_LOOK * smooth( 0, 0.15, v.t ) * ( 1 - smooth( 0.5, 0.78, v.t ) );
+			const down = Math.atan2( hand.y - base.y, Math.max( 0.2, Math.hypot( hand.x - base.x, hand.z - base.z ) ) );
+			look = w * ( Math.max( - 1.4, down ) - aimPitch );
+
+		}
+
+		const pitch = aimPitch + look + aim.out.swayY * weld
 			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast + rot.x * 0.02 );
 		const yaw = aimYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast + rot.y * 0.02 );
 		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast + rot.z * 0.02 );
