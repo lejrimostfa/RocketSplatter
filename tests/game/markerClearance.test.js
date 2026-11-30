@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createWorld } from '../../src/sim/world.js';
-import { createTuck, barrelHit, CLEARANCE } from '../../src/game/markerClearance.js';
+import { createTuck, barrelHit, createReachTest, CLEARANCE } from '../../src/game/markerClearance.js';
 
 const flat = () => ( { y: 0, normal: { x: 0, y: 1, z: 0 }, surface: 'grass' } );
 const V = ( x, y, z ) => new THREE.Vector3( x, y, z );
@@ -85,6 +85,21 @@ describe( 'tuck', () => {
 		const slit = createWorld( { groundAt: flat, colliders: [ panel( - 0.6, - 2, 0.09, 'l' ), panel( - 0.6, 0.21, 2, 'r' ) ] } );
 		expect( settle( slit, 0.15, V( 0.15, 1.55, - 0.1 ) ).pull ).toBeCloseTo( 0, 6 );
 		expect( settle( slit, 0.3 ).pull ).toBeGreaterThan( 0.3 );
+
+	} );
+
+	it( 'reads how deep an elbow stands in a panel, from the body axis', () => {
+
+		const world = createWorld( { groundAt: flat, colliders: [ panel( - 0.45 ) ] } );
+		const test = createReachTest( world, 'me' );
+		expect( test( { x: 0, y: 0, z: 0 }, V( - 0.2, 1.2, - 0.3 ) ) ).toBe( 0 );
+		// The panel face is at -0.43, the elbow at -0.5: 7 cm past, plus its radius.
+		expect( test( { x: 0, y: 0, z: 0 }, V( 0, 1.2, - 0.5 ) ) ).toBeCloseTo( 0.07 + CLEARANCE.elbowRadius, 2 );
+		// Cover within an arm, or not: the pose skips the casts when not.
+		expect( test.near( { x: 0, z: 0 } ) ).toBe( true );
+		expect( test.near( { x: 0, z: 1 } ) ).toBe( false );
+		expect( test.near( { x: 2.5, z: - 0.45 } ) ).toBe( true ); // past its end, within an arm
+		expect( test.near( { x: 3, z: - 0.45 } ) ).toBe( false );
 
 	} );
 

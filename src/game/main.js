@@ -40,7 +40,8 @@ import { createInput } from './input.js';
 import { createDemo } from './demo.js';
 import { turnBody } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
-import { createTuck, barrelHit } from './markerClearance.js';
+import { createTuck, barrelHit, createReachTest } from './markerClearance.js';
+import { BOT_SIGHT } from './markerModel.js';
 import { BOT_SKILL, DEFAULT_SKILL } from './botSkill.js';
 import { createRange } from './range.js';
 import { paintFor, PAINTS } from './teams.js';
@@ -293,7 +294,7 @@ export async function play( mode, prepared ) {
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
-			p.wantSight = live && out.debug.visible;
+			p.wantSight = live && out.sight;
 
 		}
 
@@ -306,8 +307,9 @@ export async function play( mode, prepared ) {
 			let offsets = markerState;
 			if ( ! p.local ) {
 
-				p.tuck ??= createTuck( { world, id: p.id, length: markerLength( p ), stock: stockLength( p ) } );
-				offsets = p.offsets ??= { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0 };
+				// Seen from outside, a bot sights with its own hold (markerModel.js BOT_SIGHT).
+				p.tuck ??= createTuck( { world, id: p.id, length: markerLength( p ), stock: stockLength( p ), params: { eyeDrop: BOT_SIGHT.eyeDrop } } );
+				offsets = p.offsets ??= { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0, cant: BOT_SIGHT.cant, cheek: BOT_SIGHT.cheek, sightAt: BOT_SIGHT.sightAt };
 				if ( p.butt && p.alive ) {
 
 					const T = p.tuck.update( dt, { pos: p.mover.state.pos, aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, eye: p.eye, butt: p.butt, muzzle: p.muzzle, pull: offsets.pull, lower: offsets.lower } );
@@ -325,7 +327,9 @@ export async function play( mode, prepared ) {
 			// The reload's gestures go into the pose. Then the hopper moves with
 			// the posed marker, and its balls with it.
 			const reload = p.hopper?.before( dt );
-			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload } );
+			// The elbows bend round cover (markerClearance.js createReachTest).
+			p.reachTest ??= createReachTest( world, p.id );
+			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
 			p.hopper?.after( dt );
 			p.mannequin.eyeWorld( p.eye );
 			p.mannequin.muzzleWorld( p.muzzle, p.muzzleDir );

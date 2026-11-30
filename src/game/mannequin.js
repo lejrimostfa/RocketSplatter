@@ -178,6 +178,9 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	// The memories of the frame before (elbow chosen, twist of the wrist). The
 	// eye fit solves several times a frame: each pass reads `was`, writes
 	// `now`, and pose() commits once the frame is solved.
+	// The elbow search reads cover through this: body frame to world, then the test.
+	const avoidCtx = { test: null, st: null, yaw: 0 }, avoidPt = V();
+	const avoidElbow = ( e ) => avoidCtx.test( avoidCtx.st.pos, avoidPt.copy( e ).applyAxisAngle( Y_AXIS, avoidCtx.yaw ).add( avoidCtx.st.pos ) );
 	const REACH_MORE = 0.1, mem2 = Object.fromEntries( [ 'L', 'R' ].map( ( k ) => [ k, { was: V(), now: V(), on: false, next: false, twist: null, twistNow: null } ] ) );
 	const commitArms = () => { for ( const m of Object.values( mem2 ) ) { m.was.copy( m.now ); m.on = m.next; m.twist = m.twistNow; } };
 	const arm = ( k, target, free = 0, search = ELBOW_SEARCH ) => {
@@ -220,7 +223,12 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		Q.chest.multiplyQuaternions( Q.belly, euler( 'chest', t.q ) ).premultiply( yawQ( body * 0.6, t.q2 ) );
 		Q.chest.multiply( t.q.setFromAxisAngle( X_AXIS, clamp( kc, - 1.2, 1.2 ) + aimPitch * 0.2 ) );
 		place( 'neck', 'chest' );
-		eulerQuat( clamp( aimPitch, - 1.3, 1.3 ) * 0.65, clamp( yawRel, - 1.6, 1.6 ), 0, Q.head ).multiply( euler( 'head', t.q ) );
+		// A body seen from outside (a bot, offsets.cheek) sights with its head
+		// on the marker: the head takes the whole aim pitch, then tips down and
+		// rolls toward the stock by `cheek` radians. The player's own camera
+		// rides this head, so the player's offsets carry no cheek.
+		const f = ho.offsets, k = f?.cheek ? f.sight || 0 : 0, cheek = k * ( f?.cheek || 0 );
+		eulerQuat( clamp( aimPitch, - 1.3, 1.3 ) * ( 0.65 + 0.35 * k ) - cheek * 0.5, clamp( yawRel, - 1.6, 1.6 ), - cheek, Q.head ).multiply( euler( 'head', t.q ) );
 		Q.neck.slerpQuaternions( Q.chest, Q.head, 0.35 );
 		place( 'head', 'neck' );
 		place( 'pack', 'pelvis' ); Q.pack.copy( Q.pelvis );
@@ -314,7 +322,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	/**
 	 * Sets every bone from the mover state. opts: { aimYaw, aimPitch, alive,
-	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc,
+	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc, reachTest,
 	 * reload: { reach, at, tilt } while a pod is loaded (reloadAnim.js) }.
 	 * vaultArc = false keeps the eye on the mover's vault arc.
 	 */
@@ -333,6 +341,10 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		const baseYaw = opts.bodyYaw ?? aimYaw;
 		const bodyYaw = baseYaw + mem.travel * wrapAngle( mem.travelYaw - baseYaw );
 		yawRel = wrapAngle( aimYaw - bodyYaw );
+		// opts.reachTest (markerClearance.js): an elbow in cover costs the
+		// elbow search, so an arm over a low panel bends round it.
+		Object.assign( avoidCtx, { test: alive && opts.reachTest?.near( st.pos ) ? opts.reachTest : null, st, yaw: bodyYaw } );
+		GRIP_ELBOW.avoid = RIGHT_ELBOW.avoid = avoidCtx.test ? avoidElbow : null;
 
 		// Velocity in the body frame: right = (cos, 0, -sin), forward = (-sin, 0, -cos).
 		const sy = Math.sin( bodyYaw ), cy = Math.cos( bodyYaw ), vx = st.vel?.x ?? 0, vz = st.vel?.z ?? 0;

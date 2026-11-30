@@ -96,7 +96,14 @@ const GRIPS = { L: { turn: [ - 0.3, 1.2 ], tip: [ - 1, 0.45 ], side: 1 }, R: { t
 // Sighting: a point of the bore (marker frame), where it sits from the eye
 // (aim frame: 12 cm under the line of sight, 27 cm ahead), and the cant.
 // With these the hopper sits low and to the right of the view's centre.
-const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 );
+// That cant clears the view of the player behind the eye. Seen from
+// outside, a marker laid 66 degrees on its side looks wrong, so a body seen
+// from outside (a bot) may pass its own cant and sight point in its offsets.
+const BORE = V( 0, 0.075, - 0.05 ), SIGHT_AT = V( 0.02, - 0.12, - 0.27 ), SIGHT_CANT = - 1.15, _s = V( 0, 0, 0 ), _at = V( 0, 0, 0 );
+// A bot's hold: canted 30 degrees, the bore 8 cm under the eye, the head
+// tipped and rolled 0.25 rad onto the stock (mannequin.js). eyeDrop goes to
+// the cover test (markerClearance.js), which looks along that bore.
+export const BOT_SIGHT = Object.freeze( { cant: - 0.52, cheek: 0.25, sightAt: Object.freeze( [ 0.03, - 0.08, - 0.27 ] ), eyeDrop: 0.08 } );
 // Pouring a pod: the opening of the hopper in the marker frame, where the
 // mouth of the pod waits beside it (upright) and where it ends (tipped),
 // and how far the forearm rolls to tip it, radians.
@@ -189,8 +196,8 @@ export function createMarkerHold( model, arms ) {
 			if ( f.sight > 0 && o.eye ) {
 
 				eulerQuat( o.aimPitch, o.yawRel, 0, _q2 );
-				_v.copy( SIGHT_AT ).applyQuaternion( _q2 ).add( o.eye );
-				M.q.slerp( _q2.multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, SIGHT_CANT ) ), f.sight );
+				_v.copy( f.sightAt ? _at.fromArray( f.sightAt ) : SIGHT_AT ).applyQuaternion( _q2 ).add( o.eye );
+				M.q.slerp( _q2.multiply( _qo ).multiply( _q.setFromAxisAngle( Z_AXIS, f.cant ?? SIGHT_CANT ) ), f.sight );
 				M.pos.lerp( _v.sub( _s.copy( BORE ).applyQuaternion( M.q ) ), f.sight );
 
 			}

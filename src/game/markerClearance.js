@@ -1,5 +1,5 @@
 // Keeps the marker out of cover, and stops a ball from starting behind it.
-// Two rules, shared by the local player and the bots.
+// Three rules, shared by the local player and the bots.
 //
 //   tuck        Before the pose. The marker is drawn back, then lowered,
 //               by how far it would stand in cover if held out. The test
@@ -8,10 +8,12 @@
 //               is free while the body is still behind it. A second line
 //               under the eye says whether the marker can come up on the
 //               sight.
+//   reachTest   During the pose. How deep an elbow would stand in cover,
+//               so the arm picks an elbow out of it (armTwist.js).
 //   barrelHit   At the shot. If cover stands between the body and the
 //               muzzle, the ball breaks there, on the shooter's side.
 //
-// Both read the simulation's own shapes (world.segmentCast), so what stops
+// All read the simulation's own shapes (world.segmentCast), so what stops
 // the marker is what stops a ball. Other players are not cover.
 // Event bus: none. bodycam.js and main.js call it every frame.
 
@@ -25,6 +27,7 @@ export const CLEARANCE = {
 	sightPull: 0.12, // m of draw that still allows the sight
 	sightReach: 0.75, // m from the eye to the muzzle on the sight
 	eyeDrop: 0.12, // m from the line of sight down to the bore
+	elbowRadius: 0.05, // m, half the thickness of a sleeved elbow
 	pullRate: 10, lowerRate: 7, // 1/s
 };
 
@@ -88,6 +91,44 @@ export function createTuck( { world, id, length, stock = 0.35, params = {} } ) {
 	}
 
 	return { params: P, update, out, reset() { out.pull = out.lower = out.need = 0; out.canSight = true; } };
+
+}
+
+/**
+ * How deep a point held out from the body (an elbow) stands in cover, in
+ * metres, along the level line from the body axis to it. 0 when clear.
+ * The elbow search (armTwist.js) adds it to the cost of each elbow it tries,
+ * so an arm over a low panel bends round it instead of through it.
+ * Returns test( pos, point ) => depth, pos: the body's feet, point: world.
+ * test.near( pos ) says whether any cover stands within an arm of pos: the
+ * pose skips the casts when none does, which is most of the time.
+ */
+export function createReachTest( world, id, radius = CLEARANCE.elbowRadius, reach = 0.8 ) {
+
+	const a = new THREE.Vector3();
+	const test = ( pos, point ) => overshoot( world, id, radius, a.set( pos.x, point.y, pos.z ), point );
+	test.near = ( pos ) => {
+
+		for ( const c of world.colliders || [] ) {
+
+			const px = pos.x - c.center.x, pz = pos.z - c.center.z;
+			let d;
+			if ( c.type === 'box' ) {
+
+				// In the box's frame (world-shapes.js castBox), then the gap to its sides.
+				const cs = Math.cos( c.yaw || 0 ), sn = Math.sin( c.yaw || 0 );
+				d = Math.hypot( Math.max( 0, Math.abs( px * cs - pz * sn ) - c.half.x ), Math.max( 0, Math.abs( px * sn + pz * cs ) - c.half.z ) );
+
+			} else d = Math.hypot( px, pz ) - ( c.radius ?? 0 );
+			if ( d < reach + radius ) return true;
+
+		}
+
+		return false;
+
+	};
+
+	return test;
 
 }
 

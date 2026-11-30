@@ -15,6 +15,10 @@ export const BOT_DEFAULTS = Object.freeze( {
 	aimSettleTime: 1.5, // seconds for the error to shrink most of the way
 	aimSpeedSigmaDeg: 0.4, // extra error per m/s of own speed
 	fireToleranceDeg: 3, // the aim must be this close to the solution to fire
+	// The marker comes up on the sight once the bot faces its target, at a
+	// walk at most. It stays up within the wider keep limits.
+	sightStartDeg: 15, sightKeepDeg: 35, // aim error, degrees
+	sightStartSpeed: 2.6, sightKeepSpeed: 3.1, // own speed, m/s (walk 2.4, jog 3.8)
 	maxFireRate: 5.5, // balls per second
 	burstMin: 2,
 	burstMax: 4,

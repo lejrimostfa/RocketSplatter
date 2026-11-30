@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { buildMannequinGeometry, BONES, LEN, ARMS } from '../../src/game/mannequinGeometry.js';
 import { solveTwoBone, floorMid, aimQuaternion } from '../../src/game/mannequinIK.js';
 import { createMannequin } from '../../src/game/mannequin.js';
-import { createMarkerModel } from '../../src/game/markerModel.js';
+import { createMarkerModel, BOT_SIGHT } from '../../src/game/markerModel.js';
 import { setup, input, run } from '../sim/movementWorld.js';
 
 const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
@@ -386,14 +386,37 @@ describe( 'mannequin pose', () => {
 	it( 'keeps both hands on their grips in every hold, sighting or not, 40 degrees up or down', () => {
 
 		const zero = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 };
-		for ( const name of [ 'stand', 'walk', 'crouch', 'prone', 'lean' ] ) for ( const pitch of [ - 0.7, 0, 0.7 ] ) for ( const sight of [ 0, 1 ] ) {
+		// The player's sight, and a bot's (canted less, head on the stock).
+		const holds = { ready: { sight: 0 }, sight: { sight: 1 }, botSight: { sight: 1, ...BOT_SIGHT } };
+		for ( const name of [ 'stand', 'walk', 'crouch', 'prone', 'lean' ] ) for ( const pitch of [ - 0.7, 0, 0.7 ] ) for ( const h in holds ) {
 
 			const s = POSES[ name ];
-			for ( let i = 0; i < 3; i ++ ) m.pose( s, 1, { aimYaw: s.yaw, aimPitch: pitch, marker: { ...zero, sight } } );
+			for ( let i = 0; i < 3; i ++ ) m.pose( s, 1, { aimYaw: s.yaw, aimPitch: pitch, marker: { ...zero, ...holds[ h ] } } );
 			const miss = m.debug().armReachError;
-			expect( Math.max( miss.L, miss.R ), `${ name } pitch ${ pitch } sight ${ sight }` ).toBeLessThan( 0.002 );
+			expect( Math.max( miss.L, miss.R ), `${ name } pitch ${ pitch } ${ h }` ).toBeLessThan( 0.002 );
 
 		}
+
+	} );
+
+	it( 'lays a bot\'s head on the stock when it sights, and leaves the player\'s head upright', () => {
+
+		const zero = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0 }, q = new THREE.Quaternion(), up = V( 0, 1, 0 );
+		const s = POSES.stand, roll = ( marker ) => {
+
+			for ( let i = 0; i < 3; i ++ ) m.pose( s, 1, { aimYaw: s.yaw, aimPitch: 0, marker: { ...zero, ...marker } } );
+			const headUp = up.clone().applyQuaternion( m.bones.head.getWorldQuaternion( q ) );
+			const right = V( Math.cos( s.yaw ), 0, - Math.sin( s.yaw ) );
+			return Math.asin( headUp.dot( right ) ); // + : the top of the head toward the right (stock) side
+		};
+
+		const player = roll( { sight: 1 } ), bot = roll( { sight: 1, ...BOT_SIGHT } ), ready = roll( { sight: 0, ...BOT_SIGHT } );
+		expect( bot - player ).toBeGreaterThan( BOT_SIGHT.cheek * 0.8 );
+		expect( Math.abs( ready - player ) ).toBeLessThan( 0.02 );
+		// The bore sits 8 cm under the eye, not 12.
+		m.pose( s, 1, { aimYaw: s.yaw, aimPitch: 0, marker: { ...zero, sight: 1, ...BOT_SIGHT } } );
+		const eye = m.eyeWorld( V() ), muzzle = m.muzzleWorld( V(), V() );
+		expect( eye.y - muzzle.y ).toBeLessThan( 0.1 );
 
 	} );
 

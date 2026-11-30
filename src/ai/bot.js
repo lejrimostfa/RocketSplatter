@@ -8,7 +8,7 @@
 // limits), aiming.js (turn cap, aim error, fallback ballistic solver).
 
 import { BOT_DEFAULTS, hashId, makeRng } from './botParams.js';
-import { DEG, fallbackSolveAim, turnToward, yawPitchOf } from './aiming.js';
+import { DEG, aimError, fallbackSolveAim, turnToward, yawPitchOf } from './aiming.js';
 import { updateMemory } from './perception.js';
 import { planMove, toBodyFrame } from './botMove.js';
 import { createModeMachine } from './botModes.js';
@@ -31,7 +31,7 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 	const state = {
 		mode: 'advance', until: 0, spot: null, yaw: 0, pitch: 0, init: false,
 		lastFireT: - Infinity, burstLeft: 0, onTarget: 0, targetId: null, pressure: 0,
-		emptyPeeks: 0, peekSide: 0, legSlide: false, slideUsed: false, vaultReadyAt: 0,
+		sight: false, emptyPeeks: 0, peekSide: 0, legSlide: false, slideUsed: false, vaultReadyAt: 0,
 		steerSide: 0, steerUntil: 0, assumed: null, repickAt: 0, memory,
 	};
 	const modes = createModeMachine( { P, world, id, state, memory, random } );
@@ -50,6 +50,7 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 
 			state.mode = 'dead';
 			state.init = false; // a respawned bot starts a fresh round
+			state.sight = false;
 			return { input: neutral(), fire: null, debug: { mode: 'dead' } };
 
 		}
@@ -122,11 +123,17 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		};
 
 		const f = decideFire( { P, state, target, desired, input, self, eye, t, dt, allies: per.allies, id, rng: random } );
+		// On the sight only once turned toward the target and at a walk at
+		// most, as a player shoulders: not while still swinging round or jogging.
+		const err = target ? aimError( state.yaw, state.pitch, desired.yaw, desired.pitch ) / DEG : Infinity, speed = self.speed || 0;
+		state.sight = !! target && ! input.sprint && ! input.slide && ! input.vault && ( state.sight
+			? err < P.sightKeepDeg && speed < P.sightKeepSpeed
+			: err < P.sightStartDeg && speed < P.sightStartSpeed );
 		const debug = {
 			mode: state.mode, targetId: target ? target.id : null, visible: !! target,
 			knownPos: known ? { ...known.pos } : null, spot: state.spot, sigmaDeg: f.sigma / DEG, why: f.why,
 		};
-		return { input, fire: f.fire, debug };
+		return { input, fire: f.fire, sight: state.sight, debug };
 
 	}
 

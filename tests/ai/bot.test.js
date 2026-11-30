@@ -123,6 +123,32 @@ describe( 'bot perception and fire', () => {
 
 	} );
 
+	it( 'comes up on the sight only once turned toward the target, and not at a jog', () => {
+
+		const world = createMockWorld();
+		world.setPlayer( 'e1', { x: 0, y: 0, z: 20 } );
+		const bot = createBot( { id: 'b1', team: 'red', world, rng: makeRng( 3 ) } );
+		const self = makeSelf( 0, 0 );
+		const per = ( t ) => ( { t, enemies: [ enemy( 'e1', 0, 20 ) ], allies: [], nearMisses: 0 } );
+		// Behind it: the bot turns 180 degrees at 240 degrees per second.
+		const frames = [];
+		for ( let i = 0; i < 60; i ++ ) frames.push( bot.think( 0.02, self, per( i * 0.02 ) ) );
+		const first = frames.findIndex( ( f ) => f.sight );
+		expect( first ).toBeGreaterThan( 0 );
+		const off = Math.abs( Math.abs( frames[ first ].input.yaw ) - Math.PI ) / DEG;
+		expect( off ).toBeLessThan( BOT_DEFAULTS.sightStartDeg );
+		expect( frames.slice( 0, first ).some( ( f ) => Math.abs( Math.abs( f.input.yaw ) - Math.PI ) / DEG > 90 ) ).toBe( true );
+		// It stays up, and drops at a jog.
+		expect( frames.slice( first ).every( ( f ) => f.sight ) ).toBe( true );
+		self.speed = 3.8;
+		expect( bot.think( 0.02, self, per( 1.2 ) ).sight ).toBe( false );
+		self.speed = 2.8; // under the keep limit, over the start limit: stays down
+		expect( bot.think( 0.02, self, per( 1.22 ) ).sight ).toBe( false );
+		self.speed = 1;
+		expect( bot.think( 0.02, self, per( 1.24 ) ).sight ).toBe( true );
+
+	} );
+
 } );
 
 describe( 'bot tactics', () => {
