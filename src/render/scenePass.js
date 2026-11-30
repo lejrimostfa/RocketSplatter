@@ -16,7 +16,7 @@
 // Event bus: none. post.js builds it; the settings panel drives the
 // occlusion strength and the shutter through `uniforms.ao` and `uniforms.shutter`.
 
-import { pass, mrt, output, normalView, velocity, uniform, mix, vec4, int, convertToTexture } from 'three/tsl';
+import { pass, mrt, output, normalView, velocity, uniform, mix, vec2, vec4, int, convertToTexture, isBackgroundDepth } from 'three/tsl';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { ao as gtao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -46,6 +46,11 @@ export function createScenePass( { scene, camera, options = {} } ) {
 	scenePass.setMRT( mrt( targets ) );
 
 	const depthTex = scenePass.getTextureNode( 'depth' );
+	// The sky draws no motion into the velocity target: its pixels kept the
+	// motion of whatever was there before (the marker rising to the sight),
+	// and the blur smeared that ghost over the sky. Motion is zero there.
+	// Made a texture once, for the anti-aliasing (it loads texels) and the blur.
+	const motionTex = ( O.aa || O.blur ) ? convertToTexture( vec4( isBackgroundDepth( depthTex.r ).select( vec2( 0 ), scenePass.getTextureNode( 'velocity' ).xy ), 0, 1 ) ) : null;
 	const uniforms = { ao: uniform( O.ao ? O.aoStrength : 0 ), shutter: uniform( O.blur ? O.shutter : 0 ) };
 	let colour = scenePass.getTextureNode( 'output' ), aoNode = null, aaNode = null;
 
@@ -62,10 +67,10 @@ export function createScenePass( { scene, camera, options = {} } ) {
 	}
 
 	let sceneTex;
-	if ( O.aa ) { aaNode = traa( colour, depthTex, scenePass.getTextureNode( 'velocity' ), camera ); sceneTex = aaNode.getTextureNode(); }
+	if ( O.aa ) { aaNode = traa( colour, depthTex, motionTex, camera ); sceneTex = aaNode.getTextureNode(); }
 	else sceneTex = O.ao ? convertToTexture( colour ) : colour;
 	// Velocity is in NDC (-1..1), the blur steps in uv (0..1): half of it.
-	if ( O.blur ) sceneTex = convertToTexture( motionBlur( sceneTex, scenePass.getTextureNode( 'velocity' ).xy.mul( uniforms.shutter.mul( 0.5 ) ), int( O.blurSamples ) ) );
+	if ( O.blur ) sceneTex = convertToTexture( motionBlur( sceneTex, motionTex.xy.mul( uniforms.shutter.mul( 0.5 ) ), int( O.blurSamples ) ) );
 
 	return { scenePass, sceneTex, depthTex, aoNode, aaNode, uniforms, options: O };
 
