@@ -37,8 +37,11 @@ export function createSplat( { bus, world, child, makeAdult, rng, villager = nul
 	// A villager, not a paintball player: the mannequin still poses for the
 	// hit capsules, unseen. The villager body is drawn and takes the paint
 	// (main.js hands its layer to marks.js).
+	// The whole mannequin is hidden, not only its body: the gloves, the pod
+	// and the head hang on its bones and would float in front of him.
+	// Its bones still update: updateMatrixWorld ignores visibility.
 	const look = villager && scene ? createVillagerBody( { scene, bus, adultId: mayor.id, gltf: villager, painter } ) : null;
-	if ( look ) mayor.mannequin.mesh.visible = false;
+	if ( look ) mayor.mannequin.root.visible = false;
 	// "?" or "!" over his head (awareness.js), on the drawn body or the mannequin.
 	const mark = scene ? createAwarenessMark( { bus, adultId: mayor.id, parent: look ? look.root : mayor.mannequin.root } ) : null;
 	let level = 'unaware';
