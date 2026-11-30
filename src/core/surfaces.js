@@ -9,6 +9,7 @@
 //   restitution share of the normal speed a bouncing ball keeps
 //   absorb      0 paint sits on top (vinyl), 1 soaks in (fabric)
 //   drip        how far wet paint runs down a vertical face (0..1)
+//   dripRun     optional: the runs are this many times longer (glass)
 //   soft        how deep a foot or a hip sinks (metres, 0 = rigid)
 //   mudSource   how much mud a sole picks up there (0..1)
 //   mudHold     how well a carried mud print shows on it (0..1)
@@ -33,6 +34,8 @@ export const SURFACES = {
 	// The temple (temple.js). Polished marble, basalt and sandstone: hard, a little slippery, a ball breaks on it
 	// at a lower speed than on concrete, the paint sits on top and runs on a wall.
 	stone: { grip: 0.72, slideMu: 0.4, breakSpeed: 20, breakSpread: 5, restitution: 0.4, absorb: 0.1, drip: 0.55, soft: 0, mudSource: 0, mudHold: 1, sound: 'concrete' },
+	// Glass (the temple's aquarium). Smooth and hard: the paint sits on top and runs far and long down it.
+	glass: { grip: 0.5, slideMu: 0.25, breakSpeed: 18, breakSpread: 5, restitution: 0.45, absorb: 0, drip: 1, dripRun: 3.5, soft: 0, mudSource: 0, mudHold: 0.4, sound: 'visor' },
 	// Shallow water over stone (the pool, the gallery's basin). A ball never breaks in it and stops dead: it sinks.
 	// Wading is slow to start and to stop, and a slide dies in it. No print, and it washes the sole.
 	water: { grip: 0.5, slideMu: 0.9, breakSpeed: 1e6, breakSpread: 1, restitution: 0, tangentKeep: 0, absorb: 1, drip: 0, soft: 0, mudSource: 0, mudHold: 0, sound: 'mud' },

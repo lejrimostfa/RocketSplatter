@@ -11,13 +11,14 @@
 //            at the same place and share their layers.
 //   high     (HIGH) out of reach of a ball worth painting: left as built.
 //   statues  each statue and its drum, a layer each on their own UVs.
-// Paintings, water, glass, the tank: not painted.
+//   glass    the aquarium's pane, a clear twin that shows only its paint.
+// Paintings, water, the gallery's glass, the tank: not painted.
 //
 // createTemplePaint( { painter, colliders } ) -> { groundLayer, prepare( room ), paintables( colliders ), texels }
 // Event bus: none. marks.js reads groundLayer and the paintables.
 
 import * as THREE from 'three/webgpu';
-import { attribute, materialColor, positionWorld, uv, vec2 } from 'three/tsl';
+import { attribute, materialColor, positionWorld, smoothstep, texture, uv, vec2 } from 'three/tsl';
 import { cloneMatter } from 'infinitex/demo/temple/roomkit.js';
 import { Paintable } from '../paint/paintable.js';
 import { applyPaint } from '../paint/applyPaint.js';
@@ -29,6 +30,8 @@ const HIGH = new Set( [ 'upper', 'dome', 'capitals', 'architrave', 'cornice', 'g
 const FLOOR = new Set( [ 'floor', 'pool', 'steps', 'basin', 'corridorFloor', 'corridorRunner' ] );
 const TEXEL = 0.05; // m, paint on walls: 3 cm cost 250 MB of layers, 5 cm about a third
 const FLOOR_TEXEL = 0.025;
+const GLASS_TEXEL = 0.03; // m, the aquarium's glass: 64 m by 20 m
+const GLASS_LIGHT = 0.3; // the paint on the glass, unlit, at the hall's exposure (2.6)
 const FILL = 0.6; // share of the UV square a generated model's atlas covers
 
 // Area of a mesh's surface in the world, m2.
@@ -91,6 +94,7 @@ export function createTemplePaint( { painter, colliders } ) {
 		return ( mesh, { name, kind } ) => {
 
 			if ( kind === 'statue' ) return statue( mesh );
+			if ( kind === 'pane' ) return pane( mesh );
 			if ( kind !== 'part' || ! mesh.geometry.attributes.uv || HIGH.has( name ) ) return;
 			const own = name.startsWith( 'corridor' ) && name !== 'corridor' ? 'corridor' : room;
 			if ( FLOOR.has( name ) ) {
@@ -154,6 +158,42 @@ export function createTemplePaint( { painter, colliders } ) {
 		applyPaint( { material: m }, layer, { coords: uv().mul( side ), profile: 'concrete', uvNode: uv() } );
 		mesh.material = m;
 		members.baths.push( new Paintable( { name: key, mesh, layer, painter, surface: 'stone' } ) );
+
+	}
+
+	// The aquarium's glass (infinitex thermes/roomparts.js 'pane'): the pane mesh is hidden behind the tank
+	// and only lights the bake. Its twin is drawn in its place, clear where there is no paint: the
+	// paint on it shows, the tank shows through. UVs in metres along the glass (building.js surface()).
+	function pane( mesh ) {
+
+		const geometry = mesh.geometry;
+		if ( ! geometry.attributes.uv || ! mesh.parent ) return;
+		const U = geometry.attributes.uv;
+		let u1 = 0, v1 = 0;
+		for ( let i = 0; i < U.count; i ++ ) { u1 = Math.max( u1, U.getX( i ) ); v1 = Math.max( v1, U.getY( i ) ); }
+		const size = atlasSize( [ u1, v1 ], GLASS_TEXEL, 2048 );
+		// The stamp draws the triangles in the layer's square: the same glass with its UVs brought to 0..1.
+		const stamp = new THREE.BufferGeometry(), unit = new Float32Array( U.count * 2 );
+		for ( let i = 0; i < U.count; i ++ ) { unit[ 2 * i ] = U.getX( i ) / u1; unit[ 2 * i + 1 ] = U.getY( i ) / v1; }
+		for ( const a of [ 'position', 'normal' ] ) stamp.setAttribute( a, geometry.attributes[ a ] );
+		stamp.setAttribute( 'uv', new THREE.Float32BufferAttribute( unit, 2 ) );
+		stamp.setIndex( geometry.index );
+		const layer = painter.createLayer( { name: 'baths:glass', geometry: stamp, ...size } );
+		texels += size.width * size.height;
+		// Unlit: the hall's sun does not reach the glass and the twin has no baked light, so a lit film was
+		// black. The pigment is shown at the light the tank gives it from behind (GLASS_LIGHT).
+		const m = new THREE.MeshBasicNodeMaterial( { color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } );
+		// The base is the pigment itself: where the coverage is partial (the spatter's dots) a black base made dark dots.
+		const at = uv().div( vec2( u1, v1 ) );
+		m.colorNode = texture( layer.color.texture, at ).rgb;
+		applyPaint( { material: m }, layer, { coords: uv(), profile: 'glass', uvNode: at } );
+		m.colorNode = m.colorNode.mul( GLASS_LIGHT );
+		m.opacityNode = smoothstep( 0.3, 0.6, texture( layer.state.texture, at ).a );
+		const twin = new THREE.Mesh( geometry, m );
+		twin.name = 'glass paint';
+		twin.renderOrder = 2;
+		mesh.parent.add( twin );
+		members.baths.push( new Paintable( { name: 'baths:glass', mesh: twin, layer, painter, surface: 'glass' } ) );
 
 	}
 

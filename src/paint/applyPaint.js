@@ -41,6 +41,8 @@ export const PAINT_PROFILES = {
 	// Soaks along the threads, no film, a damp halo, never glossy.
 	fabric: { absorb: 0.92, edgeAmp: 0.42, grain: [ 1 / 0.0007, 1 / 0.006 ], fine: 1 / 0.0006, dry: 16, relief: 0, crackle: 0, halo: 1 },
 	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 0.45e-3, crackle: 0.6, halo: 0 },
+	// Glass: nothing soaks in, the film stays wet and glossy a long time, no crazing.
+	glass: { absorb: 0, edgeAmp: 0.12, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0012, dry: 160, relief: 0.4e-3, crackle: 0, halo: 0 },
 	concrete: { absorb: 0.35, edgeAmp: 0.34, grain: [ 1 / 0.004, 1 / 0.004 ], fine: 1 / 0.0008, dry: 40, relief: 0.15e-3, crackle: 0, halo: 0.4 },
 	// Wet ground: the pigment mixes with the mud and stays dull.
 	mud: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.012, 1 / 0.012 ], fine: 1 / 0.002, dry: 200, relief: 0, crackle: 0, halo: 0.3, soil: 0.45 },
