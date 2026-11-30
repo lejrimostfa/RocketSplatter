@@ -40,7 +40,7 @@ const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / 
 const RUN_CAM = { bob: 0.028, pitch: 0.022, roll: 0.045, yaw: 0.02, jitter: 1.6, joltPitch: 0.8, joltRoll: 0.45, joltYaw: 0.3, marker: 0.06 };
 const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 'stand' ? smooth( 3.8, 6.4, state.speed ) : 0;
 
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.28, ready: 0.35 };
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 0.35 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
@@ -125,7 +125,8 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// Sighting steadies the head: the cheek is on the marker.
 		const k = S.intensity * ( 1 - 0.45 * sight ), fast = 1 - 0.8 * S.stabilization;
 		const run = Math.min( 1, state.speed / 6.6 ), grounded = state.mode === 'ground';
-		// Anchor: the simulation's eye height and lean, always trusted.
+		// Anchor: the simulation's eye height, always trusted. A lean moves the body
+		// (state.pos, 0.3 to 0.5 m); leanShift is only the head going a little past it.
 		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
 		base.set( state.pos.x + rx * state.lean * S.leanShift, state.pos.y + state.eyeHeight, state.pos.z + rz * state.lean * S.leanShift );
 		// Over a barrier the simulation only lifts the feet. The body's own

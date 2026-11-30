@@ -35,7 +35,8 @@ function oldWorld() {
 
 }
 
-const base = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+// leanReach 0: no sidestep, the recorded numbers predate it.
+const base = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, leanReach: 0, slide: false, vault: false };
 
 const SCRIPTS = {
 	// Sprint down the course: vault, slide, ledge.

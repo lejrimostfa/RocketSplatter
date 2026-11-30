@@ -51,6 +51,7 @@ import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
 import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
+import { chooseLeanReach } from './leanReach.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
@@ -293,6 +294,8 @@ export async function play( mode, prepared ) {
 		// Sighting: a careful walk, no sprint, a slower hand.
 		const aiming = !! edges.aim && you.alive;
 		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
+		// A lean is a sidestep of 0.3 to 0.5 m: the smallest that clears the line (leanReach.js).
+		if ( move.lean && you.alive ) move = { ...move, leanReach: chooseLeanReach( world, you.mover.state, Math.sign( move.lean ), you.id ?? LOCAL_ID ) };
 		input.state.zoom = 1 - 0.45 * bodycam.sight;
 		hud.setDot( settings.dot || bodycam.sight > 0.6 );
 		// The dot shows where the bore points 20 m out, so it wanders with the hands.

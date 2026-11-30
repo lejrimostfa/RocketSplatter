@@ -65,6 +65,8 @@ export const MOVEMENT_DEFAULTS = {
 	eye: { stand: 1.68, crouch: 1.05, prone: 0.32, slide: 0.55, kneeSlide: 0.95 },
 	eyeRate: 10,
 	leanRate: 8,
+	leanStep: 0.4, // m the body sidesteps at full lean when the input gives no leanReach
+	leanStepRate: 9, // 1/s, how fast the body follows the sidestep target
 	accelRate: 8, // smoothing of state.accel
 
 	// Ground following and landing.
