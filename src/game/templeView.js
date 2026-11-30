@@ -33,6 +33,8 @@ import galleryLight from 'infinitex/demo/assets/bake/temple-gallery.ixbake?url';
 import { createTemplePaint } from './templePaint.js';
 import { poolLedge } from './templePieces.js';
 
+const WARM_VIEWS = { baths: [ 'hall', 'pool' ], gallery: [ 'door', 'glass' ] }; // the demo's preset views (thermes/roomparts.js, gallery/world.js)
+
 export async function createTempleView( { scene, painter, colliders, renderer, post, query = new URLSearchParams() } ) {
 
 	const paint = createTemplePaint( { painter, colliders } );
@@ -114,7 +116,8 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 			shown = null; show( room );
 			for ( const r of order ) r.group.visible = r === room;
 			for ( let i = 0; i < 600 && ! room.lit; i ++ ) await draw( room );
-			const points = [ ...room.warm.map( ( [ from, to ] ) => [ from, to ?? from.clone().add( new THREE.Vector3( 0, 0, - 1 ) ) ] ), ...Object.values( room.views ).map( ( v ) => [ new THREE.Vector3( ...v.pos ), new THREE.Vector3( ...v.look ) ] ) ];
+			// Two views that see most of the room: every view of the demo took a minute in all.
+			const points = WARM_VIEWS[ room === baths ? 'baths' : 'gallery' ].map( ( k ) => room.views[ k ] ).filter( Boolean ).map( ( v ) => [ new THREE.Vector3( ...v.pos ), new THREE.Vector3( ...v.look ) ] );
 			for ( const [ from, to ] of points ) { camera.position.copy( from ); camera.lookAt( to ); await draw( room ); }
 
 		}
