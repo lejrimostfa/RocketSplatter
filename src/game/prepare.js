@@ -6,7 +6,8 @@
 // The wood, the ground beyond it and the sky are put in the scene and
 // their shaders are compiled here, with one hidden frame of the lens. A
 // mode adds its own objects to the same scene and compiles only those.
-// Every step is timed into window.bootTimes (boot.js shows them).
+// Every step is timed into window.bootTimes (boot.js shows them) and
+// told to window.bootProgress (boot.js: the loading tank).
 // Event bus: creates it. Nothing listens yet.
 
 import * as THREE from 'three/webgpu';
@@ -44,7 +45,7 @@ export function createBootClock() {
 	let at = 0, name = 'Loading the page and the code'; // 0: the start of the navigation
 	return {
 		times,
-		lap( next ) { const now = performance.now(); if ( name ) times.push( [ name, Math.round( now - at ) ] ); at = now; name = next; },
+		lap( next ) { const now = performance.now(); if ( name ) times.push( [ name, Math.round( now - at ) ] ); at = now; name = next; window.bootProgress?.( next, now ); },
 		async step( text ) { this.lap( text ); window.bootStep?.( text ); await new Promise( ( r ) => setTimeout( r, 0 ) ); },
 	};
 

@@ -7,11 +7,35 @@
 // two steps, one after the other.
 // The keys 1 to 4 and a click on a card choose. The links of the cards
 // still work on their own if this file fails to load.
+// The loading screen shows a tank filling with paint balls (bootTank.js),
+// from the steps the boot clock tells window.bootProgress (prepare.js).
 // Event bus: none.
+
+import { createLoadProgress, stepsFor, loadWeights, saveWeights } from './bootProgress.js';
+import { createBootTank } from './bootTank.js';
 
 export const MODES = [ 'match', 'range', 'village', 'temple' ];
 
 const query = new URLSearchParams( location.search );
+
+// The steps arrive from the start, the mode maybe later (the title): they
+// are kept and replayed into the progress once the mode is known.
+const heard = [];
+let progress = null, tank = null, tick = 0;
+window.bootProgress = ( name, t ) => { heard.push( [ name, t ] ); progress?.enter( name, t ); };
+function showProgress( mode ) {
+
+	progress = createLoadProgress( { steps: stepsFor( mode ), weights: loadWeights(), now: 0 } );
+	for ( const [ name, t ] of heard ) progress.enter( name, t );
+	tank = createBootTank( { parent: document.getElementById( 'boot' ) } );
+	// A timer, not the display loop: it also runs between two long steps.
+	const update = () => tank.set( progress.fraction( performance.now() ) );
+	update();
+	tick = setInterval( update, 100 );
+	const done = window.bootDone;
+	window.bootDone = () => { clearInterval( tick ); tank.set( 1 ); tank.stop(); saveWeights( window.bootTimes ?? [] ); done?.(); };
+
+}
 const fail = ( e ) => window.showError?.( 'RocketSplatter could not start.\n\n' + ( e?.stack ?? e ) );
 // The code and the shared part load together. A failure waits for a choice to be shown.
 const ready = Promise.all( [ import( './prepare.js' ), import( './main.js' ) ] ).then( ( [ P, M ] ) => P.prepare( { query } ).then( ( prepared ) => ( { prepared, play: M.play } ) ) );
@@ -29,6 +53,7 @@ async function choose( mode ) {
 	history.replaceState( null, '', '?' + mode + ( rest ? '&' + rest : '' ) );
 	document.getElementById( 'title' ).style.display = 'none';
 	document.getElementById( 'boot' ).style.display = 'flex';
+	showProgress( mode );
 	window.bootStep?.( window.bootTimes?.length ? 'Finishing the shared part' : 'Starting' );
 	try {
 
