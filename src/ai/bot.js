@@ -6,6 +6,8 @@
 // Modules: perception.js (line of sight, memory), botModes.js (state machine),
 // cover.js (spots), botMove.js (steering, slide, vault), botFire.js (fire
 // limits), aiming.js (turn cap, aim error, fallback ballistic solver).
+// world.nav (waypoints.js), when the site has one, turns a goal behind a wall
+// into the next waypoint on the way to it.
 
 import { BOT_DEFAULTS, hashId, makeRng } from './botParams.js';
 import { DEG, aimError, fallbackSolveAim, turnToward, yawPitchOf } from './aiming.js';
@@ -89,8 +91,9 @@ export function createBot( { id, team, world, params, rng, solveAim } ) {
 		const { target, known } = modes.k;
 		const m = state.mode;
 
+		const aim = modes.goal( self );
 		const move = planMove( {
-			s: state, self, goal: modes.goal( self ), sprintWanted: m === 'advance', colliders: world.colliders || [],
+			s: state, self, goal: aim && world.nav ? world.nav.route( self.pos, aim, id ) : aim, sprintWanted: m === 'advance', colliders: world.colliders || [],
 			params: P, t, rng: random, spotColliderId: state.spot ? state.spot.colliderId : null,
 		} );
 

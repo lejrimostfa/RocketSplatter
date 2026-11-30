@@ -32,8 +32,10 @@ export function tryClimb( ctx, auto = false ) {
 
 	const dist = hit.tIn + Math.min( p.climbIn, depth / 2 );
 	const to = { x: s.pos.x + dx * dist, y: top, z: s.pos.z + dz * dist };
-	// The top must be what holds the feet there, with room to stand above it.
-	if ( supportAt( world, to.x, to.z, top + p.stepUp ).colliderId !== hit.c.id ) return false;
+	// The top must be what holds the feet there, with room to stand above it. A neighbour
+	// whose top is level with it counts: a ring or a row of boxes is one top.
+	const held = supportAt( world, to.x, to.z, top + p.stepUp );
+	if ( held.colliderId !== hit.c.id && ( held.colliderId === null || Math.abs( held.y - top ) > 1e-6 ) ) return false;
 	if ( capsuleBlocked( world, to, p.height.stand, p, p.headroom.stand ) ) return false;
 
 	// Arc height so the feet clear the near edge. The climb lasts at least rise / climbSpeed.

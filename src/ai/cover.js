@@ -2,7 +2,9 @@
 // each collider relative to the threat, at the collider edge plus a margin,
 // and two more along the far face of long walls. A spot is good when it
 // blocks the line to the last known enemy and is nearer the bot than the
-// enemy. Pure functions plus world.segmentCast. No bus.
+// enemy. A collider with `cover: false` (a wall of the building, a ceiling)
+// gives no spot. With world.nav (waypoints.js) a spot must be standable, and
+// distances are its walking cost. Pure functions plus world.segmentCast. No bus.
 
 import { boxAxes, bottomY, exitDistance, firstBlocker, hdist, topY } from './geom.js';
 
@@ -28,8 +30,10 @@ const groundY = ( world, x, z, fallback ) => {
 export function coverSpots( world, threat, margin ) {
 
 	const spots = [];
+	const nav = world && world.nav;
 	for ( const c of world.colliders || [] ) {
 
+		if ( c.cover === false ) continue;
 		let nx = c.center.x - threat.x, nz = c.center.z - threat.z;
 		const l = Math.hypot( nx, nz );
 		if ( l < 1e-6 ) continue;
@@ -37,6 +41,7 @@ export function coverSpots( world, threat, margin ) {
 		const base = bottomY( c );
 		const push = ( x, z ) => {
 
+			if ( nav && ! nav.standable( x, z ) ) return;
 			const y = groundY( world, x, z, base );
 			spots.push( { x, y, z, colliderId: c.id, height: topY( c ) - y } );
 
@@ -93,12 +98,13 @@ export function chooseCover( o ) {
 	const { world, selfPos, threat, params } = o;
 	const mode = o.mode || 'nearest';
 	const threatPoint = o.threatPoint || { x: threat.x, y: threat.y + 1.25, z: threat.z };
-	const selfToThreat = hdist( selfPos, threat );
+	const dist = world.nav ? world.nav.cost : hdist;
+	const selfToThreat = dist( selfPos, threat );
 	let best = null;
 	for ( const s of coverSpots( world, threat, params.coverMargin ) ) {
 
 		if ( o.excludeId && s.colliderId === o.excludeId ) continue;
-		const dSelf = hdist( s, selfPos ), dEnemy = hdist( s, threat );
+		const dSelf = dist( s, selfPos ), dEnemy = dist( s, threat );
 		if ( dEnemy < 3 ) continue;
 		const gain = selfToThreat - dEnemy;
 		if ( mode === 'advance' && gain < params.advanceMinGain ) continue;
@@ -109,10 +115,11 @@ export function chooseCover( o ) {
 		if ( mode === 'advance' ) score -= 0.3 * gain;
 		// Reaching the spot means walking around its own collider: a detour in the open.
 		const col = ( world.colliders || [] ).find( ( c ) => c.id === s.colliderId );
-		if ( col && dSelf > 0.5 ) {
+		const straight = hdist( s, selfPos );
+		if ( col && straight > 0.5 ) {
 
-			const dir = { x: ( s.x - selfPos.x ) / dSelf, z: ( s.z - selfPos.z ) / dSelf };
-			if ( firstBlocker( [ col ], selfPos, dir, dSelf, 0.2 ) ) score += 8;
+			const dir = { x: ( s.x - selfPos.x ) / straight, z: ( s.z - selfPos.z ) / straight };
+			if ( firstBlocker( [ col ], selfPos, dir, straight, 0.2 ) ) score += 8;
 
 		}
 

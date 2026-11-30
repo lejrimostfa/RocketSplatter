@@ -24,7 +24,7 @@ import { solveAim } from '../sim/aim.js';
 import { mulberry32 } from '../sim/rng.js';
 import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
-import { buildColliders, groundAt, SPAWNS, useSite } from './field.js';
+import { buildColliders, groundAt, SPAWNS, siteNav, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
@@ -62,7 +62,8 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
 /**
  * Builds the chosen place on what prepare.js made, and starts the frame.
  * mode: 'match', 'range' (the same field, a few pieces of cover, boards,
- * no rivals) or 'village' (SPLAT!, the village street).
+ * no rivals), 'village' (SPLAT!, the village street) or 'temple' (a match
+ * in the infinitex temple, templeView.js).
  */
 export async function play( mode, prepared ) {
 
@@ -70,25 +71,31 @@ export async function play( mode, prepared ) {
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
 
 	// Simulation.
-	const solo = mode !== 'match';
+	const solo = mode === 'range' || mode === 'village';
+	const temple = mode === 'temple';
 	useSite( mode );
 	// The ground beyond and its ferns, built for both places behind the title: this place's stays.
-	const { outer, understory } = chooseBeyond( mode === 'village' ? 'village' : 'field' );
+	const { outer, understory } = chooseBeyond( mode === 'village' || temple ? mode : 'field' );
 	const colliders = buildColliders( mode );
 	// SPLAT!: soap makes a patch of ground slippery for a while (prank.js).
 	let splat = null;
 	const groundHere = mode === 'village' ? ( x, z ) => { const g = groundAt( x, z ); if ( splat?.prank.slickAt( x, z ) ) g.surface = 'soap'; return g; } : groundAt;
 	const world = createWorld( { groundAt: groundHere, colliders } );
+	// The temple's bots route round walls through its waypoints (ai/waypoints.js). Other sites: null, straight lines.
+	world.nav = siteNav( world );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
 	const rules = createRules( { bus } );
 
 	// Persistence and picture.
-	await step( mode === 'village' ? 'Building the street' : 'Building the field' );
-	const contact = contactTexture( colliders );
+	await step( mode === 'village' ? 'Building the street' : temple ? 'Building the temple' : 'Building the field' );
+	const contact = temple ? null : contactTexture( colliders );
 	const street = mode === 'village' ? await import( './villageProps.js' ) : null;
-	const ground = createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
-	const grass = query.has( 'nograss' ) ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
-	const props = createProps( { scene, painter, colliders, nets: ! street } );
+	// The temple has its own floors and walls (templeView.js), no grass, no wood around it.
+	const templeView = temple ? ( await import( './templeView.js' ) ).createTempleView( { scene, painter, colliders } ) : null;
+	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
+	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
+	const props = createProps( { scene, painter, colliders, nets: ! street && ! temple } );
+	if ( templeView ) { Object.assign( props.paintables, templeView.paintables ); props.woodland.removeFromParent(); firs?.group.removeFromParent(); }
 	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
 	// The real firs, when prepare.js loaded them, replace the stand-in woodland.
 	if ( firs ) props.woodland.removeFromParent();
@@ -225,6 +232,8 @@ export async function play( mode, prepared ) {
 	}
 
 	function frame( dt ) {
+
+		templeView?.update( camera.position );
 
 		if ( innerWidth === 0 || innerHeight === 0 ) return;
 		time += dt;

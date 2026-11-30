@@ -32,7 +32,7 @@
 	#title h1 { margin: 0; font-size: clamp( 38px, 7vw, 84px ); letter-spacing: .04em; line-height: 1; }
 	#title h1 i { font-style: normal; color: #f7d21e; }
 	#title p.sub { margin: 10px 0 0; text-align: center; font-size: 15px; opacity: .75; }
-	#title .modes { display: grid; grid-template-columns: repeat( 3, minmax( 0, 300px ) ); gap: 18px; width: 100%; justify-content: center; }
+	#title .modes { display: grid; grid-template-columns: repeat( 4, minmax( 0, 260px ) ); gap: 18px; width: 100%; justify-content: center; }
 	#title a.mode { display: flex; flex-direction: column; gap: 10px; padding: 22px 22px 18px; border-radius: 14px; text-decoration: none; color: inherit; background: rgba( 255, 255, 255, .045 ); border: 1px solid rgba( 255, 255, 255, .1 ); border-top: 4px solid var( --c ); transition: transform .15s, background .15s, border-color .15s; }
 	#title a.mode:hover, #title a.mode:focus-visible { transform: translateY( -4px ); background: rgba( 255, 255, 255, .09 ); border-color: var( --c ); outline: none; }
 	#title a.mode kbd { align-self: flex-start; font: 11px ui-monospace, Menlo, monospace; padding: 2px 7px; border-radius: 5px; background: rgba( 255, 255, 255, .1 ); color: var( --c ); }
@@ -55,8 +55,9 @@
 		<a class="mode" data-mode="match" style="--c:#55e62e" href="?match"><kbd>1</kbd><b>Match</b><span>You against two rivals on the outdoor field. One hit and you are out.</span><small>Inflatable bunkers, barricades, a muddy lane. The rivals flank, take cover and reload.</small><em>Play the match</em></a>
 		<a class="mode" data-mode="range" style="--c:#f7d21e" href="?range"><kbd>2</kbd><b>Target range</b><span>Boards from 6 to 25 m. Nobody shoots back.</span><small>Boards fall when hit, two slide on a rail. Every shot is measured from the centre. Pods without end.</small><em>Go to the range</em></a>
 		<a class="mode" data-mode="village" style="--c:#ff7a3c" href="?village"><kbd>3</kbd><b>SPLAT!</b><span>A village street to learn by heart: the mayor's car, his garage roof, the ditch under the drive.</span><small>First step of the prank game. Walk it on three levels. Nobody lives here yet, and there is no target list.</small><em>Walk the street</em></a>
+		<a class="mode" data-mode="temple" style="--c:#c9a0ff" href="?temple"><kbd>4</kbd><b>Temple</b><span>You against two rivals in a temple of marble: the round baths, a curved corridor, the gallery.</span><small>The baths and the gallery of infinitex, lighter. Cover round the pool and the basin. The rivals start in the gallery.</small><em>Enter the temple</em></a>
 	</div>
-	<footer>Press 1, 2 or 3, or click a mode. What every mode shares is prepared while you read this.<br>Chrome or Edge with WebGPU is the tested path.</footer>
+	<footer>Press 1 to 4, or click a mode. What every mode shares is prepared while you read this.<br>Chrome or Edge with WebGPU is the tested path.</footer>
 </div>
 <div id="err"></div>
 <div id="warn"></div>
@@ -73,7 +74,7 @@
 	// No mode in the address: the title screen. A mode keeps the other
 	// options of the address (?stub, ?sky=off) when it is chosen.
 	{
-		const query = new URLSearchParams( location.search ), MODES = [ 'match', 'range', 'village' ];
+		const query = new URLSearchParams( location.search ), MODES = [ 'match', 'range', 'village', 'temple' ];
 		if ( ! MODES.some( ( m ) => query.has( m ) ) ) {
 
 			document.getElementById( 'boot' ).style.display = 'none';

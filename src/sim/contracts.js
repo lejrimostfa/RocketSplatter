@@ -28,6 +28,8 @@
  *   It never blocks a mover and has no top, but segmentCast still hits it.
  * @property {number} [drag]        speed factor inside a passable collider, 0..1,
  *   default p.passableDrag (0.6)
+ * @property {boolean} [cover]      false: the bots take no cover behind it (a wall of a building)
+ * @property {boolean} [botVault]   false: the bots never vault it (the temple's pool curb)
  *
  * A vertical cylinder. `center` is the centre of its base.
  * @typedef {Object} CylCollider
@@ -84,6 +86,8 @@
  *   the highest support at or below y (default Infinity: the top one). The
  *   heightfield always counts, so under it you get the heightfield.
  * @property {(id:string,capsules:HitCapsule[]|null)=>void} setPlayerShape
+ * @property {object} [nav]  the site's waypoint navigation for the bots (ai/waypoints.js), set after
+ *   createWorld (field.js siteNav). Absent on open sites: the bots walk straight.
  *
  * One frame of intent for a mover, from the keyboard or from a bot.
  * @typedef {Object} MoveInput
