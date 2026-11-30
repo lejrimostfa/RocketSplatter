@@ -196,3 +196,32 @@ Score 2/10. The cracked tiles and the blue slab are gone from the critique
 
 Next for item 1: old splats on the ground smaller and soaked (darker,
 toward the soil), fewer on the grass, two or three colours of old paint.
+
+## round-06 (2026-11-30, old paint toned down)
+
+Fixed, from round-05 item 1 (`fieldHistory.js` HISTORY):
+
+- Old paint is three fills drawn once from today's colours (`palette`),
+  not the rainbow of the game in progress: fields sell one or two brands.
+- On the ground a splat is a quarter of the game's size and mostly the
+  soil's own colour (`ground.soak`): the fill soaked in. Two thirds of the
+  ground hits in the grass are dropped: blades hide them.
+
+Score 2/10. Paint fell from first to third ("mint, cyan and purple
+stars, all matte, none run"). The trees are first again. What it names:
+
+1. Trees and backdrop: identical pines on straight poles, cut-out crowns,
+   a brighter glowing treeline behind, a bare plane past the fence.
+2. Ground: puddles opaque pale and reflecting nothing, an airbrushed lane,
+   an even grass carpet with a clean edge, a white disc under a rival.
+3. Bunkers and paint: perfect slabs with a repeated swirl, smooth ribbed
+   inflatables; old splats similar in size, evenly spread, matte, no runs.
+4. Light and lens: black shade, no clipping on sunlit panels, an even
+   wash into the sun, straight lines at the edges, halos, the hopper's
+   blur.
+5. Players and kit: the candy hopper, rivals upright in the open, the
+   player's shadow without the marker, the sleeve at the frame bottom.
+
+The puddles now read too pale and flat: their reflection needs a look
+(roughness 0.12 under the film may be too rough for a mirror at a grazing
+angle).

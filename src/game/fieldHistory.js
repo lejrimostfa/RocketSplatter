@@ -7,7 +7,9 @@
 // world's own segment cast, so a splat lands where a ball would have
 // broken: on the faces turned to each half, at body height, and on the
 // ground in front of and round the cover where low shots fall short.
-//   planHistory()  pure: the impacts, in the shape of a paintballImpact
+//   planHistory()  pure: the impacts, in the shape of a paintballImpact.
+//                  A few old fills (palette), weathered; on the ground
+//                  smaller and soaked into the soil, rarer in the grass
 //   createFieldHistory()  stamps them dry through marks.stampImpact, a few
 //                  per frame, and again after each roundReset (the round
 //                  wipe takes them away)
@@ -23,6 +25,13 @@ export const HISTORY = {
 	scale: 0.5, // of the splat the game draws now (marks.js SPLASH, 2.3 times life size): about life size
 	fade: 0.45, // share of the colour gone to the weather: bleached by sun, washed by rain, dusted
 	dull: 0x8a8270, // what a faded splat drifts toward: dusty grey-beige
+	// The field's old paint is a few fills, not the rainbow of today's game:
+	// fields sell one or two brands, so most of what dried there shares colours.
+	palette: 3,
+	// On the ground a ball breaks into the soil: the fill soaks in and
+	// darkens it, and boots and rain spread it thin. So a smaller mark, mostly
+	// the soil's own colour. Grass hides most of it: a third is kept there.
+	ground: { scale: 0.25, soak: 0.72, soil: 0x4b3b2a, grassKeep: 0.33 },
 	perFrame: 6, // impacts stamped per frame (the paint queue holds 96 a layer)
 	age: 600, // seconds since they broke: long dry
 	speed: [ 55, 85 ], // m/s at impact
@@ -51,6 +60,9 @@ export function planHistory( { world, colliders, colors, ...o } ) {
 	const cover = colliders.filter( ( c ) => COVER.has( c.kind ) );
 	if ( cover.length === 0 ) return out;
 	const opts = { radius: 0.0087 };
+	// The old fills: palette colours drawn once from today's.
+	const pick = mulberry32( P.seed + 7 ), old = [];
+	while ( old.length < Math.min( P.palette, colors.length ) ) { const c = colors[ Math.floor( pick() * colors.length ) ]; if ( ! old.includes( c ) ) old.push( c ); }
 	for ( let i = 0; i < P.shots; i ++ ) {
 
 		// A shooter on one half, standing or kneeling.
@@ -71,10 +83,13 @@ export function planHistory( { world, colliders, colors, ...o } ) {
 		const hit = world.segmentCast( from, end, opts );
 		if ( ! hit || hit.playerId || ! hit.colliderId || hit.surface === 'net' ) continue;
 		const speed = P.speed[ 0 ] + rnd() * ( P.speed[ 1 ] - P.speed[ 0 ] );
+		const ground = hit.colliderId === 'ground', keep = rnd(), weather = P.fade * ( 0.6 + 0.8 * rnd() ), fill = old[ Math.floor( rnd() * old.length ) ];
+		if ( ground && /grass/i.test( hit.surface ?? '' ) && keep > P.ground.grassKeep ) continue;
+		const color = ground ? faded( faded( fill, P.dull, weather ), P.ground.soil, P.ground.soak ) : faded( fill, P.dull, weather );
 		out.push( {
 			point: { ...hit.point }, normal: { ...hit.normal }, velocity: { x: dx / len * speed, y: dy / len * speed, z: dz / len * speed },
 			speed, colliderId: hit.colliderId, surface: hit.surface, outcome: 'break', kind: 'paint',
-			color: faded( colors[ Math.floor( rnd() * colors.length ) ], P.dull, P.fade * ( 0.6 + 0.8 * rnd() ) ), seed: 100000 + i, scale: P.scale,
+			color, seed: 100000 + i, scale: ground ? P.ground.scale : P.scale,
 		} );
 
 	}
