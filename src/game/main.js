@@ -155,7 +155,12 @@ export async function play( mode, prepared ) {
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), mode } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
-	const input = createInput( { element: renderer.domElement, onLockRefused: () => pauseMenu.setFreeMouse( true ) || hud.setNotice( 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' ) } );
+	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
+
+		pauseMenu.setFreeMouse( on );
+		hud.setNotice( on ? 'This window does not let the game capture the mouse. Move the mouse to look, and hold it near an edge of the view to keep turning. For a captured mouse, open ' + location.origin + ' in Chrome or Safari.' : null );
+
+	} } );
 	// Escape: the game stops and a menu shows what can be done (pauseMenu.js).
 	// It emits pausedChanged; the display loop then only shows the frame.
 	const pauseMenu = createPauseMenu( {

@@ -16,8 +16,13 @@
 // The mouse is captured (pointer lock) on the first click. Some windows
 // refuse that: an embedded browser pane, a sandboxed frame. The game then
 // plays with a free mouse: moving it over the view turns the head, and
-// holding it near an edge of the view keeps turning. `onLockRefused` is
-// called once so the HUD can say so.
+// holding it near an edge of the view keeps turning. `onFreeMouse( true )`
+// is called so the HUD can say so.
+// A browser that captured the mouse once is able to: a later refusal is
+// only a request too soon after Escape (Chrome waits about a second).
+// That never frees the mouse: the next click captures it. A free mouse
+// still asks for the capture on every click, and leaves free play the
+// moment it gets it (`onFreeMouse( false )`).
 // Event bus: emits nothing. main.js reads `state` and the edge flags.
 
 // Free mouse: share of the view on each side that keeps the head turning,
@@ -76,7 +81,7 @@ export function createToggles() {
 
 }
 
-export function createInput( { element, sensitivity = 0.0022, onLockRefused = null } ) {
+export function createInput( { element, sensitivity = 0.0022, onFreeMouse = null } ) {
 
 	const keys = new Set(), pressed = new Set();
 	const s = { yaw: 0, pitch: 0, fire: false, locked: false, free: false, sensitivity, zoom: 1 };
@@ -84,7 +89,9 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 	// Free mouse only: how far into the edge bands the cursor is, -1..1.
 	const edge = { x: 0, y: 0, t: 0 };
 	const live = () => s.locked || s.free;
-	const refused = () => { if ( s.free || s.locked ) return; s.free = true; onLockRefused?.(); };
+	// captured: the mouse was captured once in this page, so the window allows it.
+	let captured = false;
+	const refused = () => { if ( s.free || s.locked || captured ) return; s.free = true; onFreeMouse?.( true ); };
 	// requestPointerLock answers by a promise, by an event, or by throwing,
 	// depending on the browser. A refusal must never reach the page as an error.
 	function requestLock() {
@@ -118,13 +125,19 @@ export function createInput( { element, sensitivity = 0.0022, onLockRefused = nu
 	const md = ( e ) => {
 
 		if ( ! live() ) { requestLock(); return; }
+		if ( s.free ) requestLock(); // a free mouse keeps asking: the window may allow it now
 		if ( e.button === 0 ) s.fire = true;
 		if ( e.button === 2 ) toggles.press( 'aim' );
 
 	};
 	const mu = ( e ) => { if ( e.button === 0 ) s.fire = false; };
 	const cm = ( e ) => e.preventDefault();
-	const lock = () => { s.locked = document.pointerLockElement === element; if ( s.locked ) s.free = false; else if ( ! s.free ) { keys.clear(); s.fire = false; toggles.clear(); } };
+	const lock = () => {
+
+		s.locked = document.pointerLockElement === element;
+		if ( s.locked ) { captured = true; if ( s.free ) { s.free = false; edge.x = edge.y = 0; onFreeMouse?.( false ); } } else if ( ! s.free ) { keys.clear(); s.fire = false; toggles.clear(); }
+
+	};
 	const still = () => { edge.x = edge.y = 0; };
 	addEventListener( 'keydown', kd ); addEventListener( 'keyup', ku ); addEventListener( 'mousemove', mm );
 	element.addEventListener( 'mousedown', md ); addEventListener( 'mouseup', mu ); element.addEventListener( 'contextmenu', cm );

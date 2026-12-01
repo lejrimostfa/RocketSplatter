@@ -81,7 +81,7 @@ export function createPauseMenu( { bus, canvas, mode = 'match', onNewRound, onSe
 		const free = document.pointerLockElement !== canvas && root.dataset.free === '1';
 		if ( free ) { captured(); return; }
 		// A capture asked too soon after Escape is refused by the browser: then one click in the view does it.
-		if ( performance.now() / 1000 - freedAt > RELOCK_DELAY ) canvas.requestPointerLock?.();
+		if ( performance.now() / 1000 - freedAt > RELOCK_DELAY ) { try { canvas.requestPointerLock?.()?.catch?.( () => {} ); } catch { /* refused: the click in the view does it */ } }
 		show();
 
 	}
