@@ -92,7 +92,9 @@ export function createPuddleRipples( { bus, wind } ) {
 			const a = aU.element( i ), b = bU.element( i );
 			const d = positionWorld.xz.sub( a.xy ), dist = d.length().max( 0.01 );
 			const age = now.sub( a.z ), behind = age.mul( b.x ).sub( dist );
-			const shape = smoothstep( 0, 0.04, behind ).mul( exp( behind.div( RING.width ).negate().max( - 8 ) ) );
+			// The exponent is kept in [ -8, 0 ]: ahead of the front ( behind < 0 ) it would overflow to
+			// infinity, and 0 x infinity is NaN, which the anti-aliasing spread as black blocks.
+			const shape = smoothstep( 0, 0.04, behind ).mul( exp( behind.div( RING.width ).negate().clamp( - 8, 0 ) ) );
 			const wave = cos( behind.mul( RING.k ) ).mul( shape ).mul( exp( age.div( b.y ).negate() ) ).div( dist.mul( 3 ).add( 1 ) );
 			sum.addAssign( d.div( dist ).mul( wave ).mul( a.w ) );
 

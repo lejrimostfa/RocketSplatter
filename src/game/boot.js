@@ -9,9 +9,11 @@
 // still work on their own if this file fails to load.
 // The loading screen shows a tank filling with paint balls (bootTank.js),
 // from the steps the boot clock tells window.bootProgress (prepare.js).
+// The tank runs in a worker where it can: it keeps moving while this
+// page's thread is busy building the game.
 // Event bus: none.
 
-import { createLoadProgress, stepsFor, loadWeights, saveWeights } from './bootProgress.js';
+import { stepsFor, loadWeights, saveWeights } from './bootProgress.js';
 import { createBootTank } from './bootTank.js';
 
 export const MODES = [ 'match', 'range', 'village', 'temple' ];
@@ -21,19 +23,14 @@ const query = new URLSearchParams( location.search );
 // The steps arrive from the start, the mode maybe later (the title): they
 // are kept and replayed into the progress once the mode is known.
 const heard = [];
-let progress = null, tank = null, tick = 0;
-window.bootProgress = ( name, t ) => { heard.push( [ name, t ] ); progress?.enter( name, t ); };
+let tank = null;
+window.bootProgress = ( name, t ) => { heard.push( [ name, t ] ); tank?.enter( name, t ); };
 function showProgress( mode ) {
 
-	progress = createLoadProgress( { steps: stepsFor( mode ), weights: loadWeights(), now: 0 } );
-	for ( const [ name, t ] of heard ) progress.enter( name, t );
-	tank = createBootTank( { parent: document.getElementById( 'boot' ) } );
-	// A timer, not the display loop: it also runs between two long steps.
-	const update = () => tank.set( progress.fraction( performance.now() ) );
-	update();
-	tick = setInterval( update, 100 );
+	// The steps heard so far are replayed into the tank; it works out the fraction itself.
+	tank = createBootTank( { parent: document.getElementById( 'boot' ), steps: stepsFor( mode ), weights: loadWeights(), heard } );
 	const done = window.bootDone;
-	window.bootDone = () => { clearInterval( tick ); tank.set( 1 ); tank.stop(); saveWeights( window.bootTimes ?? [] ); done?.(); };
+	window.bootDone = () => { tank.done(); tank.stop(); saveWeights( window.bootTimes ?? [] ); done?.(); };
 
 }
 const fail = ( e ) => window.showError?.( 'RocketSplatter could not start.\n\n' + ( e?.stack ?? e ) );

@@ -7,8 +7,8 @@
 // Event bus: none. airLife.js calls update() each frame.
 
 import * as THREE from 'three/webgpu';
-import { AirMaterial } from './airSprite.js';
-import { float, vec2, vec3, vec4, attribute, varying, positionLocal, cameraProjectionMatrix, cameraViewMatrix, cameraPosition, mrt, output, cross, normalize, length, max, smoothstep, sin, dot } from 'three/tsl';
+import { AirMaterial, colourOnly } from './airSprite.js';
+import { float, vec2, vec3, vec4, attribute, varying, positionLocal, cameraProjectionMatrix, cameraViewMatrix, cameraPosition, cross, normalize, length, max, smoothstep, sin, dot } from 'three/tsl';
 
 export const WISPS = {
 	opacity: 0.22, // the strongest a wisp gets, in a gust
@@ -37,8 +37,8 @@ export function createWisps( { wind, sunDir, pool, params = {} } ) {
 
 	const material = new AirMaterial( { transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide } );
 	material.vertexNode = cameraProjectionMatrix.mul( cameraViewMatrix.mul( vec4( world, 1 ) ) );
-	// The ground's normal, straight up, not the card's: the occlusion must not see it (airSprite.js).
-	material.mrtNode = mrt( { output, normal: cameraViewMatrix.mul( vec4( 0, 1, 0, 0 ) ).xyz } );
+	// Colour only: the normal and velocity under the card stay the ground's (airSprite.js).
+	material.mrtNode = colourOnly();
 
 	const dist = length( toCam );
 	const range = float( 1 ).sub( smoothstep( P.fade[ 0 ], P.fade[ 1 ], dist ) ).mul( smoothstep( P.near[ 0 ], P.near[ 1 ], dist ) );

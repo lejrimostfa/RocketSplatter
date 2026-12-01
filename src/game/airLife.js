@@ -22,6 +22,7 @@ import { placeSwarms, normaliseArea, seeded } from './airMath.js';
 export const AIR = {
 	swarmCount: 6,
 	flyCount: 3,
+	wisps: false, // the dust wisps on the lane: off, they read as glitches (2026-12-01). params.wisps.on turns them on.
 	wispCount: 10,
 	wispReach: [ 3, 15 ], // m from the camera where a wisp may be born
 	laneMin: 0.55, // how much of the lane a wisp needs under it
@@ -67,8 +68,9 @@ export function createAirLife( { scene, wind, daylight, area, groundAt, spots = 
 
 	const motes = createMotes( { wind, sunDir, params: params.motes } );
 	const insects = createInsects( { wind, swarms, flies, params: params.insects } );
-	const wisps = createWisps( { wind, sunDir, pool: wispPool, params: params.wisps } );
-	const meshes = [ wisps.mesh, motes.mesh, ...insects.meshes ];
+	const wantWisps = params.wisps?.on ?? A.wisps;
+	const wisps = wantWisps ? createWisps( { wind, sunDir, pool: wispPool, params: params.wisps } ) : null;
+	const meshes = [ ...( wisps ? [ wisps.mesh ] : [] ), motes.mesh, ...insects.meshes ];
 	meshes.forEach( ( m ) => scene.add( m ) );
 
 	return {
@@ -79,15 +81,15 @@ export function createAirLife( { scene, wind, daylight, area, groundAt, spots = 
 			wind.velocityAt( cam.x, cam.z, vel );
 			motes.update( dt, vel );
 			flies.update( dt, cam.x, cam.z );
-			wispPool.update( dt );
+			if ( wisps ) wispPool.update( dt );
 			insects.update( vel );
-			wisps.update();
+			wisps?.update();
 
 		},
 		dispose() {
 
 			meshes.forEach( ( m ) => scene.remove( m ) );
-			motes.dispose(); insects.dispose(); wisps.dispose();
+			motes.dispose(); insects.dispose(); wisps?.dispose();
 
 		},
 	};

@@ -15,8 +15,8 @@ import { spriteMaterial, spriteMesh, h1 } from './airSprite.js';
 
 export const INSECTS = {
 	perSwarm: 40, // dots reserved for a swarm, the swarm uses 15 to 40 of them
-	size: 0.008, // m
-	minPx: 2.2,
+	size: 0.012, // m
+	minPx: 3.2,
 	fade: [ 5.5, 8 ], // m
 	flyFade: [ 6, 9 ],
 	dart: [ 1.2, 3.2 ], // jumps a second, per dot
@@ -62,7 +62,7 @@ export function createInsects( { wind, swarms, flies, params = {} } ) {
 	const centre = vec3( aS.x, aS.y, aS.z ).add( lean ).add( rel ).add( shake );
 
 	const gnat = spriteMaterial( { centre, diameter: aD.w, alpha: aD.y.mul( P.opacity ), minPx: P.minPx, fade: P.fade, floorCover: 0.75 } );
-	gnat.material.colorNode = vec4( vec3( ...P.dark ), float( 1 ).sub( smoothstep( 0.5, 1, length( gnat.uv ) ) ).mul( gnat.alpha ) );
+	gnat.material.colorNode = vec4( vec3( ...P.dark ), float( 1 ).sub( smoothstep( 0.75, 1, length( gnat.uv ) ) ).mul( gnat.alpha ) );
 	const gnats = spriteMesh( gnat.material, n, geo );
 	gnats.name = 'airGnats';
 	gnats.renderOrder = 4;
@@ -74,7 +74,7 @@ export function createInsects( { wind, swarms, flies, params = {} } ) {
 	fgeo.setAttribute( 'aFly', fattr );
 	const aF = attribute( 'aFly', 'vec4' );
 	const fly = spriteMaterial( { centre: aF.xyz, diameter: float( P.size * 1.5 ), alpha: aF.w.mul( P.opacity ), minPx: P.minPx + 0.4, fade: P.flyFade, floorCover: 0.8 } );
-	fly.material.colorNode = vec4( vec3( ...P.dark ), float( 1 ).sub( smoothstep( 0.5, 1, length( fly.uv ) ) ).mul( fly.alpha ) );
+	fly.material.colorNode = vec4( vec3( ...P.dark ), float( 1 ).sub( smoothstep( 0.75, 1, length( fly.uv ) ) ).mul( fly.alpha ) );
 	const flyMesh = spriteMesh( fly.material, flies.count, fgeo );
 	flyMesh.name = 'airFlies';
 	flyMesh.renderOrder = 4;
