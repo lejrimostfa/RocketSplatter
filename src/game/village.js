@@ -32,22 +32,27 @@ export const PAVEMENT = { from: 1.5, to: 2.9, rise: 0.12 }; // east of the road
 export const DITCH = { x: - 4.7, floor: 0.55, bank: 0.3, depth: 1.4 }; // half width of the floor, width of a bank
 
 // The pipe under the road: a trench across the street, covered at street
-// level (the covers are colliders below). It opens in the ditch and in a
-// pit behind the pavement. 0.55 m free under the covers, 0.5 m under the
-// culvert: a child lies down to pass (0.35 m), crouched it needs 0.72 m. Two walls
-// (pipeWallN, pipeWallS) close its sides: the ground alone would let the
-// body climb into the earth beside it.
-export const PIPE = { z: 10.5, half: 0.3, from: DITCH.x, to: 3.3, depth: 0.8, cover: 0.25, pit: { x: 3.9, half: 0.6 } };
+// level (the covers are colliders below). Its floor is level with the floor
+// of the ditch and with a pit behind the pavement, so a body crawls in flat.
+// A concrete headwall with a round mouth closes each end (villageProps.js).
+// 0.55 m free under the covers, 0.5 m under the culvert: a child lies down
+// to pass (0.35 m), crouched it needs 0.72 m. Two walls (pipeWallN,
+// pipeWallS) close its sides: the ground alone would let the body climb into
+// the earth beside it. The trench is wider than the tube, so its earth sides
+// never show inside it.
+const PIPE_ROOM = 0.55;
+export const PIPE = { z: 10.5, half: 0.3, from: DITCH.x, to: 3.3, depth: DITCH.depth, cover: DITCH.depth - PIPE_ROOM, pit: { x: 3.9, half: 0.6 } };
 export const CRAWL_ROOM = 0.5; // free height of the culvert
-const pipeAmount = ( x, z ) => smooth( PIPE.half + 0.06, PIPE.half, Math.abs( z - PIPE.z ) ) * smooth( PIPE.from - 0.3, PIPE.from, x ) * smooth( PIPE.pit.x + PIPE.pit.half + 0.5, PIPE.pit.x + PIPE.pit.half, x );
-const pitAmount = ( x, z ) => smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( x - PIPE.pit.x ) ) * smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( z - PIPE.z ) );
+const pipeAmount = ( x, z ) => smooth( PIPE.half + 0.25, PIPE.half + 0.12, Math.abs( z - PIPE.z ) ) * smooth( PIPE.from - 0.3, PIPE.from, x ) * smooth( PIPE.to + 0.1, PIPE.to, x );
+// The pit's west side is the headwall: steep there, a slope on the other three.
+const pitAmount = ( x, z ) => smooth( PIPE.pit.half + ( x < PIPE.pit.x ? 0.05 : 0.45 ), PIPE.pit.half, Math.abs( x - PIPE.pit.x ) ) * smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( z - PIPE.z ) );
 
 /** 1 in the ditch's floor, 0 outside its banks. */
 export const ditchAmount = ( x ) => smooth( DITCH.floor + DITCH.bank, DITCH.floor, Math.abs( x - DITCH.x ) );
 /** 1 on the road and the pavement, 0 on soil. */
 export const pavedAmount = ( x ) => smooth( ROAD.x - ROAD.half - 0.08, ROAD.x - ROAD.half, x ) * smooth( PAVEMENT.to + 0.08, PAVEMENT.to, x );
 /** Where no grass grows: paved ground and the ditch. */
-export const bareAmount = ( x, z = 0 ) => Math.max( pavedAmount( x ), smooth( 0, 0.3, ditchAmount( x ) ), pitAmount( x, z ) );
+export const bareAmount = ( x, z = 0 ) => Math.max( pavedAmount( x ), smooth( 0, 0.3, ditchAmount( x ) ), pitAmount( x, z ), pipeAmount( x, z ) );
 
 export function groundHeight( x, z ) {
 
@@ -73,8 +78,8 @@ export function groundSurface( x, z = 0 ) {
 
 }
 
-// Where the pipe leaves the ditch: past the floor of the ditch, at the foot of its bank.
-export const PIPE_MOUTH = DITCH.x + DITCH.floor + 0.12;
+// Where the pipe leaves the ditch: the foot of its bank, under the front of the road's cover.
+export const PIPE_MOUTH = DITCH.x + DITCH.floor;
 const CAR_FLOOR = 0.5; // underside of the mayor's tall 4x4 above the road: a prone body fits
 // What stands on the street. x, z: centre. w across, h up, d along.
 // `lift`: height of the underside above the ground level there (0: on it).

@@ -30,7 +30,7 @@ import { trimCover, copeWall, roundedBox } from './coverTrim.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { wearOutdoors, aboveGround } from './wear.js';
-import { ROAD, PAVEMENT, DITCH, PIPE, PIPE_MOUTH } from './village.js';
+import { ROAD, PAVEMENT, DITCH, PIPE, PIPE_MOUTH, groundHeight } from './village.js';
 
 const stone = ( o ) => ( { family: 'stone', polish: 0, roughness: 0.85, ...o } );
 const PLASTER = stone( { mode: 'plaster', intent: 'lime render of a village house, weathered', color: '#d9cfbb', trowel: 0.5, trowel_mm: 160, pores: 0.35 } );
@@ -61,7 +61,7 @@ export const KINDS = {
 export function villageGround() {
 
 	return {
-		matter: ASPHALT, profile: 'concrete', dense: [ DITCH.x - 1.0, PAVEMENT.to + 0.2 ],
+		matter: ASPHALT, profile: 'concrete', dense: [ DITCH.x - 1.0, PIPE.pit.x + PIPE.pit.half + 0.5 ],
 		// Paved: the road and the pavement, with a ragged edge on the verge.
 		mask: ( p ) => smoothstep( ROAD.x - ROAD.half - 0.1, ROAD.x - ROAD.half + 0.02, p.x.add( valueNoise( p.mul( 2.3 ) ).sub( 0.5 ).mul( 0.12 ) ) ).mul( smoothstep( PAVEMENT.to + 0.06, PAVEMENT.to, p.x ) ),
 		finish( m, p ) {
@@ -247,13 +247,36 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 	{
 		// As wide as the trench between its walls. Its top meets the underside
 		// of the covers, where the head stops; its bottom sinks under the floor.
-		const len = PIPE.pit.x - PIPE.pit.half - PIPE_MOUTH, tubeMat = flat( 0x77756e, 0.9 ), mid = - PIPE.cover - PIPE.half;
+		const len = PIPE.to - PIPE_MOUTH, tubeMat = flat( 0x77756e, 0.9 ), mid = - PIPE.cover - PIPE.half;
 		tubeMat.side = THREE.BackSide;
-		const tube = part( group, new THREE.CylinderGeometry( PIPE.half, PIPE.half, len, 20, 1, true ), tubeMat, PIPE_MOUTH + len / 2, mid, PIPE.z );
+		const tube = part( group, new THREE.CylinderGeometry( PIPE.half, PIPE.half, len, 24, 1, true ), tubeMat, PIPE_MOUTH + len / 2, mid, PIPE.z );
 		tube.rotation.z = Math.PI / 2;
 		tube.castShadow = false;
-		const ring = part( group, new THREE.TorusGeometry( PIPE.half + 0.04, 0.05, 8, 24 ), flat( 0x8a8880, 0.9 ), PIPE_MOUTH, mid, PIPE.z );
-		ring.rotation.y = Math.PI / 2;
+		// A concrete headwall at each end, from under the floor up to the
+		// ground, with the round mouth in it. It hides the trench and the
+		// underside of the covers. Its front face is the end of the tube.
+		// Its lower edge follows `bottom( dz )`, so it never sticks out of the slopes beside it.
+		const wallMat = flat( 0x5f5d58, 0.95 ), T = 0.12;
+		const headwall = ( x, half, top, bottom ) => {
+
+			const shape = new THREE.Shape();
+			shape.moveTo( - half, bottom( - half ) );
+			for ( let i = 1; i <= 40; i ++ ) { const dz = - half + 2 * half * i / 40; shape.lineTo( dz, bottom( dz ) ); }
+			shape.lineTo( half, top ); shape.lineTo( - half, top ); shape.closePath();
+			const hole = new THREE.Path();
+			hole.absarc( 0, mid, PIPE.half, 0, Math.PI * 2, true );
+			shape.holes.push( hole );
+			// The shape's x runs along the street (z), its depth along x.
+			const m = part( group, new THREE.ExtrudeGeometry( shape, { depth: T, bevelEnabled: false, curveSegments: 24 } ), wallMat, x, 0, PIPE.z );
+			m.rotation.y = Math.PI / 2;
+			m.name = 'pipeHeadwall';
+
+		};
+
+		// In the ditch: as wide as the road's cover, a centimetre proud of its face.
+		headwall( PIPE_MOUTH - 0.01, 0.75, 0, () => - PIPE.depth - 0.1 );
+		// In the pit: across its steep west side, up to the lawn, its foot in the pit's slopes.
+		headwall( PIPE.to - T / 2, PIPE.pit.half + 0.5, PAVEMENT.rise + 0.02, ( dz ) => groundHeight( PIPE.to + 0.02, PIPE.z + dz ) - 0.15 );
 	}
 
 	for ( const c of colliders ) {

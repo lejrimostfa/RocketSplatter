@@ -3,7 +3,7 @@
 // way it pushes, a crouched one cannot get in, and the HUD says to lie down
 // in front of them (vaultHint.js crawlAhead).
 import { describe, it, expect } from 'vitest';
-import { buildVillageColliders, groundHeight, groundSurface, PIPE, DITCH, CRAWL_ROOM } from '../../src/game/village.js';
+import { buildVillageColliders, groundHeight, groundSurface, PIPE, PIPE_MOUTH, DITCH, CRAWL_ROOM } from '../../src/game/village.js';
 import { moverParams, CHILD } from '../../src/game/players.js';
 import { createWorld } from '../../src/sim/world.js';
 import { createMover } from '../../src/sim/movement.js';
@@ -49,6 +49,24 @@ describe( 'crawling in the village', () => {
 		expect( east.pos.x ).toBeGreaterThan( PIPE.pit.x - PIPE.pit.half );
 		const west = drive( m, 16, { yaw: Math.PI / 2, prone: true, moveZ: 1 } );
 		expect( west.pos.x ).toBeLessThan( DITCH.x + DITCH.floor );
+
+	} );
+
+	it( 'lets a prone child crawl in flat from the floor of the ditch and out into the pit', () => {
+
+		// The pipe's floor is level with the ditch and the pit: no step at either end.
+		for ( const x of [ DITCH.x, PIPE_MOUTH, 0, PIPE.to, PIPE.pit.x ] ) expect( groundHeight( x, PIPE.z ) ).toBeCloseTo( - DITCH.depth, 1 );
+		const m = mover( DITCH.x, PIPE.z, - Math.PI / 2, 'prone' );
+		let low = Infinity, high = - Infinity;
+		for ( let i = 0; i < 16 * 60 && m.state.pos.x < PIPE.pit.x; i ++ ) {
+
+			m.step( 1 / 60, input( { yaw: - Math.PI / 2, prone: true, moveZ: 1 } ) );
+			low = Math.min( low, m.state.pos.y ); high = Math.max( high, m.state.pos.y );
+
+		}
+
+		expect( m.state.pos.x ).toBeGreaterThan( PIPE.pit.x - 0.05 );
+		expect( high - low ).toBeLessThan( 0.08 );
 
 	} );
 
