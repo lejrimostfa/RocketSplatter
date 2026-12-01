@@ -18,7 +18,7 @@
 //            garage roof, the crate the step to the shed.
 //   lower    the ditch, covered for most of its length: a crouched body
 //            passes under the covers and the drive's slab. Three stretches
-//            are open, fenced with cones and tape, with steps up a bank.
+//            are open, fenced with cones and tape, with a ladder out.
 //            Further south a culvert covers it for 4 m: only a prone body
 //            passes. A pipe runs under the road from
 //            the ditch to a pit in the mayor's garden: prone only. And a
@@ -81,35 +81,29 @@ export function groundSurface( x, z = 0 ) {
 }
 
 // The ditch is covered at street level for most of its length. Three
-// stretches stay open, each fenced with cones and tape (villageProps.js) and
-// with concrete steps cut into a bank. Under the covers, 1.24 m is left: a
+// stretches stay open, each fenced with cones and tape (ditchWorks.js), with
+// an aluminium site ladder at one end. Under the covers, 1.24 m is left: a
 // crouched child passes, unseen from the street.
-// `z`: the open stretch. `bank`: +1 east (the road), -1 west. `top`: the
-// end of the stretch the steps climb to, at street level beside a cover.
+// `z`: the open stretch. `top`: the end the ladder stands at, against the
+// edge of the cover there. That cover is its top: the climber steps onto it
+// (sim/moveLadderFrame.js finds it behind the ladder's head).
 export const DITCH_OPENINGS = [
-	{ id: 'North', z: [ - 10.0, - 7.0 ], bank: 1, top: - 10.0 },
-	{ id: 'Middle', z: [ 0.3, 4.5 ], bank: 1, top: 0.3 },
-	{ id: 'South', z: [ 9.4, 12.5 ], bank: - 1, top: 12.5 },
+	{ id: 'North', z: [ - 10.0, - 7.0 ], top: - 10.0 },
+	{ id: 'Middle', z: [ 0.3, 4.5 ], top: 0.3 },
+	{ id: 'South', z: [ 9.4, 12.5 ], top: 12.5 },
 ];
 const COVER_H = 0.16;
 const cover = ( id, z0, z1 ) => ( { id, kind: 'slab', x: DITCH.x, z: ( z0 + z1 ) / 2, w: 2.0, h: COVER_H, d: z1 - z0, at: 0, lift: - COVER_H, surface: 'concrete', walkable: true } );
-// Ten steps of 0.14 m with 0.25 m treads, along the bank. The top one is
-// level with the street. Each is a solid box down into the floor. The body
-// reaches 0.46 m ahead of its feet (radius and arms), so it meets the next
-// step but one before it stands on the next: two rises must stay under
-// stepUp (0.3 m), or the second step is a wall.
-export const STEP = { rise: 0.14, tread: 0.25, width: 0.6 };
-function steps( o ) {
+// The ladder stands on the floor, its back on the cover's edge, off the
+// middle so the way under the cover stays clear beside it, and it rises
+// 0.9 m above the street, as a site ladder does. A ladder never blocks a body.
+export const DITCH_LADDER = { width: 0.5, thick: 0.08, above: 0.9, off: 0.28 };
+const ditchLadder = ( o ) => {
 
-	const n = Math.round( DITCH.depth / STEP.rise ), dir = o.top === o.z[ 0 ] ? 1 : - 1, x = DITCH.x + o.bank * ( DITCH.floor + 0.05 );
-	return Array.from( { length: n }, ( _, j ) => {
+	const dir = o.top === o.z[ 0 ] ? 1 : - 1, L = DITCH_LADDER;
+	return { id: `ladderDitch${ o.id }`, kind: 'siteLadder', x: DITCH.x + L.off, z: o.top + dir * ( L.thick / 2 + 0.005 ), w: L.width, h: DITCH.depth + L.above, d: L.thick, at: - DITCH.depth, surface: 'plastic', ladder: true };
 
-		const top = - j * STEP.rise, z = o.top + dir * ( j + 0.5 ) * STEP.tread;
-		return { id: `step${ o.id }${ n - j }`, kind: 'stair', x, z, w: STEP.width, h: top + DITCH.depth + 0.1, d: STEP.tread, at: - DITCH.depth - 0.1, surface: 'concrete', walkable: true };
-
-	} );
-
-}
+};
 
 // Where the pipe leaves the ditch: the foot of its bank, under the front of the road's cover.
 export const PIPE_MOUTH = DITCH.x + DITCH.floor;
@@ -134,7 +128,7 @@ export const VILLAGE_LAYOUT = [
 	{ id: 'culvert', kind: 'slab', x: DITCH.x, z: 6.5, w: 2.0, h: DITCH.depth - CRAWL_ROOM, d: 4.0, at: 0, lift: CRAWL_ROOM - DITCH.depth, surface: 'concrete', walkable: true },
 	// The covers of the ditch, between the openings, the drive's slab and the culvert. The end walls hold them.
 	cover( 'coverNorth', - 13.99, - 10.0 ), cover( 'coverMiddle', - 7.0, - 2.3 ), cover( 'coverPipe', 8.5, 9.4 ), cover( 'coverSouth', 12.5, 13.99 ),
-	...DITCH_OPENINGS.flatMap( steps ),
+	...DITCH_OPENINGS.map( ditchLadder ),
 	// The covers of the pipe: the road, then the pavement. Level with the ground beside them.
 	{ id: 'pipeRoad', kind: 'roadPatch', x: ( PIPE.from + 0.55 + PAVEMENT.from ) / 2, z: PIPE.z, w: PAVEMENT.from - PIPE.from - 0.55, h: PIPE.cover, d: 1.5, at: 0, lift: - PIPE.cover, surface: 'concrete', walkable: true },
 	{ id: 'pipeWalk', kind: 'slab', x: ( PAVEMENT.from + PIPE.to ) / 2, z: PIPE.z, w: PIPE.to - PAVEMENT.from, h: PIPE.cover + PAVEMENT.rise, d: 1.5, at: PAVEMENT.rise, lift: - PIPE.cover - PAVEMENT.rise, surface: 'concrete', walkable: true },

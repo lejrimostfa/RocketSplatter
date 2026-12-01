@@ -1,6 +1,6 @@
 // What is drawn around the open stretches of the village ditch
-// (village.js DITCH_OPENINGS): the concrete steps cut into a bank (their
-// colliders are the `stair` boxes of the layout), and road cones joined by
+// (village.js DITCH_OPENINGS): an aluminium site ladder at one end (its
+// collider is the `siteLadder` box of the layout), and road cones joined by
 // red and white tape around each opening. Cones and tape are decor: no
 // collider, no paint. A child walks under the tape.
 // Event bus: none.
@@ -39,7 +39,7 @@ function coneRing( z0, z1 ) {
 export function addDitchWorks( { group, colliders } ) {
 
 	// Where a cone stands: on the ground, or on a cover of the ditch or the pipe.
-	const tops = colliders.filter( ( c ) => c.walkable && c.type === 'box' && c.kind !== 'stair' );
+	const tops = colliders.filter( ( c ) => c.walkable && c.type === 'box' && c.kind !== 'siteLadder' );
 	const standY = ( x, z ) => {
 
 		let y = groundHeight( x, z );
@@ -54,16 +54,25 @@ export function addDitchWorks( { group, colliders } ) {
 
 	};
 
-	// The steps: plain concrete, one box per collider.
-	const stepMat = new THREE.MeshStandardNodeMaterial( { color: 0x6a6862, roughness: 0.92 } );
+	// The ladders: two aluminium rails, flat rungs every 0.28 m and rubber feet.
+	const alu = new THREE.MeshStandardNodeMaterial( { color: 0xb9bcbf, roughness: 0.38, metalness: 0.85 } );
+	const rubber = new THREE.MeshStandardNodeMaterial( { color: 0x151515, roughness: 0.9 } );
 	for ( const c of colliders ) {
 
-		if ( c.kind !== 'stair' ) continue;
-		const m = new THREE.Mesh( new THREE.BoxGeometry( ...c.size ), stepMat );
-		m.position.set( c.center.x, c.center.y, c.center.z );
-		m.castShadow = m.receiveShadow = true;
-		m.name = c.id;
-		group.add( m );
+		if ( c.kind !== 'siteLadder' ) continue;
+		const [ w, h, d ] = c.size, g = new THREE.Group();
+		g.position.set( c.center.x, c.center.y, c.center.z );
+		const add = ( geo, mat, x, y ) => { const m = new THREE.Mesh( geo, mat ); m.position.set( x, y, 0 ); m.castShadow = m.receiveShadow = true; g.add( m ); return m; };
+		for ( const sx of [ - 1, 1 ] ) {
+
+			add( new THREE.BoxGeometry( 0.025, h, d * 0.8 ), alu, sx * ( w / 2 - 0.0125 ), 0 );
+			add( new THREE.BoxGeometry( 0.04, 0.05, d ), rubber, sx * ( w / 2 - 0.0125 ), - h / 2 + 0.025 );
+
+		}
+
+		for ( let y = - h / 2 + 0.28; y < h / 2 - 0.08; y += 0.28 ) add( new THREE.BoxGeometry( w - 0.05, 0.03, d * 0.45 ), alu, 0, y );
+		g.name = c.id;
+		group.add( g );
 
 	}
 
