@@ -4,7 +4,7 @@
 //   garage      plastered box with a flat roof to stand on, and its door
 //   gardenWall  low brick wall
 //   stoneWall   the tall brick walls that close the street
-//   slab        concrete over the ditch: the drive and the culvert
+//   slab        concrete over the ditch: the drive, the culvert and the covers
 //   bin         wheeled plastic bin, the step to the garage roof
 //   car, carCabin  the mayor's tall 4x4: painted body, dark cabin, four wheels
 //   shed, crate    planks
@@ -13,6 +13,7 @@
 //   hedge       a clipped hedge a body can enter: leaves on a dark core, and inside
 //               a tangle of branches and leaves that darken toward the middle
 // And the pipe under the road, seen from inside: a concrete tube.
+// The steps, cones and tape of the ditch's openings: ditchWorks.js.
 // Every box takes paint and mud on its own PaintLayer (paintables, keyed
 // by collider id, for game/marks.js). Roofs, windows and wheels are decor:
 // they have no collider and take no paint.
@@ -31,6 +32,7 @@ import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { wearOutdoors, aboveGround } from './wear.js';
 import { ROAD, PAVEMENT, DITCH, PIPE, PIPE_MOUTH, groundHeight } from './village.js';
+import { addDitchWorks } from './ditchWorks.js';
 
 const stone = ( o ) => ( { family: 'stone', polish: 0, roughness: 0.85, ...o } );
 const PLASTER = stone( { mode: 'plaster', intent: 'lime render of a village house, weathered', color: '#d9cfbb', trowel: 0.5, trowel_mm: 160, pores: 0.35 } );
@@ -278,6 +280,8 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 		// In the pit: across its steep west side, up to the lawn, its foot in the pit's slopes.
 		headwall( PIPE.to - T / 2, PIPE.pit.half + 0.5, PAVEMENT.rise + 0.02, ( dz ) => groundHeight( PIPE.to + 0.02, PIPE.z + dz ) - 0.15 );
 	}
+
+	addDitchWorks( { group, colliders } );
 
 	for ( const c of colliders ) {
 
