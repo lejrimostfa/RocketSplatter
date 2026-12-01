@@ -39,6 +39,8 @@ export const SURFACES = {
 	// Shallow water over stone (the pool, the gallery's basin). A ball never breaks in it and stops dead: it sinks.
 	// Wading is slow to start and to stop, and a slide dies in it. No print, and it washes the sole.
 	water: { grip: 0.5, slideMu: 0.9, breakSpeed: 1e6, breakSpread: 1, restitution: 0, tangentKeep: 0, absorb: 1, drip: 0, soft: 0, mudSource: 0, mudHold: 0, sound: 'mud' },
+	// The trunk of a fir: rough bark, softer than plywood, the paint soaks in a little.
+	bark: { grip: 0.8, slideMu: 0.5, breakSpeed: 30, breakSpread: 8, restitution: 0.25, absorb: 0.6, drip: 0.3, soft: 0, mudSource: 0, mudHold: 0.8, sound: 'plywood' },
 	net: { grip: 0.5, slideMu: 0.4, breakSpeed: 70, breakSpread: 15, restitution: 0.05, absorb: 0.9, drip: 0, soft: 0, mudSource: 0, mudHold: 0.3, sound: 'net' },
 };
 

@@ -28,6 +28,8 @@ import { buildColliders, groundAt, SPAWNS, siteNav, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
+import { treeColliders } from './propColliders.js';
+import { placeFirs } from './trees.js';
 import { contactTexture } from './wear.js';
 import { createMarks } from './marks.js';
 import { createFieldHistory } from './fieldHistory.js';
@@ -83,6 +85,8 @@ export async function play( mode, prepared ) {
 	// The ground beyond and its ferns, built for both places behind the title: this place's stays.
 	const { outer, understory } = chooseBeyond( mode === 'village' || temple ? mode : 'field' );
 	const colliders = buildColliders( mode );
+	// The trunks of the firs around the field or the street: the stand-ins stand at the same spots (props.js).
+	if ( ! temple ) colliders.push( ...treeColliders( firs?.spots ?? placeFirs() ) );
 	// SPLAT!: soap makes a patch of ground slippery for a while (prank.js).
 	let splat = null;
 	const groundHere = mode === 'village' ? ( x, z ) => { const g = groundAt( x, z ); if ( splat?.prank.slickAt( x, z ) ) g.surface = 'soap'; return g; } : groundAt;

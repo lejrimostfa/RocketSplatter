@@ -26,6 +26,7 @@ import { BULL } from './range.js';
 import { mulberry } from '../paint/stamp.js';
 import { wearOutdoors, aboveGround } from './wear.js';
 import { trimCover } from './coverTrim.js';
+import { placeFirs } from './trees.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PLYWOOD = { family: 'wood', intent: 'birch plywood face, weathered outdoors', cut: 'rotary', early_color: '#d2b98f', late_color: '#b0895d', ring_mm: 2.5, figure: 0.8, pores: 0.4, pore_um: 90, ring_porous: 0, knots: 0.25, knot_mm: 6, rays: 0.3, ray_mm: 0.4, roughness: 0.64, wear: 0.3, dusty: 0.25, seed: 6, streaked: 0.45, streaked_mm: 14 };
@@ -213,16 +214,17 @@ function createNets() {
 }
 
 // A ring of woodland beyond the nets: trunks and soft crowns, instanced.
+// At the spots of the real firs (trees.js placeFirs), where their trunks
+// are colliders (main.js), so a stand-in blocks a body as a fir would.
 function createTrees() {
 
-	const rnd = mulberry( 31 ), { halfX: X, halfZ: Z } = FIELD, N = 90;
+	const rnd = mulberry( 31 ), spots = placeFirs(), N = spots.length;
 	const trunk = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.16, 0.26, 1, 7 ), new THREE.MeshStandardNodeMaterial( { color: 0x3a2c20, roughness: 0.95 } ), N );
 	const crown = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), new THREE.MeshStandardNodeMaterial( { color: 0x25401b, roughness: 0.9, flatShading: false } ), N * 2 );
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
 	for ( let i = 0; i < N; i ++ ) {
 
-		const a = rnd() * Math.PI * 2, r = 1 + rnd() * rnd() * 16;
-		const x = Math.cos( a ) * ( X + 2.5 + r ), z = Math.sin( a ) * ( Z + 2.5 + r ), h = 5 + rnd() * 6;
+		const { x, z } = spots[ i ], h = 5 + rnd() * 6;
 		trunk.setMatrixAt( i, m.compose( p.set( x, h / 2 - 0.3, z ), q, s.set( 1, h, 1 ) ) );
 		for ( let k = 0; k < 2; k ++ ) {
 

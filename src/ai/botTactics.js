@@ -8,7 +8,8 @@
  */
 export function initialThreat( world, self ) {
 
-	const cols = ( world && world.colliders ) || [];
+	// The ring of trees around the field is not part of it.
+	const cols = ( ( world && world.colliders ) || [] ).filter( ( c ) => c.kind !== 'tree' );
 	let cx = 0, cz = 0;
 	for ( const c of cols ) {
 

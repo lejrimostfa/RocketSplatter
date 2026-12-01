@@ -71,7 +71,7 @@ export function contactShade( x, z, colliders ) {
 	let lit = 1;
 	for ( const c of colliders ) {
 
-		if ( c.kind === 'net' ) continue;
+		if ( c.kind === 'net' || c.kind === 'tree' ) continue;
 		let d, h;
 		if ( c.radius !== undefined ) { d = Math.hypot( x - c.center.x, z - c.center.z ) - c.radius; h = 1.4; } else {
 
