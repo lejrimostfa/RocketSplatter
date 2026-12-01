@@ -8,7 +8,10 @@
 // far version instead, drawn only by the sun's shadow cameras (SHADOW_LAYER).
 // The sun's cascades (render/sky.js) draw them up to three times a frame.
 // placeFirs() is pure, so the layout can be tested without a renderer.
-// Event bus: none.
+// Wind: given the shared wind (render/wind.js), every version, shadow casters
+// included, leans downwind and flutters at the tips (game/sway.js). All use
+// the same formula, so a tree does not jump when it changes version.
+// Event bus: none. The wind is read each frame from its uniforms.
 
 import * as THREE from 'three/webgpu';
 import { abs, cameraPosition, dot, float, max, normalViewGeometry, normalWorld, positionWorld, pow, texture, uniform } from 'three/tsl';
@@ -16,6 +19,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../sim/rng.js';
 import { FIELD } from './field.js';
 import { SHADOW_LAYER } from '../render/layers.js';
+import { SWAY, applySway } from './sway.js';
 
 export const FIRS = { count: 56, near: 14, margin: 3.4, depth: 17, spacing: 2.6, scale: [ 0.58, 0.86 ] };
 
@@ -99,7 +103,7 @@ function throughLight( map, sun, { through, lobe } ) {
 
 }
 
-export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/firs.glb`, light = FIR_LIGHT, sun = null, ...layout } = {} ) {
+export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/firs.glb`, light = FIR_LIGHT, sun = null, wind = null, ...layout } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	const spots = placeFirs( layout );
@@ -108,6 +112,9 @@ export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/fi
 	const fixed = new Set();
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 );
 	let triangles = 0;
+	// One height for all versions and kinds, so the sway matches between them.
+	let height = 1;
+	gltf.scene.traverse( ( o ) => { if ( o.isMesh ) { o.geometry.computeBoundingBox(); height = Math.max( height, o.geometry.boundingBox.max.y ); } } );
 	for ( const letter of [ 'a', 'b', 'c' ] ) for ( const lod of [ 'near', 'far' ] ) {
 
 		const here = spots.filter( ( t ) => 'abc'[ t.kind ] === letter && t.near === ( lod === 'near' ) );
@@ -142,6 +149,7 @@ export async function createFirs( { url = `${ import.meta.env.BASE_URL }trees/fi
 				list.forEach( ( t, i ) => inst.setMatrixAt( i, m.compose( p.set( t.x, - 0.15, t.z ), q.setFromAxisAngle( up, t.yaw ), s.setScalar( t.scale ) ) ) );
 				inst.instanceMatrix.needsUpdate = true;
 				inst.computeBoundingSphere();
+				if ( wind ) applySway( inst, wind, height, SWAY.fir );
 				group.add( inst );
 				return inst;
 

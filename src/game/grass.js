@@ -32,7 +32,7 @@ export const GRASS = {
 	dry: 0.07, // share of blades gone straw
 };
 
-export function createGrass( { scene, layer, colliders, count = 160000, photo = null, contact = null } ) {
+export function createGrass( { scene, layer, colliders, count = 160000, photo = null, contact = null, wind = null } ) {
 
 	const rnd = mulberry( 77 ), G = GRASS, range = ( [ a, b ] ) => a + ( b - a ) * rnd();
 	const { halfX: X, halfZ: Z } = FIELD;
@@ -103,9 +103,10 @@ export function createGrass( { scene, layer, colliders, count = 160000, photo = 
 		const t = b.y, ang = b.w;
 		const dir = vec3( cos( ang ), 0, sin( ang ) ), sideDir = vec3( sin( ang ).negate(), 0, cos( ang ) );
 		const root = positionLocal;
-		// Wind: a gust that travels across the field and a quick flutter.
-		const gust = sin( root.x.mul( 0.35 ).add( root.z.mul( 0.22 ) ).add( u.time.mul( 0.9 ) ) ).mul( 0.5 ).add( 0.5 );
-		const flutter = sin( u.time.mul( 5.3 ).add( root.x.mul( 3.1 ) ).add( root.z.mul( 2.3 ) ) );
+		// Wind: the gust that travels across the ground (render/wind.js), and a quick flutter.
+		const time = wind ? wind.uniforms.time : u.time;
+		const gust = wind ? wind.gust( root.xz ).mul( wind.uniforms.strength ).mul( 1.3 ) : sin( root.x.mul( 0.35 ).add( root.z.mul( 0.22 ) ).add( u.time.mul( 0.9 ) ) ).mul( 0.5 ).add( 0.5 );
+		const flutter = sin( time.mul( 5.3 ).add( root.x.mul( 3.1 ) ).add( root.z.mul( 2.3 ) ).add( b.w ) ).mul( gust.mul( 0.7 ).add( 0.3 ) );
 		const bend = gust.mul( 0.5 ).add( flutter.mul( 0.08 ) ).mul( u.gust ).mul( t.mul( t ) ).mul( b.z );
 		const lie = flat.mul( 0.9 );
 		// The blade's own curve: its tip falls forward, along its face.
@@ -125,7 +126,7 @@ export function createGrass( { scene, layer, colliders, count = 160000, photo = 
 		if ( photo ) vPatch.assign( texture( photo.color, root.xz.div( PHOTO_SIZE ) ).level( 5 ).rgb.div( vec3( ...photo.mean ) ) );
 		return root.add( sideDir.mul( b.x ) ).add( vec3( 0, 1, 0 ).mul( up ) )
 			.add( dir.mul( lie.mul( b.z ).mul( t ).mul( 0.9 ).add( curl ) ) )
-			.add( vec3( u.wind.x, 0, u.wind.y ).mul( bend ) );
+			.add( ( wind ? vec3( wind.uniforms.dir.x, 0, wind.uniforms.dir.y ) : vec3( u.wind.x, 0, u.wind.y ) ).mul( bend ) );
 
 	} )();
 	const young = vec3( 0.085, 0.17, 0.03 ), old = vec3( 0.17, 0.19, 0.055 ), straw = vec3( 0.26, 0.22, 0.1 ), rootCol = vec3( 0.04, 0.06, 0.018 );

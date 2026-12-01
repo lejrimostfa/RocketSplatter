@@ -53,7 +53,7 @@ export const MUD = { family: 'ground', mode: 'soil', intent: 'trampled dry soil 
 
 // site: another dress for another place (villageProps.js villageGround):
 // { matter, mask( p ), dense: [ x0, x1 ], finish( material, p ), profile }.
-export function createGround( { scene, painter, photo = null, contact = null, site = null } ) {
+export function createGround( { scene, painter, photo = null, contact = null, site = null, ripples = null } ) {
 
 	const { halfX: X, halfZ: Z } = FIELD;
 	const xs = [];
@@ -115,6 +115,7 @@ export function createGround( { scene, painter, photo = null, contact = null, si
 	const puddle = site ? float( 0 ) : puddleMask( lane, p );
 	site?.finish?.( m, p );
 	wetPuddles( m, puddle, site ? float( 0 ) : soakMask( lane, p ) );
+	if ( ripples && ! site ) m.normalNode = ripples.apply( m.normalNode, puddle ); // rings and wind ripples, only where puddle
 
 	// Pressed ground: darker and wetter, bent, and really lower in the lane.
 	const press = texture( layer.state.texture, uv() ).b;

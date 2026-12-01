@@ -24,9 +24,11 @@ import { solveAim } from '../sim/aim.js';
 import { mulberry32 } from '../sim/rng.js';
 import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
-import { buildColliders, groundAt, SPAWNS, siteNav, useSite } from './field.js';
+import { buildColliders, groundAt, SPAWNS, siteNav, useSite, FIELD } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
+import { createPuddleRipples } from './puddleRipples.js';
+import { createAirLife } from './airLife.js';
 import { createProps } from './props.js';
 import { treeColliders } from './trunks.js';
 import { placeFirs } from './trees.js';
@@ -74,7 +76,7 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
  */
 export async function play( mode, prepared ) {
 
-	const { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, clock: boot } = prepared;
+	const { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, clock: boot } = prepared;
 	// The temple draws through the infinitex demo's post (templePost.js), every other place through the bodycam post.
 	let post = prepared.post;
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
@@ -116,8 +118,12 @@ export async function play( mode, prepared ) {
 	// Rings on the pool and the basin where a body wades (templeWake.js).
 	const templeWake = temple ? ( await import( './templeWake.js' ) ).createTempleWake( { bus, materials: [ templeView.baths.water?.material, templeView.gallery.water?.material ] } ) : null;
 	const templeBases = temple ? ( await import( './templeBases.js' ) ).createTempleBases( { scene, bus, spawns: SPAWNS, groundHeight: ( x, z ) => groundAt( x, z ).y } ) : null;
-	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround() } );
-	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact } );
+	// Rings in the lane's puddles where someone steps or a ball lands, and the wind's shimmer (puddleRipples.js).
+	const ripples = templeView || query.has( 'noripples' ) ? null : createPuddleRipples( { bus, wind } );
+	const ground = templeView ? { layer: templeView.groundLayer } : createGround( { scene, painter, photo: photos?.leafy_grass, contact, site: street?.villageGround(), ripples } );
+	const grass = query.has( 'nograss' ) || temple ? null : createGrass( { scene, layer: ground.layer, colliders, photo: photos?.leafy_grass, contact, wind } );
+	// Life in the air: motes glinting toward the sun, gnat swarms, lone flies, dust wisps on the lane (airLife.js). Outdoors only. ?noair: none.
+	const air = temple || query.has( 'noair' ) ? null : createAirLife( { scene, wind, daylight, area: { halfX: FIELD.halfX, halfZ: FIELD.halfZ }, groundAt: ( x, z ) => groundAt( x, z ).y } );
 	const props = createProps( { scene, painter, colliders, nets: ! street && ! temple } );
 	if ( templeView ) { Object.assign( props.paintables, templeView.paintables ); props.woodland.removeFromParent(); firs?.group.removeFromParent(); }
 	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
@@ -436,12 +442,16 @@ export async function play( mode, prepared ) {
 		history?.update();
 		painter.update( dt );
 		paintClock.now.value = painter.time;
+		wind.update( dt );
+		clouds?.update( dt );
+		ripples?.update( dt );
 		grass?.update( time );
 		balls.update( camera, dt );
 		visor.update( dt, you.mover.state );
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
 		if ( spectate ) { camera.position.fromArray( spectate.pos ); camera.lookAt( ...spectate.target ); camera.updateMatrixWorld(); }
+		air?.update( dt, camera ); // after the camera has moved: the motes' box follows it
 		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ), camera );
 
 		// The sun through the visor: where it is on screen, and whether cover hides it.
@@ -557,7 +567,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { templeView?.update( camera, 0 ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		bots, splat, bus, world, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
+		bots, splat, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, range, setRivals, skin, templeView,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

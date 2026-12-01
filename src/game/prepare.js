@@ -22,6 +22,8 @@ import { loadGear } from './gear.js';
 import { useSite } from './field.js';
 import { createOuterGround } from './outerGround.js';
 import { createUnderstory } from './understory.js';
+import { createWind } from '../render/wind.js';
+import { createClouds } from '../render/clouds.js';
 import { createVisor } from './visor.js';
 import { createPost } from './post.js';
 import { createWorld } from '../sim/world.js';
@@ -60,7 +62,7 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	const stage = await createStage( { fov: 72, near: 0.03, far: 260, maxPixelRatio: 1.25, toneMapping: THREE.NeutralToneMapping, exposure: 0.9 } );
 	const { renderer, camera } = stage;
 	const scene = new THREE.Scene(), bus = createBus();
-	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048, cascades: query.has( 'nocsm' ) ? 0 : 3, haze: query.has( 'nohaze' ) ? 0 : 0.0075 } );
+	const daylight = createDaylight( { renderer, scene, shadowRange: 15, shadowSize: 2048, cascades: query.has( 'nocsm' ) ? 0 : 3, haze: query.has( 'nohaze' ) ? 0 : 0.012 } );
 	// The local player's head is drawn for outside views only (render/layers.js): its shadow is one of them.
 	daylight.sun.shadow.camera.layers.enable( OUTSIDE_LAYER );
 	daylight.sun.shadow.camera.layers.enable( SHADOW_LAYER );
@@ -71,11 +73,18 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 
 	await clock.step( 'Loading the grounds and the wood' );
 	// Photographed grounds (tools/bakeGround.py). ?ground=off keeps the procedural soil and no ground beyond the nets.
+	// One wind for everything that moves with it: grass, trees, water, dust (render/wind.js).
+	const wind = createWind();
+	// Cloud shadows over the ground and a drifting sky (render/clouds.js). Set on the sun before any
+	// shader is built: three.js reads light.colorNode once, when it makes the light's node. ?noclouds: none.
+	const clouds = query.has( 'noclouds' ) ? null : createClouds( { daylight, wind } );
+	// ?nosway: the trees and the understory stand still, to compare.
+	const sway = query.has( 'nosway' ) ? null : wind;
 	// Real firs (tools/exportTrees.py). ?trees=off keeps the stand-ins.
 	// ?rawfirs drops the crown normals and the light through the needles (trees.js FIR_LIGHT), to compare.
 	const [ photos, firs ] = await Promise.all( [
 		query.get( 'ground' ) === 'off' ? null : loadGroundPhotos().catch( warn( 'Ground photos not loaded, the procedural soil stays.' ) ),
-		query.get( 'trees' ) === 'off' ? null : createFirs( { sun: daylight.sun, ...( query.has( 'rawfirs' ) ? { light: { crown: 0, through: 0 } } : {} ) } ).catch( warn( 'Firs not loaded, the stand-in trees stay.' ) ),
+		query.get( 'trees' ) === 'off' ? null : createFirs( { sun: daylight.sun, wind: sway, ...( query.has( 'rawfirs' ) ? { light: { crown: 0, through: 0 } } : {} ) } ).catch( warn( 'Firs not loaded, the stand-in trees stay.' ) ),
 	] );
 	if ( firs ) scene.add( firs.group );
 	// The ground beyond the field and the ferns on it depend on the place:
@@ -88,7 +97,7 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 
 		useSite( site );
 		const outer = photos ? createOuterGround( { scene, photos, spots: firs?.spots, sun } ) : null;
-		const understory = outer ? await createUnderstory( { spots: firs?.spots, sun } ).catch( warn( 'Understory not loaded.' ) ) : null;
+		const understory = outer ? await createUnderstory( { spots: firs?.spots, sun, wind: sway } ).catch( warn( 'Understory not loaded.' ) ) : null;
 		if ( understory ) scene.add( understory.group );
 		beyond[ site ] = { outer, understory };
 
@@ -136,7 +145,7 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	post.render( 1 / 60 );
 	stand.dispose();
 	clock.lap( null );
-	return { query, stage, renderer, camera, scene, bus, daylight, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock };
+	return { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock };
 
 }
 

@@ -5,13 +5,16 @@
 // They stand outside the field only: nothing here collides or takes paint.
 // A piece in the painted shade of a far tree (outerGround.js) is darkened
 // the same way, through its instance colour.
+// Wind: given the shared wind (render/wind.js), ferns and branches lean and
+// flutter a little (game/sway.js). Logs stay still.
 // placeUnderstory() is pure and tested.
-// Event bus: none.
+// Event bus: none. The wind is read each frame from its uniforms.
 
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../sim/rng.js';
 import { FIELD } from './field.js';
+import { SWAY, applySway } from './sway.js';
 import { outside, outerHeight, outerLane, treeShade } from './outerGround.js';
 
 export const UNDERSTORY = {
@@ -55,7 +58,7 @@ export function placeUnderstory( { seed = 53, spots = [], field = FIELD, sets = 
 
 }
 
-export async function createUnderstory( { url = `${ import.meta.env.BASE_URL }forest/understory.glb`, spots = [], sun = { x: 0, y: 1, z: 0 }, ...layout } = {} ) {
+export async function createUnderstory( { url = `${ import.meta.env.BASE_URL }forest/understory.glb`, spots = [], sun = { x: 0, y: 1, z: 0 }, wind = null, ...layout } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	const pieces = placeUnderstory( { spots, ...layout } );

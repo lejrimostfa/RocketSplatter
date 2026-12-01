@@ -10,7 +10,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { texture, equirectUV, uniform, vec3, sin, cos } from 'three/tsl';
+import { texture, equirectUV, uniform, vec3, sin, cos, float, mix, smoothstep, dot } from 'three/tsl';
 
 export async function loadPhotoSky( name, base = `${ import.meta.env.BASE_URL }sky/` ) {
 
@@ -42,8 +42,38 @@ export async function loadPhotoSky( name, base = `${ import.meta.env.BASE_URL }s
 
 	};
 
+	// The drift of the clouds (clouds.js): two copies of the picture, each
+	// turned a little more over its cycle, cross-faded. Not near the sun,
+	// not near the horizon: those stay where they are.
+	const flow = { a: uniform( 0 ), b: uniform( 0 ), w: uniform( 0.5 ), sun: uniform( new THREE.Vector3( 0, 1, 0 ) ) };
+	const turned = ( dir, angle ) => vec3( dir.x.mul( cos( angle ) ).sub( dir.z.mul( sin( angle ) ) ), dir.y, dir.x.mul( sin( angle ) ).add( dir.z.mul( cos( angle ) ) ) ).normalize();
+	const drifting = ( dir ) => {
+
+		const d = dir.normalize();
+		const free = smoothstep( 0.08, 0.25, d.y ).mul( smoothstep( 0.985, 0.94, dot( d, flow.sun ) ) );
+		const sample = ( angle ) => {
+
+			const v = texture( sky, equirectUV( turned( d, turn.add( angle.mul( free ) ) ) ) ).rgb.min( limit );
+			return v.div( v.oneMinus() );
+
+		};
+
+		return mix( sample( flow.a ), sample( flow.b ), flow.w );
+
+	};
+
 	return {
-		meta, turn, skyNode: radiance( sky ), envNode: radiance( env ),
+		meta, turn, skyNode: drifting, envNode: radiance( env ),
+		/** time s, amp rad, cycle s. */
+		setDrift( time, amp, cycle, heading, sunDir ) {
+
+			const pa = ( time / cycle ) % 1, pb = ( pa + 0.5 ) % 1;
+			flow.a.value = ( pa - 0.5 ) * amp; flow.b.value = ( pb - 0.5 ) * amp;
+			// Each copy weighs most at the middle of its cycle, nothing at its jump.
+			flow.w.value = 1 - Math.abs( 2 * pb - 1 );
+			if ( sunDir ) flow.sun.value.copy( sunDir );
+
+		},
 		// Azimuth is the daylight's: degrees, 0 toward +z, as in sky.js.
 		setAzimuth( azimuth ) { turn.value = meta.sunPhi - ( Math.PI / 2 - THREE.MathUtils.degToRad( azimuth ) ); },
 		dispose() { sky.dispose(); env.dispose(); },
