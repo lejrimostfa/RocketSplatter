@@ -57,8 +57,10 @@ describe( 'the village street as data', () => {
 		const room = ( c ) => bottom( c ) - floor;
 		expect( room( byId.slab ) ).toBeGreaterThan( H.crouch );
 		expect( room( byId.slab ) ).toBeLessThan( H.stand );
-		expect( room( byId.culvert ) ).toBeGreaterThan( H.prone );
-		expect( room( byId.culvert ) ).toBeLessThan( H.crouch );
+		// The player of the village is a child: plainly prone only, by a margin either way.
+		const child = moverParams( CHILD ).headroom;
+		expect( room( byId.culvert ) ).toBeGreaterThan( child.prone + 0.1 );
+		expect( room( byId.culvert ) ).toBeLessThan( child.crouch - 0.2 );
 		// Both sit level with the street, so the drive is walked over.
 		expect( top( byId.slab ) ).toBeCloseTo( 0, 2 );
 		expect( byId.slab.half.x ).toBeGreaterThan( DITCH.floor + DITCH.bank );
@@ -89,8 +91,8 @@ describe( 'routes of the street', () => {
 		for ( const id of [ 'pipeRoad', 'pipeWalk' ] ) {
 
 			const room = bottom( byId[ id ] ) - floor;
-			expect( room, id ).toBeGreaterThan( child.headroom.prone );
-			expect( room, id ).toBeLessThan( child.headroom.crouch );
+			expect( room, id ).toBeGreaterThan( child.headroom.prone + 0.1 );
+			expect( room, id ).toBeLessThan( child.headroom.crouch - 0.15 );
 			expect( byId[ id ].walkable ).toBe( true );
 
 		}
@@ -161,7 +163,8 @@ describe( 'routes of the street', () => {
 
 describe( 'where the mayor can walk', () => {
 
-	const solid = Object.values( byId ).filter( ( c ) => ! c.ladder && c.kind !== 'slab' && c.kind !== 'roadPatch' );
+	// What lies under the street (the slabs, the covers and the walls of the pipe) is not in his way.
+	const solid = Object.values( byId ).filter( ( c ) => ! c.ladder && c.kind !== 'slab' && c.kind !== 'roadPatch' && c.kind !== 'pipeWall' );
 	const inside = ( x, z, pad ) => solid.find( ( c ) => Math.abs( x - c.center.x ) < c.half.x + pad && Math.abs( z - c.center.z ) < c.half.z + pad );
 	const N = Object.fromEntries( VILLAGE_NAV.nodes.map( ( n ) => [ n.id, n ] ) );
 

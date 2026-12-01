@@ -7,7 +7,7 @@
 // refusal starts. With no walkable collider every result equals the old one.
 
 import { supportAt } from './world-support.js';
-import { footprint } from './moveShape.js';
+import { footprint, spanOf } from './moveShape.js';
 
 const Q = { nx: 0, nz: 0, dist: 0, px: 0, pz: 0 };
 const ORDER = [ 'prone', 'crouch', 'stand' ];
@@ -81,6 +81,30 @@ export function headroomOver( ctx ) {
 	}
 
 	return room;
+
+}
+
+/**
+ * True when the ground just lifted the feet from y0 and so pushed the body
+ * up into a walkable layer it was under: the wall of a trench under a road,
+ * the bank of a ditch under a culvert. The body must not go there. Without
+ * this the head ends inside the layer and the push out throws the body
+ * through its side, out onto the street.
+ */
+export function liftsIntoLayer( ctx, y0 ) {
+
+	const { state: s, world, p } = ctx;
+	if ( s.pos.y <= y0 + 1e-4 ) return false;
+	const room = p.headroom[ s.posture ];
+	for ( const c of world.colliders ) {
+
+		if ( ! c.walkable || c.passable || c.ladder ) continue;
+		const [ b, t ] = spanOf( c );
+		if ( b > y0 + p.stepUp && b < s.pos.y + room && s.pos.y < t - 1e-3 && footprint( c, s.pos.x, s.pos.z, Q ).dist < p.radius ) return true;
+
+	}
+
+	return false;
 
 }
 

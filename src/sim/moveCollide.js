@@ -99,6 +99,31 @@ function pushOut( ctx, height, wish, room ) {
 
 }
 
+/**
+ * True when the body's axis went through a collider on its way from (x0, z0)
+ * to where it is now, in the band of feet at y0. The push out sends a circle
+ * that went past the middle of a thin wall out of its far face, and the body
+ * with it: a long prone body swinging round in a pipe, or beside a garden
+ * wall, landed on the other side. The mover then takes the step back
+ * (movement.js).
+ */
+export function axisCrossed( ctx, x0, y0, z0, height, room ) {
+
+	const { state: s, world, p } = ctx;
+	const dx = s.pos.x - x0, dz = s.pos.z - z0, n = Math.ceil( Math.hypot( dx, dz ) / 0.04 );
+	if ( n === 0 ) return false;
+	for ( const c of world.colliders ) {
+
+		// Already inside at the start (a teleport): the push out may take it out.
+		if ( c.passable || c.ladder || ! overlapsBand( c, y0, height, p, room ) || footprint( c, x0, z0, QK ).dist < 0 ) continue;
+		for ( let i = 1; i <= n; i ++ ) if ( footprint( c, x0 + dx * i / n, z0 + dz * i / n, QK ).dist < 0 ) return true;
+
+	}
+
+	return false;
+
+}
+
 /** Clears state.contact. */
 export function clearContact( s ) {
 

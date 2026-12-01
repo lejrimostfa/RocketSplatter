@@ -13,8 +13,8 @@
 
 import { surfaceOf } from '../core/surfaces.js';
 import { mergeParams } from './movementParams.js';
-import { moveAndCollide, clearContact } from './moveCollide.js';
-import { followGround, underFeet, fitPosture } from './moveSupport.js';
+import { moveAndCollide, clearContact, axisCrossed } from './moveCollide.js';
+import { followGround, underFeet, fitPosture, liftsIntoLayer } from './moveSupport.js';
 import { supportAt } from './world-support.js';
 import { trySlide, updateSlide } from './moveSlide.js';
 import { tryVault, updateVault } from './moveVault.js';
@@ -82,10 +82,22 @@ export function createMover( { id, bus, world, params, start } ) {
 		}
 
 		steer( state.vel, vd, surfaceOf( g.surface ).grip, p, h );
-		const x0 = state.pos.x, z0 = state.pos.z;
+		const x0 = state.pos.x, y0 = state.pos.y, z0 = state.pos.z, lx = state.leanOff.x, lz = state.leanOff.z;
 		moveAndCollide( ctx, h, p.height[ state.posture ], vd, p.headroom[ state.posture ] );
 		leanStep( input, h );
-		if ( followGround( ctx, h ) === 'left' && ! grabFromTop( ctx ) ) state.mode = 'air';
+		const left = followGround( ctx, h ) === 'left';
+		// Rising ground under a layer is a wall for a body under it (moveSupport.js).
+		// And the axis never goes through a wall (moveCollide.js axisCrossed): the
+		// step back, and the hips keep their last heading, so the view stops turning.
+		const crossed = axisCrossed( ctx, x0, y0, z0, p.height[ state.posture ], p.headroom[ state.posture ] );
+		if ( ! left && ( crossed || liftsIntoLayer( ctx, y0 ) ) ) {
+
+			state.pos.x = x0; state.pos.y = y0; state.pos.z = z0; state.vel.x = 0; state.vel.z = 0;
+			state.leanOff.x = lx; state.leanOff.z = lz;
+			if ( crossed && Number.isFinite( mem.bodyYawWas ) ) state.bodyYaw = mem.bodyYawWas;
+			followGround( ctx, h );
+
+		} else if ( left && ! grabFromTop( ctx ) ) state.mode = 'air';
 		state.speed = Math.hypot( state.vel.x, state.vel.z );
 		if ( state.mode === 'ground' ) advanceStride( ctx, Math.hypot( state.pos.x - x0, state.pos.z - z0 ) );
 		mem.sprinting = gait.sprinting && state.speed > p.jog;
@@ -124,7 +136,9 @@ export function createMover( { id, bus, world, params, start } ) {
 		const s = state;
 		if ( Number.isFinite( input.yaw ) ) s.yaw = input.yaw;
 		// The hips can trail the view (aimModel.js turnBody). The footprint follows the hips.
+		mem.bodyYawWas = s.bodyYaw;
 		s.bodyYaw = Number.isFinite( input.bodyYaw ) ? input.bodyYaw : s.yaw;
+
 		const reach = s.mode === 'ground' ? p.reach[ s.posture ] : null, kr = ease( p.reachRate, h );
 		mem.front += ( ( reach ? reach[ 0 ] : 0 ) - mem.front ) * kr;
 		mem.back += ( ( reach ? reach[ 1 ] : 0 ) - mem.back ) * kr;

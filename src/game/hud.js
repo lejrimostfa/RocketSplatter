@@ -5,6 +5,7 @@
 //   playerEliminated   a full-width banner for the local player, a short
 //                      line for the others
 //   vaultHintChanged   "Space: vault", in the yellow of the bumpers
+//   crawlHintChanged   "Hold C: lie down to crawl under", same place
 
 export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
@@ -27,6 +28,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="score" style="position:absolute;left:0;right:0;top:9%;text-align:center;font-size:13px;text-shadow:0 1px 5px #000"></div>
 		<div class="keys" style="position:absolute;left:0;right:0;bottom:3%;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000">Right mouse or G: sight along the marker. C: crouch, hold it 1 s to lie down. Press again or run to get up. Q E: lean (A E on AZERTY). R: reload. Escape: menu</div>
 		<div class="vault" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Space: vault</div>
+		<div class="crawl" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Hold C: lie down to crawl under</div>
 		<div class="eye" style="display:none;position:absolute;left:50%;top:calc(9% + 22px);transform:translateX(-50%);width:54px;height:30px"></div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
@@ -86,6 +88,8 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	const offs = [
 		// vaultHint.js: a vaultable cover in reach ahead.
 		bus.on( 'vaultHintChanged', ( e ) => { if ( e.playerId === localId ) q( '.vault' ).style.display = e.colliderId ? '' : 'none'; } ),
+		// vaultHint.js: a gap ahead only a prone body passes.
+		bus.on( 'crawlHintChanged', ( e ) => { if ( e.playerId === localId ) q( '.crawl' ).style.display = e.colliderId ? '' : 'none'; } ),
 		bus.on( 'ammoChanged', ( e ) => { if ( e.playerId === localId ) { load = e; showAmmo(); } } ),
 		// SPLAT!, the outing (prank.js, splat.js): the target and the clock on
 		// the score line, the mayor's words and what happens in the feed, the

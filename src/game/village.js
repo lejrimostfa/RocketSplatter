@@ -33,8 +33,12 @@ export const DITCH = { x: - 4.7, floor: 0.55, bank: 0.3, depth: 1.4 }; // half w
 
 // The pipe under the road: a trench across the street, covered at street
 // level (the covers are colliders below). It opens in the ditch and in a
-// pit behind the pavement.
-export const PIPE = { z: 10.5, half: 0.45, from: DITCH.x, to: 3.3, depth: 1.0, pit: { x: 3.9, half: 0.6 } };
+// pit behind the pavement. 0.55 m free under the covers, 0.5 m under the
+// culvert: a child lies down to pass (0.35 m), crouched it needs 0.72 m. Two walls
+// (pipeWallN, pipeWallS) close its sides: the ground alone would let the
+// body climb into the earth beside it.
+export const PIPE = { z: 10.5, half: 0.3, from: DITCH.x, to: 3.3, depth: 0.8, cover: 0.25, pit: { x: 3.9, half: 0.6 } };
+export const CRAWL_ROOM = 0.5; // free height of the culvert
 const pipeAmount = ( x, z ) => smooth( PIPE.half + 0.06, PIPE.half, Math.abs( z - PIPE.z ) ) * smooth( PIPE.from - 0.3, PIPE.from, x ) * smooth( PIPE.pit.x + PIPE.pit.half + 0.5, PIPE.pit.x + PIPE.pit.half, x );
 const pitAmount = ( x, z ) => smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( x - PIPE.pit.x ) ) * smooth( PIPE.pit.half + 0.45, PIPE.pit.half, Math.abs( z - PIPE.z ) );
 
@@ -69,6 +73,8 @@ export function groundSurface( x, z = 0 ) {
 
 }
 
+// Where the pipe leaves the ditch: past the floor of the ditch, at the foot of its bank.
+export const PIPE_MOUTH = DITCH.x + DITCH.floor + 0.12;
 const CAR_FLOOR = 0.5; // underside of the mayor's tall 4x4 above the road: a prone body fits
 // What stands on the street. x, z: centre. w across, h up, d along.
 // `lift`: height of the underside above the ground level there (0: on it).
@@ -87,10 +93,12 @@ export const VILLAGE_LAYOUT = [
 	{ id: 'carCabin', kind: 'carCabin', x: 0.45, z: - 3.75, w: 1.6, h: 0.6, d: 2.2, at: CAR_FLOOR + 0.7, surface: 'plastic', walkable: true },
 	// The ditch: the slab of the drive, and the culvert.
 	{ id: 'slab', kind: 'slab', x: DITCH.x, z: - 1.0, w: 2.0, h: 0.16, d: 2.6, at: 0, lift: - 0.16, surface: 'concrete', walkable: true },
-	{ id: 'culvert', kind: 'slab', x: DITCH.x, z: 6.5, w: 2.0, h: 0.75, d: 4.0, at: 0, lift: - 0.75, surface: 'concrete', walkable: true },
+	{ id: 'culvert', kind: 'slab', x: DITCH.x, z: 6.5, w: 2.0, h: DITCH.depth - CRAWL_ROOM, d: 4.0, at: 0, lift: CRAWL_ROOM - DITCH.depth, surface: 'concrete', walkable: true },
 	// The covers of the pipe: the road, then the pavement. Level with the ground beside them.
-	{ id: 'pipeRoad', kind: 'roadPatch', x: ( PIPE.from + 0.55 + PAVEMENT.from ) / 2, z: PIPE.z, w: PAVEMENT.from - PIPE.from - 0.55, h: 0.3, d: 1.5, at: 0, lift: - 0.3, surface: 'concrete', walkable: true },
-	{ id: 'pipeWalk', kind: 'slab', x: ( PAVEMENT.from + PIPE.to ) / 2, z: PIPE.z, w: PIPE.to - PAVEMENT.from, h: 0.3 + PAVEMENT.rise, d: 1.5, at: PAVEMENT.rise, lift: - 0.3 - PAVEMENT.rise, surface: 'concrete', walkable: true },
+	{ id: 'pipeRoad', kind: 'roadPatch', x: ( PIPE.from + 0.55 + PAVEMENT.from ) / 2, z: PIPE.z, w: PAVEMENT.from - PIPE.from - 0.55, h: PIPE.cover, d: 1.5, at: 0, lift: - PIPE.cover, surface: 'concrete', walkable: true },
+	{ id: 'pipeWalk', kind: 'slab', x: ( PAVEMENT.from + PIPE.to ) / 2, z: PIPE.z, w: PIPE.to - PAVEMENT.from, h: PIPE.cover + PAVEMENT.rise, d: 1.5, at: PAVEMENT.rise, lift: - PIPE.cover - PAVEMENT.rise, surface: 'concrete', walkable: true },
+	// The sides of the pipe, from its floor up to its covers. Drawn as the tube (villageProps.js).
+	...[ 'N', 'S' ].map( ( side, i ) => ( { id: `pipeWall${ side }`, kind: 'pipeWall', x: ( PIPE_MOUTH + PIPE.pit.x - PIPE.pit.half ) / 2, z: PIPE.z + ( i ? 1 : - 1 ) * ( PIPE.half + 0.05 ), w: PIPE.pit.x - PIPE.pit.half - PIPE_MOUTH, h: PIPE.depth - PIPE.cover + 0.1, d: 0.1, at: - PIPE.depth - 0.1, surface: 'concrete' } ) ),
 	// Ladders: thin, against a wall, never in the way.
 	{ id: 'ladderGarage', kind: 'ladder', x: 7.6, z: - 6.45, w: 0.5, h: 2.75, d: 0.08, surface: 'plywood', ladder: true },
 	{ id: 'ladderShed', kind: 'ladder', x: - 7.5, z: 9.55, w: 0.5, h: 2.4, d: 0.08, surface: 'plywood', ladder: true },

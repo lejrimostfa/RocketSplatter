@@ -30,7 +30,7 @@ import { trimCover, copeWall, roundedBox } from './coverTrim.js';
 import { applyPaint } from '../paint/applyPaint.js';
 import { Paintable } from '../paint/paintable.js';
 import { wearOutdoors, aboveGround } from './wear.js';
-import { ROAD, PAVEMENT, DITCH, PIPE } from './village.js';
+import { ROAD, PAVEMENT, DITCH, PIPE, PIPE_MOUTH } from './village.js';
 
 const stone = ( o ) => ( { family: 'stone', polish: 0, roughness: 0.85, ...o } );
 const PLASTER = stone( { mode: 'plaster', intent: 'lime render of a village house, weathered', color: '#d9cfbb', trowel: 0.5, trowel_mm: 160, pores: 0.35 } );
@@ -245,12 +245,14 @@ export function createVillageProps( { scene, painter, colliders, paintables = {}
 
 	// The pipe under the road, seen from inside, and its mouth in the ditch.
 	{
-		const len = PIPE.pit.x - PIPE.pit.half - PIPE.from, tubeMat = flat( 0x77756e, 0.9 );
+		// As wide as the trench between its walls. Its top meets the underside
+		// of the covers, where the head stops; its bottom sinks under the floor.
+		const len = PIPE.pit.x - PIPE.pit.half - PIPE_MOUTH, tubeMat = flat( 0x77756e, 0.9 ), mid = - PIPE.cover - PIPE.half;
 		tubeMat.side = THREE.BackSide;
-		const tube = part( group, new THREE.CylinderGeometry( PIPE.half, PIPE.half, len, 20, 1, true ), tubeMat, PIPE.from + len / 2, - PIPE.depth + PIPE.half - 0.02, PIPE.z );
+		const tube = part( group, new THREE.CylinderGeometry( PIPE.half, PIPE.half, len, 20, 1, true ), tubeMat, PIPE_MOUTH + len / 2, mid, PIPE.z );
 		tube.rotation.z = Math.PI / 2;
 		tube.castShadow = false;
-		const ring = part( group, new THREE.TorusGeometry( PIPE.half + 0.04, 0.05, 8, 24 ), flat( 0x8a8880, 0.9 ), PIPE.from + DITCH.floor + 0.12, - PIPE.depth + PIPE.half - 0.02, PIPE.z );
+		const ring = part( group, new THREE.TorusGeometry( PIPE.half + 0.04, 0.05, 8, 24 ), flat( 0x8a8880, 0.9 ), PIPE_MOUTH, mid, PIPE.z );
 		ring.rotation.y = Math.PI / 2;
 	}
 

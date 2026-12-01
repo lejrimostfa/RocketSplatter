@@ -338,6 +338,9 @@ export async function play( mode, prepared ) {
 		const hopper = you.mannequin.markerModel?.hopper;
 		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
+		// The mover may refuse to turn the hips into a wall (a prone body in the
+		// pipe): turnBody then limits the view around where they really point.
+		if ( ! demo && you.alive ) you.bodyYaw = you.mover.state.bodyYaw;
 		vaultHint.update( live && you.alive ? you.mover.state : { mode: 'off' }, you.mover.params );
 
 		// Bots: same mover, same marker, their own eyes and ears.
