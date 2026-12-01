@@ -49,7 +49,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	}
 
 	const score = q( '.score' ), ammo = q( '.ammo' ), eye = q( '.eye' );
-	// SPLAT!: an eye says what the mayor knows (awareness.js). Shut and grey:
+	// SPLAT!: an eye says what the adults know (awareness.js). Shut and grey:
 	// nothing. Half open and yellow: he suspects. Wide open and red: he sees you.
 	const EYES = {
 		unaware: '<svg viewBox="0 0 54 30" width="54" height="30"><path d="M5 15 Q27 27 49 15" fill="none" stroke="#c8c8c8" stroke-width="3.5" stroke-linecap="round"/></svg>',
@@ -57,6 +57,9 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		seen: '<svg viewBox="0 0 54 30" width="54" height="30"><path d="M3 15 Q27 -6 51 15 Q27 36 3 15Z" fill="rgba(0,0,0,.45)" stroke="#ff3b2f" stroke-width="4"/><circle cx="27" cy="15" r="8" fill="#ff3b2f"/></svg>',
 	};
 	const showEye = ( level ) => { eye.innerHTML = EYES[ level ] ?? EYES.unaware; eye.title = level; };
+	// Several adults keep the street: the eye shows the one who knows most.
+	const RANK = { unaware: 0, suspicious: 1, seen: 2 }, levels = {};
+	const worstLevel = () => Object.values( levels ).reduce( ( a, l ) => ( RANK[ l ] > RANK[ a ] ? l : a ), 'unaware' );
 	if ( mode === 'village' ) { eye.style.display = ''; showEye( 'unaware' ); }
 	// The paint carried (ammo.js): the hopper's load, the pods, and the reload.
 	let load = null, loading = false;
@@ -70,9 +73,16 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 	};
 	// SPLAT!: what the score line says during an outing.
-	let prank = { left: 0, marked: false, ball: 'paint' };
+	let prank = { left: 0, cover: 0, goal: 0.2, escape: null, ball: 'paint' };
 	const clock = ( t ) => `${ Math.floor( t / 60 ) }:${ String( Math.floor( t % 60 ) ).padStart( 2, '0' ) }`;
-	const showPrank = () => { score.textContent = `${ clock( prank.left ) }   ${ prank.marked ? 'Car painted. Get home, where you started.' : 'Put paint on the mayor\'s car, then get home.' }   Ball: ${ prank.ball } (B)`; };
+	const showPrank = () => {
+
+		const pct = ( f ) => Math.floor( f * 100 ) + ' %';
+		score.textContent = prank.escape != null
+			? `Hide: ${ clock( prank.escape ) } without being found. Seen or caught, the minute starts over.`
+			: `${ clock( prank.left ) }   Paint the mayor's car: ${ pct( prank.cover ) } of ${ pct( prank.goal ) }   Ball: ${ prank.ball } (B)`;
+
+	};
 	const offs = [
 		// vaultHint.js: a vaultable cover in reach ahead.
 		bus.on( 'vaultHintChanged', ( e ) => { if ( e.playerId === localId ) q( '.vault' ).style.display = e.colliderId ? '' : 'none'; } ),
@@ -80,17 +90,20 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		// SPLAT!, the outing (prank.js, splat.js): the target and the clock on
 		// the score line, the mayor's words and what happens in the feed, the
 		// end on the banner. The eye says what he knows (adultAwareness).
-		bus.on( 'prankStarted', ( e ) => { prank = { left: e.time, marked: false, ball: prank.ball }; showPrank(); } ),
+		bus.on( 'prankStarted', ( e ) => { prank = { left: e.time, cover: 0, goal: prank.goal, escape: null, ball: prank.ball }; showPrank(); } ),
 		bus.on( 'prankClock', ( e ) => { prank.left = e.left; showPrank(); } ),
-		bus.on( 'targetMarked', ( e ) => { prank.marked = e.marks > 0; showPrank(); line( prank.marked ? 'Paint on the mayor\'s car. Now get home.' : 'The car is clean again.', prank.marked ? 'good' : '' ); } ),
+		bus.on( 'carCovered', ( e ) => { prank.cover = e.cover; prank.goal = e.goal; showPrank(); } ),
+		bus.on( 'escapeStarted', ( e ) => { prank.escape = e.time; showPrank(); line( 'The car is painted. Now hide: one minute without being found.', 'good' ); } ),
+		bus.on( 'escapeClock', ( e ) => { prank.escape = e.left; showPrank(); } ),
+		bus.on( 'childFound', ( e ) => { prank.escape = e.time; showPrank(); line( 'Found! The minute starts over.' ); } ),
 		bus.on( 'ballChanged', ( e ) => { if ( e.playerId === localId ) { prank.ball = e.kind; showPrank(); } } ),
-		bus.on( 'adultNoticed', ( e ) => { if ( e.type === 'said' ) line( `The mayor: "${ e.line }"` ); } ),
-		bus.on( 'adultAwareness', ( e ) => showEye( e.level ) ),
-		bus.on( 'childCaught', ( e ) => line( `Caught. Taken home, pods confiscated, ${ e.lost } s lost.` ) ),
+		bus.on( 'adultNoticed', ( e ) => { if ( e.type === 'said' ) line( `${ e.name ?? 'The mayor' }: "${ e.line }"` ); } ),
+		bus.on( 'adultAwareness', ( e ) => { levels[ e.adultId ] = e.level; showEye( worstLevel() ); } ),
+		bus.on( 'childCaught', ( e ) => line( `Caught. Taken home, pods confiscated${ e.lost ? `, ${ e.lost } s lost` : '' }.` ) ),
 		bus.on( 'prankEnded', ( e ) => {
 
-			const won = e.result === 'home';
-			banner.innerHTML = won ? `<b>SPLAT!</b><span>The car is painted and you are home with ${ clock( e.left ) } to spare. ${ e.caught ? `Caught ${ e.caught } time${ e.caught > 1 ? 's' : '' }.` : e.seen ? 'He saw you.' : 'Nobody saw you.' } N for another outing</span>` : `<b>TOO LATE</b><span>The five minutes are over. N for another outing</span>`;
+			const won = e.result === 'escaped';
+			banner.innerHTML = won ? `<b>SPLAT!</b><span>The car is painted and nobody found you. ${ e.caught ? `Caught ${ e.caught } time${ e.caught > 1 ? 's' : '' }.` : e.seen ? 'You were seen.' : 'Nobody saw you.' } N for another outing</span>` : `<b>TOO LATE</b><span>The five minutes are over. N for another outing</span>`;
 			banner.className = 'banner on';
 			banner.style.background = won ? 'rgba(20, 110, 40, .88)' : '';
 

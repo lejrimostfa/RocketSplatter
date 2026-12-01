@@ -169,3 +169,22 @@ export const MAYOR = {
 	// A calm stroll, about 1.45 m/s: near the pace his Walk clip is made for (villager.js).
 	params: { walkStick: 0.3 },
 };
+
+// The cop's round: a long loop of the whole street, the other way round
+// from the mayor's, about 70 s. He keeps to the west verge going south and
+// to the east pavement going north, so the two rounds cross near the car.
+//   vergeSlab     3 s, by the drive's slab, looking at the car (east)
+//   vergeCulvert  3 s, over the culvert, down the south end
+//   roadSouth     2 s, on the road, back up the street (north)
+//   walkSouth     3 s, on the pavement, toward the gardens (east)
+//   walkNorth     3 s, at the north end of the pavement, down the street (south)
+//   roadNorth     2 s, at the north end of the road, toward the neighbour (west)
+// He looks north at roadSouth, so his back is to the child's home.
+export const COP = {
+	spawn: { x: - 3.3, z: - 1.0, yaw: - Math.PI / 2 },
+	route: [
+		stop( 'vergeSlab', 3, - Math.PI / 2 ), stop( 'vergeCulvert', 3, Math.PI ), stop( 'roadSouth', 2, 0 ),
+		stop( 'walkSouth', 3, - Math.PI / 2 ), stop( 'walkNorth', 3, Math.PI ), stop( 'roadNorth', 2, Math.PI / 2 ),
+	],
+	params: { walkStick: 0.3 },
+};

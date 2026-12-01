@@ -1,6 +1,10 @@
 // One outing of SPLAT!: a target, a deadline, and what the street knows.
-// The target of this first outing: put paint on the mayor's car, then get
-// back home before the clock runs out. It names an outcome, not a way.
+// The target of this first outing, in two parts:
+//   out     cover a share of the mayor's car with paint (coverage.js)
+//           before the clock runs out
+//   escape  the car is done, the clock stops: stay a minute without being
+//           found. Seen ("!") or caught by an adult, the minute starts over.
+// It names an outcome, not a way.
 //
 // This file keeps the logical side of the street, small enough for an
 // inhabitant to reason on (ai/warden.js):
@@ -14,17 +18,22 @@
 // vaultStarted and ladderGrabbed of the child. Emits
 //   prankStarted   { time, target }
 //   prankClock     { left }                 once a second
-//   targetMarked   { colliderId, marks }    paint on the target (marks 0: washed off again)
+//   carCovered     { cover, goal }          the painted share changed by a whole percent
+//   escapeStarted  { time }                 the car is done: the minute to hide starts
+//   escapeClock    { left }                 once a second while escaping
+//   childFound     { adultId, time }        found while escaping: the minute starts over
 //   ballChanged    { playerId, kind }       'paint' or 'soap'
-//   childCaught    { count, lost }          lost: seconds taken off the clock
-//   prankEnded     { result, seen, caught, left }   result: 'home' or 'timeout'
-// main.js calls update( dt, childPos ), reads frame() for the adult, and
-// calls seen() and caught() with what the adult reports.
+//   childCaught    { count, lost }          lost: seconds taken off the clock (none while escaping)
+//   prankEnded     { result, seen, caught, left }   result: 'escaped' or 'timeout'
+// splat.js calls update( dt, childPos ), reads frame() for the adults, and
+// calls seen() and caught() with what the adults report.
 
 export const PRANK_DEFAULTS = {
-	time: 300, // s for the outing
+	time: 300, // s to paint the car
 	targets: [ 'car', 'carCabin' ], // colliders that count as the mayor's car
-	home: { x: - 1, z: 12.4, radius: 1.6 }, // where the outing starts and ends
+	coverGoal: 0.2, // share of the car's surface to paint
+	escapeTime: 60, // s to stay unfound once the car is done
+	home: { x: - 1, z: 12.4, radius: 1.6 }, // where the outing starts, and where a caught child is taken
 	caughtCost: 25, // s lost when an adult takes the child home
 	evidenceMax: 48, // marks remembered. The oldest go first.
 	printMud: 0.25, // how muddy a sole must be to leave a print that shows
@@ -34,19 +43,20 @@ export const PRANK_DEFAULTS = {
 	slickTime: 45, // s it stays slippery
 	// How far each sound carries in the open, metres.
 	// Metres each sound carries. Crouched and prone steps make none: that is how a child sneaks.
-	loud: { shot: 12, impact: 8, impactSoft: 5, sprint: 4, walk: 2, crouch: 0, crawl: 0, land: 4, ladder: 2, rustle: 2, vault: 3 },
+	// The trigger's crack carries 7 m, a ball breaking 4 m.
+	loud: { shot: 7, impact: 4, impactSoft: 4, sprint: 4, walk: 2, crouch: 0, crawl: 0, land: 4, ladder: 2, rustle: 2, vault: 3 },
 };
 const HARD = new Set( [ 'concrete', 'plastic', 'plywood', 'visor' ] );
 
-export function createPrank( { bus, childId, params = {} } ) {
+/** coverage: coverage.js over the target's boxes. Without it, one mark on the car is enough. */
+export function createPrank( { bus, childId, params = {}, coverage = null } ) {
 
 	const P = { ...PRANK_DEFAULTS, ...params, loud: { ...PRANK_DEFAULTS.loud, ...params.loud } };
-	// away: the child has left home on its own feet since the start or the last catch.
-	const s = { phase: 'idle', left: P.time, marks: 0, seen: false, caught: 0, ball: 'paint', mud: 0, t: 0, away: false };
+	const s = { phase: 'idle', left: P.time, marks: 0, cover: 0, escapeLeft: P.escapeTime, found: 0, seen: false, caught: 0, ball: 'paint', mud: 0, t: 0 };
 	const evidence = [], slicks = [];
 	let sounds = [], nextId = 1, lastTick = - 1;
 	const emit = ( type, payload ) => bus?.emit( type, payload );
-	const mine = ( id ) => id === childId && s.phase === 'out';
+	const mine = ( id ) => id === childId && ( s.phase === 'out' || s.phase === 'escape' );
 	const hear = ( kind, point, loudness ) => loudness > 0 && sounds.push( { kind, point: { x: point.x, y: point.y, z: point.z }, loudness } );
 
 	function leave( kind, point, colliderId = null ) {
@@ -57,13 +67,19 @@ export function createPrank( { bus, childId, params = {} } ) {
 	}
 
 	const onTarget = () => evidence.filter( ( e ) => e.kind === 'paint' && P.targets.includes( e.colliderId ) ).length;
+	let lastPct = 0;
 	function recount() {
 
-		const n = onTarget();
-		if ( n === s.marks ) return;
-		const first = s.marks === 0;
-		s.marks = n;
-		if ( first || n === 0 ) emit( 'targetMarked', { colliderId: P.targets[ 0 ], marks: n } );
+		s.marks = onTarget();
+		s.cover = coverage ? coverage.fraction : s.marks > 0 ? 1 : 0;
+		const pct = Math.floor( s.cover * 100 );
+		if ( pct !== lastPct ) { lastPct = pct; emit( 'carCovered', { cover: s.cover, goal: P.coverGoal } ); }
+		if ( s.phase === 'out' && s.cover >= P.coverGoal ) {
+
+			s.phase = 'escape'; s.escapeLeft = P.escapeTime; lastTick = - 1;
+			emit( 'escapeStarted', { time: P.escapeTime } );
+
+		}
 
 	}
 
@@ -75,11 +91,17 @@ export function createPrank( { bus, childId, params = {} } ) {
 		if ( e.kind === 'soap' ) {
 
 			// Soap takes the marks off, and leaves a wet patch that is a mark of its own.
+			if ( P.targets.includes( e.colliderId ) ) coverage?.wash( e.point, P.washRadius );
 			for ( let i = evidence.length - 1; i >= 0; i -- ) if ( evidence[ i ].kind !== 'wet' && Math.hypot( evidence[ i ].point.x - e.point.x, evidence[ i ].point.y - e.point.y, evidence[ i ].point.z - e.point.z ) < P.washRadius ) evidence.splice( i, 1 );
 			leave( 'wet', e.point, e.colliderId );
 			if ( e.colliderId === 'ground' ) slicks.push( { x: e.point.x, z: e.point.z, radius: P.slickRadius, until: s.t + P.slickTime } );
 
-		} else if ( ! e.playerId ) leave( 'paint', e.point, e.colliderId );
+		} else if ( ! e.playerId ) {
+
+			leave( 'paint', e.point, e.colliderId );
+			if ( P.targets.includes( e.colliderId ) ) coverage?.paint( e.point );
+
+		}
 		recount();
 
 	}
@@ -109,7 +131,7 @@ export function createPrank( { bus, childId, params = {} } ) {
 
 	function end( result ) {
 
-		s.phase = result === 'home' ? 'won' : 'lost';
+		s.phase = result === 'escaped' ? 'won' : 'lost';
 		emit( 'prankEnded', { result, seen: s.seen, caught: s.caught, left: Math.max( 0, s.left ) } );
 
 	}
@@ -119,8 +141,9 @@ export function createPrank( { bus, childId, params = {} } ) {
 		/** A new outing: a full clock, a clean street as far as anyone knows. */
 		start() {
 
-			Object.assign( s, { phase: 'out', left: P.time, marks: 0, seen: false, caught: 0, mud: 0, t: 0, away: false } );
-			evidence.length = 0; slicks.length = 0; sounds = []; lastTick = - 1;
+			Object.assign( s, { phase: 'out', left: P.time, marks: 0, cover: 0, escapeLeft: P.escapeTime, found: 0, seen: false, caught: 0, mud: 0, t: 0 } );
+			evidence.length = 0; slicks.length = 0; sounds = []; lastTick = - 1; lastPct = 0;
+			coverage?.reset();
 			emit( 'prankStarted', { time: P.time, target: P.targets[ 0 ] } );
 
 		},
@@ -132,14 +155,24 @@ export function createPrank( { bus, childId, params = {} } ) {
 			return s.ball;
 
 		},
-		/** An adult has recognised the child. */
-		seen() { if ( s.phase === 'out' ) s.seen = true; },
-		/** An adult has the child by the collar: time is lost. main.js takes the child home. */
-		caught() {
+		/** An adult has recognised the child. While escaping, the minute starts over. */
+		seen( adultId = null ) {
 
-			if ( s.phase !== 'out' ) return;
-			s.caught ++; s.seen = true; s.left -= P.caughtCost; s.away = false;
-			emit( 'childCaught', { count: s.caught, lost: P.caughtCost } );
+			if ( s.phase === 'out' ) s.seen = true;
+			if ( s.phase !== 'escape' ) return;
+			s.seen = true; s.found ++; s.escapeLeft = P.escapeTime; lastTick = - 1;
+			emit( 'childFound', { adultId, time: P.escapeTime } );
+
+		},
+		/** An adult has the child by the collar. splat.js takes the child home. Painting, time is lost. Escaping, the minute starts over. */
+		caught( adultId = null ) {
+
+			if ( s.phase !== 'out' && s.phase !== 'escape' ) return;
+			s.caught ++; s.seen = true;
+			const lost = s.phase === 'out' ? P.caughtCost : 0;
+			s.left -= lost;
+			emit( 'childCaught', { count: s.caught, lost } );
+			if ( s.phase === 'escape' ) { s.found ++; s.escapeLeft = P.escapeTime; lastTick = - 1; emit( 'childFound', { adultId, time: P.escapeTime } ); }
 
 		},
 		/** True where soap makes the ground slippery. */
@@ -157,19 +190,26 @@ export function createPrank( { bus, childId, params = {} } ) {
 			return out;
 
 		},
-		update( dt, child ) {
+		update( dt ) {
 
-			if ( s.phase !== 'out' ) { sounds = []; return; }
-			s.t += dt; s.left -= dt;
+			if ( s.phase !== 'out' && s.phase !== 'escape' ) { sounds = []; return; }
+			s.t += dt;
 			for ( let i = slicks.length - 1; i >= 0; i -- ) if ( slicks[ i ].until < s.t ) slicks.splice( i, 1 );
+			if ( s.phase === 'escape' ) {
+
+				// The outing clock has stopped: only the minute to hide runs.
+				s.escapeLeft -= dt;
+				const sec = Math.ceil( s.escapeLeft );
+				if ( sec !== lastTick ) { lastTick = sec; emit( 'escapeClock', { left: Math.max( 0, sec ) } ); }
+				if ( s.escapeLeft <= 0 ) end( 'escaped' );
+				return;
+
+			}
+
+			s.left -= dt;
 			const sec = Math.ceil( s.left );
 			if ( sec !== lastTick ) { lastTick = sec; emit( 'prankClock', { left: Math.max( 0, sec ) } ); }
-			if ( s.left <= 0 ) return end( 'timeout' );
-			// Home with paint still on the car: the outing is over. Being carried
-			// home is not coming home: the child must have gone out again since.
-			const d = child ? Math.hypot( child.x - P.home.x, child.z - P.home.z ) : Infinity;
-			if ( d > P.home.radius * 1.5 ) s.away = true;
-			if ( s.marks > 0 && s.away && d < P.home.radius ) end( 'home' );
+			if ( s.left <= 0 ) end( 'timeout' );
 
 		},
 		dispose() { offs.forEach( ( off ) => off() ); },

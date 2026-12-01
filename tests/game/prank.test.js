@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { createBus } from '../../src/core/bus.js';
 import { createPrank, PRANK_DEFAULTS } from '../../src/game/prank.js';
+import { createCoverage } from '../../src/game/coverage.js';
+import { buildVillageColliders } from '../../src/game/village.js';
+
+const CARS = buildVillageColliders().filter( ( c ) => c.id === 'car' || c.id === 'carCabin' );
+const CAR = { top: CARS[ 0 ].center.y + CARS[ 0 ].half.y };
 
 function setup( params ) {
 
 	const bus = createBus(), log = [];
-	for ( const t of [ 'prankStarted', 'prankClock', 'targetMarked', 'ballChanged', 'childCaught', 'prankEnded' ] ) bus.on( t, ( e ) => log.push( { type: t, ...e } ) );
-	const prank = createPrank( { bus, childId: 'you', params } );
+	for ( const t of [ 'prankStarted', 'prankClock', 'carCovered', 'escapeStarted', 'escapeClock', 'childFound', 'ballChanged', 'childCaught', 'prankEnded' ] ) bus.on( t, ( e ) => log.push( { type: t, ...e } ) );
+	const prank = createPrank( { bus, childId: 'you', params, coverage: createCoverage( { boxes: CARS } ) } );
 	const hit = ( colliderId, point, o = {} ) => bus.emit( 'paintballImpact', { shooterId: 'you', colliderId, point, surface: 'plastic', outcome: 'break', kind: 'paint', playerId: null, ...o } );
 	const step = ( point, surface = 'concrete', kind = 'walk' ) => bus.emit( 'footstep', { playerId: 'you', point, surface, kind } );
 	return { bus, prank, log, hit, step, of: ( type ) => log.filter( ( e ) => e.type === type ) };
@@ -28,23 +33,45 @@ describe( 'an outing', () => {
 
 	} );
 
-	it( 'is won by paint on the car, then home. Not by going home clean', () => {
+	it( 'paint the goal share of the car, then hide a minute: won', () => {
 
-		const s = setup();
+		const s = setup( { coverGoal: 0.1 } );
 		s.prank.start();
-		s.prank.update( 1, PRANK_DEFAULTS.home );
-		expect( s.prank.state.phase ).toBe( 'out' );
 		s.hit( 'gardenWall', at( 3, - 2, 1 ) );
-		expect( s.of( 'targetMarked' ).length ).toBe( 0 );
-		s.hit( 'car', at( 0.4, - 4, 0.9 ) );
-		s.hit( 'carCabin', at( 0.4, - 3.5, 1.5 ) );
-		expect( s.of( 'targetMarked' ) ).toEqual( [ { type: 'targetMarked', colliderId: 'car', marks: 1 } ] );
-		s.prank.update( 1, far );
-		expect( s.prank.state.phase ).toBe( 'out' );
-		s.prank.update( 1, { x: PRANK_DEFAULTS.home.x + 0.5, z: PRANK_DEFAULTS.home.z } );
+		expect( s.prank.state.cover ).toBe( 0 );
+		// The car's roof, splat after splat, until a tenth of the car is painted.
+		for ( let i = 0; s.prank.state.phase === 'out' && i < 80; i ++ ) s.hit( 'car', at( - 0.3 + ( i % 4 ) * 0.4, - 5.9 + Math.floor( i / 4 ) * 0.4, CAR.top ) );
+		expect( s.prank.state.phase ).toBe( 'escape' );
+		expect( s.prank.state.cover ).toBeGreaterThanOrEqual( 0.1 );
+		expect( s.of( 'carCovered' ).length ).toBeGreaterThan( 3 );
+		expect( s.of( 'escapeStarted' ) ).toEqual( [ { type: 'escapeStarted', time: 60 } ] );
+		// The outing clock has stopped. The minute runs.
+		const left = s.prank.state.left;
+		for ( let i = 0; i < 59; i ++ ) s.prank.update( 1 );
+		expect( s.prank.state.left ).toBe( left );
+		expect( s.prank.state.phase ).toBe( 'escape' );
+		s.prank.update( 1.1 );
 		expect( s.prank.state.phase ).toBe( 'won' );
-		expect( s.of( 'prankEnded' )[ 0 ] ).toMatchObject( { result: 'home', seen: false, caught: 0 } );
-		expect( s.of( 'prankEnded' )[ 0 ].left ).toBeCloseTo( 297, 6 );
+		expect( s.of( 'prankEnded' )[ 0 ] ).toMatchObject( { result: 'escaped', seen: false, caught: 0 } );
+
+	} );
+
+	it( 'seen or caught while hiding: the minute starts over, no time lost', () => {
+
+		const s = setup( { coverGoal: 0.005 } ); // one splat
+		s.prank.start();
+		s.hit( 'car', at( 0.45, - 5.5, CAR.top ) );
+		expect( s.prank.state.phase ).toBe( 'escape' );
+		for ( let i = 0; i < 50; i ++ ) s.prank.update( 1 );
+		s.prank.seen( 'cop' );
+		expect( s.prank.state.escapeLeft ).toBe( 60 );
+		expect( s.of( 'childFound' )[ 0 ] ).toMatchObject( { adultId: 'cop', time: 60 } );
+		for ( let i = 0; i < 30; i ++ ) s.prank.update( 1 );
+		s.prank.caught( 'mayor' );
+		expect( s.prank.state.escapeLeft ).toBe( 60 );
+		expect( s.of( 'childCaught' )[ 0 ] ).toMatchObject( { lost: 0 } );
+		for ( let i = 0; i < 61; i ++ ) s.prank.update( 1 );
+		expect( s.of( 'prankEnded' )[ 0 ] ).toMatchObject( { result: 'escaped', seen: true, caught: 1 } );
 
 	} );
 
@@ -55,22 +82,6 @@ describe( 'an outing', () => {
 		for ( let i = 0; i < 200; i ++ ) s.prank.update( 1 / 60, far );
 		expect( s.of( 'prankEnded' ) ).toEqual( [ { type: 'prankEnded', result: 'timeout', seen: false, caught: 0, left: 0 } ] );
 		expect( s.prank.state.phase ).toBe( 'lost' );
-
-	} );
-
-	it( 'being carried home with a painted car is not a win: the child must go out and come back', () => {
-
-		const s = setup();
-		s.prank.start();
-		s.prank.update( 0.1, far );
-		s.hit( 'car', at( 0.4, - 4, 0.9 ) );
-		s.prank.caught();
-		s.prank.update( 0.1, PRANK_DEFAULTS.home );
-		expect( s.prank.state.phase ).toBe( 'out' );
-		s.prank.update( 0.1, far );
-		s.prank.update( 0.1, PRANK_DEFAULTS.home );
-		expect( s.prank.state.phase ).toBe( 'won' );
-		expect( s.of( 'prankEnded' )[ 0 ] ).toMatchObject( { result: 'home', seen: true, caught: 1 } );
 
 	} );
 
@@ -100,7 +111,7 @@ describe( 'what the street knows', () => {
 		s.step( at( 0, 0 ), 'concrete', 'crawl' );
 		s.bus.emit( 'shotFired', { shooterId: 'someone', origin: at( 0, 0 ) } );
 		const f = s.prank.frame();
-		expect( f.sounds.map( ( x ) => [ x.kind, x.loudness ] ) ).toEqual( [ [ 'shot', 12 ], [ 'impact', 8 ], [ 'impact', 5 ], [ 'sprint', 4 ] ] ); // a crawl is silent
+		expect( f.sounds.map( ( x ) => [ x.kind, x.loudness ] ) ).toEqual( [ [ 'shot', 7 ], [ 'impact', 4 ], [ 'impact', 4 ], [ 'sprint', 4 ] ] ); // a crawl is silent
 		expect( s.prank.frame().sounds ).toEqual( [] );
 
 	} );
@@ -133,18 +144,19 @@ describe( 'what the street knows', () => {
 
 	} );
 
-	it( 'soap takes marks off, leaves a wet patch, and can undo the target', () => {
+	it( 'soap takes marks off, leaves a wet patch, and cleans the car', () => {
 
 		const s = setup();
 		s.prank.start();
-		s.hit( 'car', at( 0.4, - 4, 0.9 ) );
+		s.hit( 'car', at( 0.45, - 5, CAR.top ) );
 		s.hit( 'gardenWall', at( 3, 0, 1 ) );
-		s.hit( 'car', at( 0.5, - 4.1, 0.9 ), { kind: 'soap' } );
+		const painted = s.prank.state.cover;
+		expect( painted ).toBeGreaterThan( 0 );
+		s.hit( 'car', at( 0.45, - 5, CAR.top ), { kind: 'soap' } );
 		expect( s.prank.evidence.map( ( e ) => e.kind ) ).toEqual( [ 'paint', 'wet' ] );
 		expect( s.prank.evidence[ 0 ].colliderId ).toBe( 'gardenWall' );
-		expect( s.of( 'targetMarked' ).map( ( e ) => e.marks ) ).toEqual( [ 1, 0 ] );
-		s.prank.update( 1, PRANK_DEFAULTS.home );
-		expect( s.prank.state.phase ).toBe( 'out' ); // a clean car is no prank
+		expect( s.prank.state.cover ).toBe( 0 );
+		expect( s.prank.state.phase ).toBe( 'out' );
 
 	} );
 

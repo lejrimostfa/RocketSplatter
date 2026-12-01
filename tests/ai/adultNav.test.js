@@ -110,15 +110,15 @@ describe( 'through the gate', () => {
 	} );
 
 	// The graph and the route the game gives him, when village.js has them.
-	it.skipIf( ! village.VILLAGE_NAV || ! village.MAYOR )( 'walks the MAYOR route over VILLAGE_NAV: every stop, in order, never in a hedge or the ditch', () => {
+	it.each( [ 'MAYOR', 'COP' ] )( 'walks the %s route over VILLAGE_NAV: every stop, in order, never in a hedge or the ditch', ( who ) => {
 
-		const { VILLAGE_NAV, MAYOR } = village;
+		const { VILLAGE_NAV } = village, MAYOR = village[ who ];
 		const world = villageWorld();
 		const mover = realMover( world, MAYOR.spawn.x, MAYOR.spawn.z, MAYOR.spawn.yaw );
 		const a = adult( world, { route: MAYOR.route, nav: VILLAGE_NAV } );
 		const arrivals = [];
 		let hidden = null, low = Infinity, other = 'ground';
-		run( a, null, null, 120, { mover, dt: 1 / 60, until: ( out, b ) => {
+		run( a, null, null, 160, { mover, dt: 1 / 60, until: ( out, b ) => {
 
 			const s = mover.state;
 			hidden = hidden || s.hidden;

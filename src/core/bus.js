@@ -37,11 +37,14 @@
 //   postureBlocked    { playerId, posture, headroom }   no room to rise under a layer
 //   prankStarted      { time, target }                     SPLAT!, an outing (prank.js)
 //   prankClock        { left }
-//   targetMarked      { colliderId, marks }
+//   carCovered        { cover, goal }                      share of the car painted (coverage.js)
+//   escapeStarted     { time }                             the car is done: hide for a minute
+//   escapeClock       { left }
+//   childFound        { adultId, time }                    found while hiding: the minute starts over
 //   ballChanged       { playerId, kind: 'paint' | 'soap' }
 //   childCaught       { count, lost }
-//   prankEnded        { result: 'home' | 'timeout', seen, caught, left }
-//   adultNoticed      { adultId, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
+//   prankEnded        { result: 'escaped' | 'timeout', seen, caught, left }
+//   adultNoticed      { adultId, name, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 
 export function createBus() {
