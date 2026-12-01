@@ -28,8 +28,9 @@ import { buildColliders, groundAt, SPAWNS, siteNav, useSite } from './field.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
-import { treeColliders } from './propColliders.js';
+import { treeColliders } from './trunks.js';
 import { placeFirs } from './trees.js';
+import { createTreePaint } from './treePaint.js';
 import { contactTexture } from './wear.js';
 import { createMarks } from './marks.js';
 import { createFieldHistory } from './fieldHistory.js';
@@ -122,6 +123,14 @@ export async function play( mode, prepared ) {
 	street?.createVillageProps( { scene, painter, colliders, paintables: props.paintables } );
 	// The real firs, when prepare.js loaded them, replace the stand-in woodland.
 	if ( firs ) props.woodland.removeFromParent();
+	// Paint on their trunks (treePaint.js): every piece of every trunk stamps the one sleeve mesh.
+	if ( firs && ! temple ) {
+
+		const near = createTreePaint( { scene, painter, name: 'treesNear', spots: firs.spots.filter( ( t ) => t.near ) } ).paintable;
+		const far = createTreePaint( { scene, painter, name: 'treesFar', spots: firs.spots.filter( ( t ) => ! t.near ) } ).paintable;
+		for ( const c of colliders ) if ( c.kind === 'tree' ) props.paintables[ c.id ] = firs.spots[ c.tree ].near ? near : far;
+
+	}
 
 	const marks = createMarks( { bus, painter, paintables: props.paintables, groundLayer: ground.layer } );
 	// A used field: old dry paint on the cover and the ground (fieldHistory.js). The match only.

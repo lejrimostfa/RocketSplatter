@@ -216,10 +216,11 @@ function createNets() {
 // A ring of woodland beyond the nets: trunks and soft crowns, instanced.
 // At the spots of the real firs (trees.js placeFirs), where their trunks
 // are colliders (main.js), so a stand-in blocks a body as a fir would.
+// Its trunk is as thin as a fir's (trunks.js). It takes no paint.
 function createTrees() {
 
 	const rnd = mulberry( 31 ), spots = placeFirs(), N = spots.length;
-	const trunk = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.16, 0.26, 1, 7 ), new THREE.MeshStandardNodeMaterial( { color: 0x3a2c20, roughness: 0.95 } ), N );
+	const trunk = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.07, 0.12, 1, 7 ), new THREE.MeshStandardNodeMaterial( { color: 0x3a2c20, roughness: 0.95 } ), N );
 	const crown = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), new THREE.MeshStandardNodeMaterial( { color: 0x25401b, roughness: 0.9, flatShading: false } ), N * 2 );
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
 	for ( let i = 0; i < N; i ++ ) {

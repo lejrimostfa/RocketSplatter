@@ -38,6 +38,8 @@ export const PAINT_PROFILES = {
 	vinyl: { absorb: 0.05, edgeAmp: 0.16, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0011, dry: 70, relief: 0.5e-3, crackle: 1, halo: 0 },
 	// Half soaks in, the outline follows the wood grain.
 	plywood: { absorb: 0.45, edgeAmp: 0.3, grain: [ 1 / 0.03, 1 / 0.0022 ], fine: 1 / 0.0009, dry: 35, relief: 0.2e-3, crackle: 0, halo: 0.5 },
+	// Fir bark (treePaint.js): soaks in more than wood, a ragged outline along the furrows, which run up the trunk.
+	bark: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.004, 1 / 0.02 ], fine: 1 / 0.0012, dry: 30, relief: 0, crackle: 0, halo: 0.4 },
 	// Soaks along the threads, no film, a damp halo, never glossy.
 	fabric: { absorb: 0.92, edgeAmp: 0.42, grain: [ 1 / 0.0007, 1 / 0.006 ], fine: 1 / 0.0006, dry: 16, relief: 0, crackle: 0, halo: 1 },
 	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 0.45e-3, crackle: 0.6, halo: 0 },
