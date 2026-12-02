@@ -1,0 +1,177 @@
+// The staff of a living level: people who keep the place and catch the
+// shooters. Each is a full body (players.js, team 'staff': an orange top, no
+// marker) with the SPLAT! sentry's brain (ai/warden.js) on a fixed round.
+// The warden follows one target. So this picks it, each frame:
+//   wanted    a combatant who fired in the last `wantedFor` seconds, or who
+//             fired this round and stands within `closeRange` of him (so a
+//             player who never fired, fresh from a spawn, is left alone)
+//   kept      while he is suspicious, checking, alert or searching, he keeps
+//             the one he had, if that one is still in the fight
+//   nearest   otherwise the nearest wanted one; his eyes still decide
+//             whether he sees him (the gauge, the cone, the walls)
+// He hears every shot and every ball that breaks. A ball on him fills his
+// gauge for the shooter at once. A catch sends the caught player to the
+// cell (rules.jail: sim/rulesPoints.js).
+// threatFor( id ) tells the bots who is chasing them; flee() is the input
+// that runs away from him along the level's nav (game/main.js).
+// Bus: listens to shotFired and paintballImpact. Emits adultAwareness
+// { adultId, level } (the "?" and "!" over a head, game/awareness.js) and
+// staffNoticed { staffId, name, type, targetId, ... } for every event of a brain.
+
+import { createWarden } from '../ai/warden.js';
+import { toBodyFrame } from '../ai/botMove.js';
+import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
+
+export const STAFF_DEFAULTS = {
+	wantedFor: 8, // s a shot makes its shooter wanted
+	closeRange: 3, // m: a marker this close is noticed even without a shot
+	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
+	cellTime: 8, // s in the cell for a catch
+	fleeRange: 10, // m: a bot runs from a chasing staff member this near
+	// A shop worker: sees farther and wider than the village sentry, jogs after a shooter.
+	brain: { sightRange: 16, fovDeg: 100, catchRange: 1.0, loseTime: 2.5, searchTime: 6 },
+};
+
+const CHASE = new Set( [ 'suspicious', 'check', 'alert', 'search' ] );
+const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
+
+/**
+ * @param {object} o
+ * @param {Array<{ id, name, spawn, route }>} o.crew   the level's staff (site zones.staff)
+ * @param {( o: { id, name, spawn } ) => object} o.makeBody  a full body on the bus and in the world (players.js)
+ * @param {object[]} o.players  the combatants (main.js players)
+ */
+export function createStaff( { bus, world, rules, players, crew, makeBody, rng, scene = null, params = {} } ) {
+
+	const P = { ...STAFF_DEFAULTS, ...params, brain: { ...STAFF_DEFAULTS.brain, ...params.brain } };
+	const lastShot = new Map();
+	let time = 0, sounds = [];
+
+	const members = crew.map( ( c ) => {
+
+		const player = makeBody( { id: c.id, name: c.name, spawn: c.spawn } );
+		if ( player.mannequin.marker ) player.mannequin.marker.visible = false;
+		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
+		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: player.mannequin.root } ) : null;
+		return { id: c.id, name: c.name, player, brain, mark, level: 'unaware', target: null };
+
+	} );
+	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
+
+	const inFight = ( p ) => p.alive && ! rules.isJailed( p.id );
+	const wanted = ( p, m ) => {
+
+		const last = lastShot.get( p.id );
+		if ( ! inFight( p ) || last === undefined ) return false;
+		return time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
+
+	};
+	function pick( m ) {
+
+		if ( m.target && inFight( m.target ) && CHASE.has( m.brain.state.mode ) ) return m.target;
+		let best = null, bd = Infinity;
+		for ( const p of players ) {
+
+			if ( ! wanted( p, m ) ) continue;
+			const d = flat( p.mover.state.pos, m.player.mover.state.pos );
+			if ( d < bd ) { best = p; bd = d; }
+
+		}
+
+		return best;
+
+	}
+
+	const seenAs = ( p ) => { const s = p.mover.state; return { id: p.id, pos: s.pos, vel: s.vel, eyeHeight: s.eyeHeight, posture: s.posture, hidden: null, speed: s.speed }; };
+	const tell = ( m, l ) => { if ( l !== m.level ) { m.level = l; bus.emit( 'adultAwareness', { adultId: m.id, level: l } ); } };
+
+	const offs = [
+		bus.on( 'shotFired', ( e ) => { lastShot.set( e.shooterId, time ); sounds.push( { kind: 'shot', point: e.origin, loudness: P.shotLoud } ); } ),
+		bus.on( 'paintballImpact', ( e ) => {
+
+			if ( e.outcome === 'break' ) sounds.push( { kind: 'impact', point: e.point, loudness: P.breakLoud } );
+			// A ball on him: he knows who did it.
+			const m = byId.get( e.playerId ), shooter = players.find( ( p ) => p.id === e.shooterId );
+			if ( m && shooter && inFight( shooter ) ) { m.target = shooter; m.brain.state.notice = 1; }
+
+		} ),
+	];
+
+	return {
+
+		members,
+
+		/** One frame, after the players have moved. live: the round is on. */
+		update( dt, live ) {
+
+			time += dt;
+			for ( const m of members ) {
+
+				const p = m.player, ms = p.mover.state;
+				m.target = live ? pick( m ) : null;
+				const o = m.brain.think( dt, ms, { t: time, sounds: live ? sounds : [], evidence: [], child: m.target ? seenAs( m.target ) : null } );
+				p.aim.yaw = o.input.yaw; p.aim.pitch = 0;
+				p.mover.step( dt, o.input );
+				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, alive: true } );
+				p.mannequin.eyeWorld( p.eye );
+				world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
+				for ( const e of o.events ?? [] ) {
+
+					bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: m.target?.id ?? null, ...e } );
+					if ( e.type === 'caught' && e.childId ) rules.jail( e.childId, P.cellTime, m.id );
+
+				}
+
+				tell( m, awarenessOf( m.brain.state, m.brain.params.suspectAt ) );
+
+			}
+
+			sounds = [];
+
+		},
+
+		/** The nearest staff member chasing this player ("!") within fleeRange, or null. */
+		threatFor( id, pos ) {
+
+			let best = null, bd = P.fleeRange;
+			for ( const m of members ) {
+
+				if ( m.target?.id !== id || m.brain.state.mode !== 'alert' ) continue;
+				const d = flat( m.player.mover.state.pos, pos );
+				if ( d < bd ) { best = m; bd = d; }
+
+			}
+
+			return best ? best.player.mover.state.pos : null;
+
+		},
+
+		/**
+		 * What a bot does while chased: sprints away, to the spot farthest from
+		 * the chaser, round the shelves by the level's nav. It does not fire.
+		 */
+		flee( p, from, spots ) {
+
+			const pos = p.mover.state.pos;
+			const goal = spots.reduce( ( a, b ) => ( flat( b, from ) > flat( a, from ) ? b : a ) );
+			const to = world.nav?.route( pos, goal, `flee:${ p.id }` ) ?? goal;
+			const dx = to.x - pos.x, dz = to.z - pos.z, l = Math.hypot( dx, dz ) || 1;
+			const yaw = Math.atan2( - dx, - dz ); // yaw 0 looks down -Z
+			const body = toBodyFrame( { x: dx / l, y: 0, z: dz / l }, yaw, 1 );
+			return { input: { moveX: body.moveX, moveZ: body.moveZ, yaw, pitch: 0, sprint: true, crouch: false, prone: false, lean: 0, slide: false, vault: false }, fire: null, sight: false };
+
+		},
+
+		/** A new round: everyone back on his round, nobody wanted. */
+		reset() {
+
+			lastShot.clear(); sounds = [];
+			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.target = null; tell( m, 'unaware' ); }
+
+		},
+
+		dispose() { offs.forEach( ( o ) => o() ); },
+
+	};
+
+}

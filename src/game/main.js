@@ -26,6 +26,7 @@ import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
 import { buildColliders, groundAt, SPAWNS, siteNav, siteZones, useSite, FIELD } from './field.js';
 import { levelFor } from '../levels/registry.js';
+import { createStaff } from '../levels/staff.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createPuddleRipples } from './puddleRipples.js';
@@ -150,6 +151,15 @@ export async function play( mode, prepared ) {
 	if ( solo ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
 	// "Space: vault" on the HUD while a vaultable cover is in reach ahead.
 	const vaultHint = createVaultHint( { bus, world, colliders, playerId: you.id } );
+	// The staff of a living level (levels/staff.js, site zones.staff): full bodies outside the rules, who catch shooters.
+	const crew = siteZones().staff;
+	const staff = crew ? createStaff( { bus, world, rules, players, crew, rng: mulberry32( 91 ), scene, makeBody: ( o ) => {
+
+		const a = createPlayer( { ...o, team: 'staff', local: false, scene, painter, bus, world, seed: 20, body, skin } );
+		marks.addPlayer( a.id, a );
+		return a;
+
+	} } ) : null;
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.side, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
 	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: level.ballLook === 'temple' ? TEMPLE : BODYCAM } );
@@ -160,7 +170,7 @@ export async function play( mode, prepared ) {
 	const stockLength = ( p ) => p.mannequin.markerModel?.butt?.position.z ?? 0.35;
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
-	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), mode } );
+	const hud = createHud( { bus, localId: you.id, names: Object.fromEntries( [ ...players, ...( staff?.members ?? [] ) ].map( ( p ) => [ p.id, p.name ] ) ), mode } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
 
@@ -235,6 +245,7 @@ export async function play( mode, prepared ) {
 		for ( const d of props.deformers ) d.reset();
 		for ( const p of players ) { p.respawn(); p.ammo.refill(); }
 		run.newRound?.();
+		staff?.reset();
 		input.state.yaw = you.aim.yaw; input.state.pitch = 0; input.reset();
 		you.bodyYaw = you.aim.yaw;
 		bodycam.aim.reset();
@@ -371,6 +382,9 @@ export async function play( mode, prepared ) {
 			// During the scripted run the rivals stand down, so the run can finish.
 			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo && ! rules.isJailed( p.id ) } );
 			p.nearMisses = 0;
+			// Chased by the staff: it runs, and holds its fire.
+			const chaser = live && p.alive && ! rules.isJailed( p.id ) ? staff?.threatFor( p.id, s.pos ) : null;
+			if ( chaser ) { Object.assign( out, staff.flee( p, chaser, [ ...SPAWNS.home, ...SPAWNS.away ] ) ); brain.state.yaw = out.input.yaw; }
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
@@ -430,6 +444,7 @@ export async function play( mode, prepared ) {
 
 		// The level's own people perceive, think and move after the players have (SPLAT!'s adults).
 		run.update?.( dt, live );
+		staff?.update( dt, live );
 		ballistics.step( dt, time );
 		rules.update( dt );
 
@@ -578,7 +593,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { run.paused?.( camera ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		bots, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
+		bots, staff, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

@@ -14,7 +14,8 @@ import { applyPaint } from '../paint/applyPaint.js';
 import { atlasSize } from '../geo/atlasBox.js';
 
 const jersey = ( warp, weft, seed ) => ( { family: 'woven', intent: 'paintball jersey, cotton twill', weave: 'twill22', ends_per_cm: 22, picks_per_cm: 18, warp_color: warp, weft_color: weft, color_variation: 0.14, fiber_um: 16, roughness: 0.84, sheen: 0.3, relief_march: 0, seed } );
-const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' ] };
+// staff: the orange of the shop's staff in the living levels (levels/staff.js).
+const UNIFORMS = { home: [ '#3d4a37', '#2f3a2c' ], away: [ '#6b2f24', '#54251d' ], staff: [ '#c4661a', '#a85512' ] };
 
 // Slides in the mover's table run long (9 m in mud). A body in pads on a
 // real field stops in 3 to 5 m: more drag, same ordering between surfaces.
@@ -43,7 +44,9 @@ function skinMaterial( skin, team ) {
 	const lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), top = max( c.r, max( c.g, c.b ) ), grey = float( 1 ).sub( smoothstep( 0.25, 0.5, top.sub( min( c.r, min( c.g, c.b ) ) ).div( top.add( 1e-4 ) ) ) );
 	const trousers = smoothstep( 0.017, 0.026, lum ).mul( smoothstep( 0.07, 0.12, lum ).oneMinus() ).mul( grey ).mul( lead.oneMinus() );
 	const red = vec3( c.g, c.r.mul( 0.55 ), c.b.mul( 0.5 ) ).mul( 1.6 ), sand = vec3( 0.62, 0.53, 0.36 ).mul( lum.mul( 7 ) );
-	m.colorNode = team === 'away' ? mix( mix( c, red, lead ), sand, trousers ) : c;
+	// The staff of a living level: an orange top over dark trousers.
+	const orange = vec3( c.g.mul( 1.9 ), c.g.mul( 0.8 ), c.b.mul( 0.25 ) ), dark = vec3( 0.03, 0.035, 0.05 ).mul( lum.mul( 9 ) );
+	m.colorNode = team === 'away' ? mix( mix( c, red, lead ), sand, trousers ) : team === 'staff' ? mix( mix( c, orange, lead ), dark, trousers ) : c;
 	const orm = T.roughnessMap ? texture( T.roughnessMap, at ) : null;
 	m.roughnessNode = orm ? orm.g.max( 0.35 ) : float( 0.8 );
 	m.metalnessNode = float( 0 );

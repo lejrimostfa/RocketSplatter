@@ -1,0 +1,111 @@
+// The staff of a living level (src/levels/staff.js) in the supermarket, on
+// the real world, nav and movers, with bodies that only stand for the
+// mannequin: a shooter gets caught and sent to the cell, a quiet player is
+// left alone, a chased player is told who chases him, a ball on a staff
+// member sets him on its shooter.
+import { describe, it, expect, afterAll } from 'vitest';
+import { createBus } from '../../src/core/bus.js';
+import { createWorld } from '../../src/sim/world.js';
+import { createMover } from '../../src/sim/movement.js';
+import { createRules } from '../../src/sim/rules.js';
+import { mulberry32 } from '../../src/sim/rng.js';
+import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
+import { createStaff } from '../../src/levels/staff.js';
+
+useSite( 'supermarket' );
+const colliders = buildColliders( 'supermarket' );
+const STILL = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+
+function setup() {
+
+	const bus = createBus(), world = createWorld( { groundAt, colliders } );
+	world.nav = siteNav( world );
+	const rules = createRules( { bus, config: { scoring: 'points', roundTime: 300 } } );
+	const body = ( id, spawn ) => {
+
+		const mover = createMover( { id, bus, world, start: { pos: { x: spawn.x, y: 0, z: spawn.z }, yaw: spawn.yaw ?? 0 } } );
+		return {
+			id, name: id, mover, alive: true, aim: { yaw: 0, pitch: 0 }, eye: { x: 0, y: 0, z: 0 },
+			mannequin: { marker: null, root: null, pose() {}, eyeWorld() {}, hitCapsules: () => [] },
+			respawn() { mover.teleport( { x: spawn.x, y: 0, z: spawn.z }, spawn.yaw ?? 0 ); },
+		};
+
+	};
+
+	// Two combatants in the front aisle, both in the security guard's way.
+	const shooter = body( 'shooter', { x: - 6, z: 10 } ), quiet = body( 'quiet', { x: 6, z: 10 } );
+	const players = [ shooter, quiet ];
+	for ( const p of players ) rules.addPlayer( { id: p.id, team: p.id } );
+	const crew = siteZones().staff.filter( ( c ) => c.id === 'security' );
+	const staff = createStaff( { bus, world, rules, players, crew, rng: mulberry32( 3 ), makeBody: ( o ) => body( o.id, o.spawn ) } );
+	rules.startRound(); rules.update( 5 );
+	const log = [];
+	for ( const n of [ 'playerJailed', 'staffNoticed' ] ) bus.on( n, ( e ) => log.push( { n, ...e } ) );
+	const fire = ( p ) => bus.emit( 'shotFired', { projId: Math.random(), shooterId: p.id, origin: { ...p.mover.state.pos, y: 1.4 }, velocity: { x: 0, y: 0, z: - 80 }, color: 0, t: rules.time } );
+	const step = ( seconds, every = null ) => {
+
+		const dt = 1 / 30;
+		for ( let t = 0; t < seconds; t += dt ) {
+
+			every?.( t );
+			for ( const p of players ) p.mover.step( dt, STILL );
+			staff.update( dt, true );
+			rules.update( dt );
+
+		}
+
+	};
+
+	return { bus, rules, staff, shooter, quiet, log, fire, step };
+
+}
+
+describe( 'staff', () => {
+
+	afterAll( () => useSite( 'field' ) );
+
+	it( 'catches a player who keeps firing in his sight, and sends him to the cell; the quiet one stays free', () => {
+
+		const { rules, shooter, quiet, log, fire, step } = setup();
+		let fired = 0;
+		step( 25, ( t ) => { if ( t > fired && ! rules.isJailed( shooter.id ) ) { fire( shooter ); fired = t + 0.5; } } );
+		const jailed = log.filter( ( e ) => e.n === 'playerJailed' );
+		expect( jailed.length ).toBeGreaterThanOrEqual( 1 );
+		expect( jailed[ 0 ] ).toMatchObject( { playerId: 'shooter', byId: 'security' } );
+		expect( log.some( ( e ) => e.n === 'staffNoticed' && e.type === 'sawChild' && e.targetId === 'shooter' ) ).toBe( true );
+		expect( jailed.some( ( e ) => e.playerId === quiet.id ) ).toBe( false );
+
+	} );
+
+	it( 'tells a chased player who is after him, and only him', () => {
+
+		const { staff, shooter, quiet, fire, step } = setup();
+		let chased = null;
+		step( 20, ( t ) => { fire( shooter ); chased ??= staff.threatFor( shooter.id, shooter.mover.state.pos ); } );
+		expect( chased ).not.toBeNull();
+		expect( staff.threatFor( quiet.id, quiet.mover.state.pos ) ).toBeNull();
+
+	} );
+
+	it( 'leaves alone a player who never fired, even right beside him', () => {
+
+		const { staff, rules, quiet, step } = setup();
+		const g = staff.members[ 0 ].player.mover.state.pos;
+		quiet.mover.teleport( { x: g.x + 1.2, y: 0, z: g.z }, 0 );
+		step( 6 );
+		expect( rules.isJailed( quiet.id ) ).toBe( false );
+		expect( staff.members[ 0 ].target ).toBeNull();
+
+	} );
+
+	it( 'turns on whoever hits him with a ball', () => {
+
+		const { bus, staff, quiet } = setup();
+		const m = staff.members[ 0 ];
+		bus.emit( 'paintballImpact', { projId: 1, shooterId: quiet.id, playerId: m.id, outcome: 'break', point: { x: 0, y: 1, z: 10 }, bodyPart: 'torso', t: 0 } );
+		expect( m.target ).toBe( quiet );
+		expect( m.brain.state.notice ).toBe( 1 );
+
+	} );
+
+} );

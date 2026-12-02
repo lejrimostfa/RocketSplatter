@@ -6,7 +6,8 @@
 //                      line for the others
 //   points mode (sim/rulesPoints.js): scoreUpdated and matchClock fill the
 //   board at the top right; respawnClock, playerRespawned, playerJailed,
-//   cellClock and playerReleased drive the banner for the local player
+//   cellClock and playerReleased drive the banner for the local player;
+//   staffNoticed (levels/staff.js): a line when a staff member sees him
 //   vaultHintChanged   "Space: vault", in the yellow of the bumpers
 //   crawlHintChanged   "Hold C: lie down to crawl under", same place
 
@@ -33,7 +34,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="vault" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Space: vault</div>
 		<div class="crawl" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Hold C: lie down to crawl under</div>
 		<div class="eye" style="display:none;position:absolute;left:50%;top:calc(9% + 22px);transform:translateX(-50%);width:54px;height:30px"></div>
-		<div class="board" style="display:none;position:absolute;right:2.5%;top:6%;min-width:150px;padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:13px/1.6 system-ui,sans-serif;text-shadow:0 1px 3px #000"></div>
+		<div class="board" style="display:none;position:absolute;left:2.5%;top:6%;min-width:150px;padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:13px/1.6 system-ui,sans-serif;text-shadow:0 1px 3px #000"></div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>R reload, Escape pause menu (new round, settings, change mode). The visor wipes itself when you stand still${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
@@ -68,6 +69,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	};
 	const say = ( title, text, background = '' ) => { banner.innerHTML = `<b>${ title }</b><span>${ text }</span>`; banner.className = 'banner on'; banner.style.background = background; };
 	const CELL_BG = 'rgba(30, 70, 140, .88)';
+	let caughtBy = '';
 	// SPLAT!: an eye says what the adults know (awareness.js). Shut and grey:
 	// nothing. Half open and yellow: he suspects. Wide open and red: he sees you.
 	const EYES = {
@@ -145,11 +147,16 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'playerRespawned', ( e ) => { if ( e.playerId === localId ) banner.className = 'banner'; } ),
 		bus.on( 'playerJailed', ( e ) => {
 
-			if ( e.playerId === localId ) say( 'IN THE CELL', `Caught${ e.byId ? ` by ${ name( e.byId ) }` : '' }. Out in ${ Math.ceil( e.seconds ) } s. Your shots do not count in here.`, CELL_BG );
-			else line( `${ name( e.playerId ) } is in the cell`, '' );
+			if ( e.playerId === localId ) {
+
+				caughtBy = `Caught${ e.byId ? ` by ${ name( e.byId ).toLowerCase() }` : '' }.`;
+				say( 'IN THE CELL', `${ caughtBy } Out in ${ Math.ceil( e.seconds ) } s. Your shots do not count in here.`, CELL_BG );
+
+			} else line( `${ name( e.playerId ) } is in the cell`, '' );
 
 		} ),
-		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `Out in ${ e.left } s. Your shots do not count in here.`; } ),
+		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === localId ) line( `${ e.name } has seen you. Run!` ); } ),
+		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `${ caughtBy } Out in ${ e.left } s. Your shots do not count in here.`; } ),
 		bus.on( 'playerReleased', ( e ) => { if ( e.playerId === localId ) { banner.className = 'banner'; banner.style.background = ''; } } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {

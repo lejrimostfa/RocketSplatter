@@ -54,6 +54,9 @@ export function createGridNav( world, bounds, { step = 2, origin } = {} ) {
 	const inside = ( x, z ) => Math.abs( x ) < bounds.halfX && Math.abs( z ) < bounds.halfZ;
 	const { nodes, links } = gridGraph( { world, bounds, step, origin, isWall } );
 	// A goal or a start a little off the grid still finds the nodes round it, not the whole level.
-	return createWaypointNav( { world, nodes, links, isWall, inside, params: { near: step * 4 } } );
+	const nav = createWaypointNav( { world, nodes, links, isWall, inside, params: { near: step * 4 } } );
+	// The same graph for the staff's brains (ai/adultNav.js plans over { nodes, links }).
+	nav.graph = { nodes, links };
+	return nav;
 
 }
