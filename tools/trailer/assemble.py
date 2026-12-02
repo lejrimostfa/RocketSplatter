@@ -15,7 +15,7 @@ FPS, SR = 60, 48000
 
 # id, first person (bodycam overlay), game sound gain (dB)
 EDIT = [('S01', 1, 0), ('S02', 0, -2), ('S03', 1, 0), ('S04', 1, 0), ('S05', 0, -3), ('S06', 1, 0),
-        ('S07', 0, -2), ('S08', 1, 0), ('S09', 0, -2), ('S10', 1, 0), ('S11', 1, 0), ('S12', 1, 0),
+        ('S07', 0, -2), ('S08', 0, 0), ('S09', 0, -2), ('S10', 1, 0), ('S11', 1, 0), ('S12', 1, 0),
         ('S13', 0, 0), ('S14', 0, 0), ('S15', 1, 0), ('S16', 1, 0), ('S17', 0, -2), ('S18', 1, -2),
         ('S19', 0, 0), ('S20a', 1, -30), ('S20b', 1, 2), ('S21', 0, 0), ('S22', 0, 0), ('S23', 0, -4),
         ('BLACK', 0, 0), ('S24', 0, -6), ('S25', 0, -4)]
@@ -25,6 +25,8 @@ for s in json.load(open(os.path.join(HERE, 'durations.json'))):
 VOICE = os.path.join(ROOT, 'voice/out/lignes')
 LINES = [(0, 20.75, 1.0), (1, 43.25, 1.0), (2, 38.75, 1.1), (3, 41.0, 1.0), (4, 51.75, 1.0), (5, 60.45, 0.95)]
 TITLE_AT, TITLE_SUB_AT = 55.72, 57.5
+# The temple hall is dark. So its shots get a gamma lift that keeps the blacks.
+LIFT = {'S08': 1.35, 'S21': 1.35}
 
 F_OSD = ImageFont.truetype('/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf', int(H * 0.034))
 F_TITLE = ImageFont.truetype('/System/Library/Fonts/Supplemental/Impact.ttf', int(H * 0.15))
@@ -90,6 +92,14 @@ def frames():
                 img = Image.open(p).convert('RGBA')
                 if img.size != (W, H):
                     img = img.resize((W, H), Image.LANCZOS)
+            # A shot reused from the v1 master already carries its overlay.
+            raw = sid != 'BLACK' and os.path.exists(os.path.join(SHOTS, sid, 'RAW'))
+            if raw:
+                yield img.convert('RGB')
+                continue
+            if sid in LIFT:
+                g = LIFT[sid]
+                img = img.point([int(255 * (v / 255) ** (1 / g)) for v in range(256)] * 3 + list(range(256)))
             if sid == 'S01' and i < 18:
                 # The camera wakes: black, a flicker, then the picture.
                 a = 0 if i < 6 else (0.6 if i in (8, 9) else min(1, (i - 6) / 12))
@@ -149,7 +159,7 @@ def mix(total):
 total = sum(round(DUR[s] * FPS) for s, _, _ in EDIT) / FPS
 wav = mix(total)
 enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', str(FPS), '-i', '-',
-                        '-i', wav, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.75:level=disabled', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
+                        '-i', wav, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.7:level=disabled', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
                         '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
 for img in frames():
     enc.stdin.write(img.tobytes())
