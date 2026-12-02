@@ -44,7 +44,7 @@ describe( 'supermarket', () => {
 
 		// The three pieces of a run of shelves touch each other: a run counts as one.
 		const run = ( c ) => ( c.block === 'shelf' || c.block === 'shelfTop' ? c.id.slice( 0, - 1 ) : c.id );
-		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof' ].includes( c.block ) && c.yaw === 0 );
+		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition' ].includes( c.block ) && c.yaw === 0 );
 		for ( const a of free ) for ( const b of free ) {
 
 			if ( run( a ) === run( b ) ) continue;
@@ -141,6 +141,37 @@ describe( 'supermarket', () => {
 		const up = ( x ) => world.segmentCast( { x, y: 1.6, z: 10 }, { x, y: 30, z: 10 } );
 		expect( up( - 6.9 ) ).toBeNull();
 		expect( up( - 10.3 )?.colliderId ).toMatch( /^roof/ );
+
+	} );
+
+	it( 'has two ways round the shop: doors a body walks through, windows it vaults', () => {
+
+		const bus = createBus();
+		// West corridor and east rooms: reachable on foot from the shop, and the rooms from one another.
+		for ( const [ a, b ] of [ [ { x: - 15.4, z: 10.2 }, { x: - 17.1, z: 10.2 } ], [ { x: - 15.4, z: - 1.7 }, { x: - 17.1, z: - 1.7 } ], [ { x: 15.2, z: 3.4 }, { x: 16.9, z: 3.4 } ], [ { x: 16.9, z: 5.1 }, { x: 16.9, z: 6.8 } ], [ { x: 16.9, z: - 5.1 }, { x: 16.9, z: - 6.8 } ] ] ) expect( nav.walkable( a, b ), JSON.stringify( a ) ).toBe( true );
+		// A route for the bots from the corridor's south end to its north end, and round by the east rooms.
+		for ( const [ from, to ] of [ [ { x: - 17.9, z: 18 }, { x: - 17.9, z: - 18 } ], [ { x: 17, z: 18 }, { x: 17, z: - 18 } ] ] ) {
+
+			let at = from, hops = 0;
+			while ( hops < 80 ) { const t = nav.route( at, to, `r${ from.x }` ); if ( ! t.waypoint ) break; at = { x: t.x, z: t.z }; hops ++; }
+			expect( hops ).toBeLessThan( 80 );
+			expect( nav.walkable( at, to ) ).toBe( true );
+			// And it stayed behind the wall: the route never came back into the shop.
+			expect( Math.abs( at.x ) ).toBeGreaterThan( 16 );
+
+		}
+
+		// The windows: no way on foot, a vault takes a body over the sill.
+		for ( const [ x, z, dir ] of [ [ - 16, 5.1, - 1 ], [ 16, - 3.4, 1 ] ] ) {
+
+			const from = { x: x - dir * 1.2, z }, to = { x: x + dir * 1.2, z };
+			expect( nav.walkable( from, to ) ).toBe( false );
+			const yaw = dir > 0 ? - Math.PI / 2 : Math.PI / 2;
+			const mover = createMover( { id: `v${ x }`, bus, world, start: { pos: { x: from.x, y: 0, z }, yaw } } );
+			for ( let t = 0; t < 6; t += 1 / 60 ) mover.step( 1 / 60, { moveX: 0, moveZ: 1, yaw, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: t < 3 && mover.state.mode !== 'vault', autoVault: true } );
+			expect( ( mover.state.pos.x - x ) * dir, `window at ${ x }` ).toBeGreaterThan( 0.5 );
+
+		}
 
 	} );
 

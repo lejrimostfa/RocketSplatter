@@ -12,6 +12,12 @@
 //      -20   the deli counter along the back wall
 //  -21.7  north wall
 // A roof at 3.5 m with three skylights.
+// Behind the shop's side walls, two ways round it (docs/levels-plan.md, Routes):
+//   west  the staff corridor, the length of the shop: three doors and a window
+//   east  the front office, the toilets and the storage in a row, a door from
+//         one to the next: three doors and a window to the shop
+// A window has a sill 1 m high: a body vaults it, the staff and the shoppers
+// do not. Doors stand on a row of the nav grid, so routes go through them.
 // The cell is the stock room in the north-west corner, 3.5 m square, shut
 // on every side: a caught player is put inside and comes out by its door,
 // east of it (game/main.js, sim/rulesPoints.js).
@@ -19,10 +25,15 @@
 // takes half that pitch through an aisle's middle, so each aisle has nodes.
 // Event bus: none.
 
-import { blockCollider, row, shelfRun, wallsRound } from '../kit.js';
+import { blockCollider, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
 import { createGridNav } from '../navGrid.js';
 
-export const BOUNDS = { halfX: 16, halfZ: 22 };
+export const BOUNDS = { halfX: 20, halfZ: 22 };
+const SHOP = { halfX: 16 }; // the shop floor; the corridor and the rooms are between it and the outer walls
+const door = ( at ) => ( { at, width: 1.4, kind: 'door' } ), win = ( at ) => ( { at, width: 1.6, kind: 'window' } );
+const INSIDE = [ - BOUNDS.halfZ + 0.3, BOUNDS.halfZ - 0.3 ];
+// The east rooms: the walls across them, and the lane left free along the shop's wall (a nav column).
+const ROOMS = { walls: [ - 6, 6 ], lane: 16.9, x0: SHOP.halfX + 0.15, x1: BOUNDS.halfX - 0.3 };
 const PITCH = 3.4, SHELF = { w: 1.2, run: 8 };
 const FIRST = - 12; // x of the westmost run of shelves
 const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
@@ -31,15 +42,24 @@ const SKY = [ 1, 3, 5 ].map( ( k ) => AISLE_X + k * PITCH ), SKY_HALF = 0.8;
 const ROOF = [ - BOUNDS.halfX, ...SKY.flatMap( ( x ) => [ x - SKY_HALF, x + SKY_HALF ] ), BOUNDS.halfX ].reduce( ( out, x, i, all ) => ( i % 2 ? [ ...out, [ all[ i - 1 ], x ] ] : out ), [] );
 export const CEILING = 3.5;
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
-export const AISLES = { sky: SKY, lit: [ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ) };
+export const AISLES = { sky: SKY, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
 
 export const LAYOUT = [
 	...wallsRound( 'wall', { ...BOUNDS, skip: [ 's' ] } ),
 	// South: wall, glass front 8 m wide, wall.
-	{ id: 'wallSW', kind: 'wall', x: - 10, z: 21.85, w: 12, d: 0.3 },
+	{ id: 'wallSW', kind: 'wall', x: - 12, z: 21.85, w: 16, d: 0.3 },
 	{ id: 'front', kind: 'glassFront', x: 0, z: 21.9, w: 8, d: 0.2 },
-	{ id: 'wallSE', kind: 'wall', x: 10, z: 21.85, w: 12, d: 0.3 },
+	{ id: 'wallSE', kind: 'wall', x: 12, z: 21.85, w: 16, d: 0.3 },
+	// The shop's side walls, with their doors and windows.
+	...wallAlong( 'sideW', 'z', - SHOP.halfX, ...INSIDE, [ door( - 13.6 ), door( - 1.7 ), win( 5.1 ), door( 10.2 ) ] ),
+	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), door( 3.4 ), door( 15.3 ) ] ),
+	// East: storage, toilets, office. A door in each wall between them, on the lane.
+	...ROOMS.walls.flatMap( ( z, i ) => wallAlong( `room${ i }`, 'x', z, ROOMS.x0, ROOMS.x1, [ { at: ROOMS.lane, width: 1.2, kind: 'door' } ], 0.2 ) ),
+	// The toilets' stalls, against the outer wall, and pallets in the storage.
+	...row( { id: 'stall', kind: 'partition', x: 18.85, z: - 4.2, w: 1.7, d: 0.08 }, 5, 0, 1.6 ),
+	{ id: 'palletS1', kind: 'pallet', x: 18.9, z: - 10, w: 1.2, d: 1.0 },
+	{ id: 'palletS2', kind: 'pallet', x: 18.9, z: - 17, w: 1.2, d: 1.0, yaw: 0.2 },
 	// Seven aisles, two runs each. Every run has a crawl bay (kit.js shelfRun): alternately north and south of
 	// its middle, so crossing the shop under the shelves zigzags. One in two is full of goods, and looks like a shelf.
 	...row( { id: 'shelfN', x: FIRST, z: - 8, w: SHELF.w, d: SHELF.run }, 7, PITCH, 0 ).flatMap( ( o, i ) => shelfRun( o, i % 2 ? - 2.2 : 2.2, i % 2 === 1 ) ),
@@ -59,7 +79,7 @@ export const LAYOUT = [
 	{ id: 'cellE', kind: 'wall', x: CELL.x1 + 0.1, z: ( - BOUNDS.halfZ + CELL.z1 ) / 2, w: 0.2, d: CELL.z1 + BOUNDS.halfZ },
 	// The roof, on the walls, in four slabs: three skylights 1.6 m wide run the length of the shop, each over an aisle.
 	...ROOF.map( ( [ x0, x1 ], i ) => ( { id: `roof${ i }`, kind: 'roof', x: ( x0 + x1 ) / 2, z: 0, w: x1 - x0, d: 2 * BOUNDS.halfZ, at: CEILING } ) ),
-	{ id: 'cellS', kind: 'wall', x: ( - BOUNDS.halfX + CELL.x1 + 0.2 ) / 2, z: CELL.z1 + 0.1, w: CELL.x1 + 0.2 + BOUNDS.halfX, d: 0.2 },
+	{ id: 'cellS', kind: 'wall', x: ( - SHOP.halfX + CELL.x1 + 0.2 ) / 2, z: CELL.z1 + 0.1, w: CELL.x1 + 0.2 + SHOP.halfX, d: 0.2 },
 ];
 
 export const SPAWNS = {

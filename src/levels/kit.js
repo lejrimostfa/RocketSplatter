@@ -25,6 +25,10 @@
 export const BLOCKS = {
 	wall: { h: 3.5, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 1024 },
 	glassFront: { h: 3.5, surface: 'glass', color: '#9fb8c4', look: 'glass', round: 0.01, texel: 0.02, cap: 1024 },
+	// A wall with openings (wallAlong): the piece over a door or a window, the low piece under a window, to vault.
+	lintel: { h: 1.4, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.02, cap: 256 },
+	sill: { h: 1.0, surface: 'concrete', color: '#cfc8b8', look: 'plain', round: 0.02, texel: 0.01, cap: 256, vaultable: true, walkable: true },
+	partition: { h: 2.0, surface: 'plastic', color: '#8fa3ad', look: 'plain', round: 0.01, texel: 0.02, cap: 256 },
 	pillar: { h: 3.5, surface: 'concrete', color: '#bdb8ad', look: 'plain', round: 0.03, texel: 0.01, cap: 512 },
 	// 2.2 m: taller than a standing eye (1.65 m), so nobody sees over a run or its top.
 	shelf: { h: 2.2, surface: 'plastic', color: '#c4c8cc', look: 'shelf', round: 0.02, texel: 0.012, cap: 1024, goods: true },
@@ -69,6 +73,37 @@ export function shelfRun( o, bayZ, full ) {
 		{ ...o, id: `${ o.id }t`, kind: 'shelfTop', z: ( b0 + b1 ) / 2, d: BAY.width, at: BAY.height, h: BLOCKS.shelf.h - BAY.height, bay: { full } },
 		{ ...o, id: `${ o.id }b`, kind: 'shelf', z: ( b1 + z1 ) / 2, d: z1 - b1 },
 	];
+
+}
+
+/** A door or a window is this high: the lintel hangs from there to the ceiling. */
+export const OPENING = { top: 2.1 };
+
+/**
+ * A wall along Z (axis 'z', at x = `at`) or along X (axis 'x', at z = `at`),
+ * from `from` to `to`, `t` thick, with openings: [ { at, width, kind } ],
+ * kind 'door' (walk through) or 'window' (a sill 1 m high to vault over).
+ * Returns the wall pieces between the openings, a lintel over each, a sill
+ * under each window. Pieces shorter than 0.2 m are left out.
+ */
+export function wallAlong( id, axis, at, from, to, openings = [], t = 0.3 ) {
+
+	const piece = ( pid, kind, a, b, extra = {} ) => ( axis === 'z'
+		? { id: pid, kind, x: at, z: ( a + b ) / 2, w: t, d: b - a, ...extra }
+		: { id: pid, kind, x: ( a + b ) / 2, z: at, w: b - a, d: t, ...extra } );
+	const out = [];
+	let start = from;
+	[ ...openings ].sort( ( p, q ) => p.at - q.at ).forEach( ( o, i ) => {
+
+		const a = o.at - o.width / 2, b = o.at + o.width / 2;
+		if ( a - start >= 0.2 ) out.push( piece( `${ id }${ i }`, 'wall', start, a ) );
+		out.push( piece( `${ id }${ i }top`, 'lintel', a, b, { at: OPENING.top } ) );
+		if ( o.kind === 'window' ) out.push( piece( `${ id }${ i }sill`, 'sill', a, b ) );
+		start = b;
+
+	} );
+	if ( to - start >= 0.2 ) out.push( piece( `${ id }${ openings.length }`, 'wall', start, to ) );
+	return out;
 
 }
 

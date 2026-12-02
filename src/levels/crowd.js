@@ -4,7 +4,7 @@
 // cut through a block.
 //   wander  from node to node, a pause now and then to look at a shelf
 //   flee    a shot within earshot, a ball breaking close, or a panicked
-//           neighbour: about two in three run to the exit farthest from the
+//           neighbour (while the noise is recent): about two in three run to the exit farthest from the
 //           noise, down a distance map made once per exit
 //   hide    the others run to the nearest node beside a tall block (down one
 //           distance map to all of them, made once) and crouch
@@ -179,7 +179,9 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 			for ( const a of agents ) {
 
 				// A frightened neighbour frightens.
-				if ( a.state === 'wander' && a.react == null && agents.some( ( o ) => ( o.state === 'flee' || o.state === 'hide' ) && flat( o, a ) < P.spread ) ) a.react = time + between( P.react );
+				// Only while the noise is recent: once it is quiet, a late runner frightens nobody again.
+				if ( calm ) a.react = null;
+				else if ( a.state === 'wander' && a.react == null && agents.some( ( o ) => ( o.state === 'flee' || o.state === 'hide' ) && flat( o, a ) < P.spread ) ) a.react = time + between( P.react );
 				if ( a.react != null && time >= a.react ) { a.react = null; const o = agents.find( ( q ) => q.fear && flat( q, a ) < P.spread * 2 ); panic( a, o?.fear ?? a ); }
 				if ( calm && a.state === 'hide' ) { a.state = 'wander'; a.speed = between( P.walk ); a.fear = null; }
 				if ( calm && a.state === 'out' ) {

@@ -202,6 +202,9 @@ Built:
 - The roof (`kit.js` `roof`, `at`: a block's underside above the floor): four slabs at 3.5 m, three skylights 1.6 m wide over the 2nd, 4th and 6th aisles. No paint layer, no cover for the bots. Under it: a glowing strip over each other aisle and one ambient fill (`runtime/supermarket.js`). No real light per strip.
 - Crawl bays (`kit.js` `shelfRun`): each of the 14 runs of shelves is two shelves and a `shelfTop`, a walkable layer that leaves 0.54 m free (the runs are 2.2 m tall, above a standing eye, with five shelves). A prone body crosses the run there; a crouched one, the bots, the staff and the shoppers do not. They alternate north and south of the runs' middle. One in two is full: packs stand on the floor in both mouths, and a crawling body pushes them out of its way (`products.shove`). The HUD's own hint ("Hold C: lie down to crawl under") shows in front of one.
 - The staff cannot see or catch a player lying in a bay: the top of the bay hides him.
+- Walls with openings (`kit.js` `wallAlong`): a door is a gap under a lintel, a window adds a sill 1 m high that a body vaults with Space, both ways. The nav refuses a window, so the bots, the staff and the shoppers never go through one.
+- Two ways round the shop, behind its side walls. The level is now 40 x 44 m. West: the staff corridor, three doors and a window. East: the front office, the toilets with five stalls, and the storage, in a row with a door from one to the next, three doors and a window to the shop. Doors stand on rows of the nav grid: routes, staff rounds and shoppers go through them (462 nodes, graph built in 0.8 s).
+- Fixed on the way: once it was quiet, a shopper still running frightened those who had calmed down, and the panic started again with no noise. Fear now spreads only while the noise is recent.
 
 ### The rule
 
@@ -242,8 +245,8 @@ Bounds grow from 32 x 44 m to about 56 x 70 m.
 
 - South: the car park, three rows of cars. Under the cars, between them, or along the wall.
 - North: the depot, with pallets and a loading door into the back corridor.
-- West: a staff corridor along the whole shop, with doors to the stock room (the cell stays shut), the toilets and the depot.
-- Toilets: off the corridor. A stall has a ladder to the duct, a window gives on the outside.
+- West: a staff corridor along the whole shop (built). Later a door to the depot.
+- East: office, toilets, storage (built). Later: a stall with a ladder to the duct, a window on the outside.
 - Ducts: one trunk above the cross aisle, two branches along aisles, four grilles. Entries: toilets, depot, a ladder behind the deli.
 - Shelves: one crawl bay per run, not facing each other, so a crossing zigzags.
 - A roof, with skylights and ceiling lights: the ducts need it, and it fixes the open sky.
@@ -265,7 +268,7 @@ Bounds grow from 32 x 44 m to about 56 x 70 m.
 
 1. Roof and indoor light: done.
 2. Crawl bays and the push through full shelves: done.
-3. Windows, doors, the corridor and the toilets: kit pieces and layout.
+3. Windows, doors, the corridor and the toilets: done. No window gives outside yet: there is no outside.
 4. The outside: car park, depot, larger ground. Paint memory grows: the ground layer covers four times the area, so its texel goes from 3 to 5 cm unless it is split in two.
 5. Ducts, ladders, grilles.
 6. Bots on hidden routes, staff waiting at exits.
