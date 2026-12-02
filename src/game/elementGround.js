@@ -1,6 +1,6 @@
 // The patches of the elements mode on the floor (sim/groundEffects.js): a
 // sheet of ice that shines, magma that glows and creeps, a green pad that
-// pulses. One instanced disc, drawn just over the paint. Each patch fades in,
+// pulses, a violet whirl under a column where gravity is inverted. One instanced disc, drawn just over the paint. Each patch fades in,
 // and out over its last two seconds. The simulation owns the patches: this
 // only draws what the bus says.
 // Bus: listens to groundEffectStarted and groundEffectEnded. Emits nothing.
@@ -8,9 +8,9 @@
 import * as THREE from 'three/webgpu';
 import { attribute, uv, positionWorld, cameraPosition, uniform, float, vec2, vec3, mix, smoothstep, step, sin, length, max, mx_noise_float } from 'three/tsl';
 
-const MAX = 48, KIND = { frost: 0, magma: 1, bounce: 2 }, LIFT = 0.02;
+const MAX = 48, COLUMNS = 8, KIND = { frost: 0, magma: 1, bounce: 2, gravity: 3 }, LIFT = 0.02;
 
-export function createElementGround( { scene, bus, glow = 0.4 } ) {
+export function createElementGround( { scene, bus, glow = 0.4, columnHeight = 8 } ) {
 
 	const geo = new THREE.CircleGeometry( 1, 40 );
 	geo.rotateX( - Math.PI / 2 );
@@ -39,17 +39,34 @@ export function createElementGround( { scene, bus, glow = 0.4 } ) {
 	// Bounce: rings that run outward.
 	const rings = sin( r.mul( 16 ).sub( now.mul( 7 ) ) ).mul( 0.5 ).add( 0.5 ).pow( 2 );
 	const pad = vec3( 0.12, 1.25, 0.3 ).mul( float( 0.45 ).add( rings.mul( 0.9 ) ) );
-	const isIce = float( 1 ).sub( step( 0.5, kind ) ), isPad = step( 1.5, kind ), isMagma = float( 1 ).sub( isIce ).sub( isPad );
+	// Gravity: rings that run inward, as if the floor were drawn up.
+	const pull = sin( r.mul( 13 ).add( now.mul( 6 ) ) ).mul( 0.5 ).add( 0.5 ).pow( 2 );
+	const whirl = vec3( 0.55, 0.28, 1.3 ).mul( float( 0.4 ).add( pull.mul( 0.9 ) ) );
+	const isIce = float( 1 ).sub( step( 0.5, kind ) ), isGrav = step( 2.5, kind ), isPad = step( 1.5, kind ).sub( isGrav ), isMagma = float( 1 ).sub( isIce ).sub( isPad ).sub( isGrav );
 
 	const mat = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
-	mat.colorNode = ice.mul( isIce ).add( magma.mul( isMagma ) ).add( pad.mul( isPad ) ).mul( gain );
-	mat.opacityNode = iceA.mul( isIce ).add( isMagma.mul( 0.92 ) ).add( isPad.mul( float( 0.5 ).add( rings.mul( 0.25 ) ) ) ).mul( edge ).mul( life );
+	mat.colorNode = ice.mul( isIce ).add( magma.mul( isMagma ) ).add( pad.mul( isPad ) ).add( whirl.mul( isGrav ) ).mul( gain );
+	mat.opacityNode = iceA.mul( isIce ).add( isMagma.mul( 0.92 ) ).add( isPad.mul( float( 0.5 ).add( rings.mul( 0.25 ) ) ) ).add( isGrav.mul( float( 0.45 ).add( pull.mul( 0.3 ) ) ) ).mul( edge ).mul( life );
 
 	const mesh = new THREE.InstancedMesh( geo, mat, MAX );
 	mesh.frustumCulled = false; mesh.castShadow = false; mesh.renderOrder = 2;
 	const hide = new THREE.Matrix4().makeScale( 0, 0, 0 ), m = new THREE.Matrix4();
 	for ( let i = 0; i < MAX; i ++ ) mesh.setMatrixAt( i, hide );
 	scene.add( mesh );
+
+	// The column over a gravity patch: a faint violet tube with bands that rise, fading with height.
+	const tube = new THREE.CylinderGeometry( 1, 1, 1, 28, 1, true );
+	tube.translate( 0, 0.5, 0 );
+	const tubeMat = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } );
+	const bands = sin( uv().y.mul( 26 ).sub( now.mul( 5 ) ) ).mul( 0.5 ).add( 0.5 );
+	tubeMat.colorNode = vec3( 0.5, 0.25, 1.2 ).mul( gain );
+	tubeMat.opacityNode = float( 1 ).sub( uv().y ).pow( 1.5 ).mul( float( 0.05 ).add( bands.mul( 0.1 ) ) );
+	const tubes = new THREE.InstancedMesh( tube, tubeMat, COLUMNS );
+	tubes.frustumCulled = false; tubes.castShadow = false; tubes.renderOrder = 3;
+	const tubeOf = new Array( COLUMNS ).fill( null );
+
+	for ( let i = 0; i < COLUMNS; i ++ ) tubes.setMatrixAt( i, hide );
+	scene.add( tubes );
 
 	const slots = new Array( MAX ).fill( null ); // patch id per instance
 	const offs = [
@@ -61,10 +78,18 @@ export function createElementGround( { scene, bus, glow = 0.4 } ) {
 			mesh.setMatrixAt( i, m.makeScale( e.radius, 1, e.radius ).setPosition( e.point.x, e.point.y + LIFT, e.point.z ) );
 			fx.setXYZW( i, KIND[ e.kind ] ?? 0, e.t, e.until, ( e.id * 7.31 ) % 50 );
 			mesh.instanceMatrix.needsUpdate = true; fx.needsUpdate = true;
+			if ( e.kind !== 'gravity' ) return;
+			let k = tubeOf.indexOf( null );
+			if ( k < 0 ) k = 0;
+			tubeOf[ k ] = e.id;
+			tubes.setMatrixAt( k, m.makeScale( e.radius, columnHeight, e.radius ).setPosition( e.point.x, e.point.y, e.point.z ) );
+			tubes.instanceMatrix.needsUpdate = true;
 
 		} ),
 		bus.on( 'groundEffectEnded', ( e ) => {
 
+			const k = tubeOf.indexOf( e.id );
+			if ( k >= 0 ) { tubeOf[ k ] = null; tubes.setMatrixAt( k, hide ); tubes.instanceMatrix.needsUpdate = true; }
 			const i = slots.indexOf( e.id );
 			if ( i < 0 ) return;
 			slots[ i ] = null;
@@ -78,7 +103,7 @@ export function createElementGround( { scene, bus, glow = 0.4 } ) {
 		mesh, gain,
 		/** t: the clock the patches were stamped with (the ballistics' clock). */
 		update( t ) { now.value = t; },
-		dispose() { for ( const off of offs ) off(); mesh.removeFromParent(); geo.dispose(); mat.dispose(); },
+		dispose() { for ( const off of offs ) off(); mesh.removeFromParent(); tubes.removeFromParent(); geo.dispose(); mat.dispose(); tube.dispose(); tubeMat.dispose(); },
 	};
 
 }

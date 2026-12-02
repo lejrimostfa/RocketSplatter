@@ -21,6 +21,9 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 | Frost (1) | frozen 2 s, then slowed 3 s. A hit on ice counts double | ice, slippery, 25 s | on magma: steam, both gone |
 | Magma (2) | burns 5 s, the stain grows | a pool that paints the legs, 20 s | on ice: steam, both gone |
 | Bounce (3) | thrown along the ball's way, further when frozen | a pad that throws a body 2.8 m up, 25 s | |
+| Gravity (4) | gravity inverted 6 s: he falls to the ceiling and walks there head down. A second gravity ball turns him back at once | a column 20 s: gravity is inverted inside it, and a body that walks out of it falls back | |
+
+Gravity inverted is real in the simulation: the mover steps in a mirrored world (`sim/mirrorWorld.js`, `movement.js` invert) where the ceiling is the floor. The temple's halls are 22 to 44 m high, so there the ceiling is a level 8 m up. The corridor and the vestibule use their own.
 
 Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: marked on the map, silent puddle), soap (washes, exists in SPLAT!).
 
@@ -38,3 +41,5 @@ Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: mark
 - The rivals do not avoid magma or ice. They change ball at random.
 - Frost on water gives ice to slip on, not a raised bridge.
 - Balls do not bounce off a bounce pad.
+- The 8 m level a body stands on in the halls is not drawn. A rival on the ceiling was not checked by eye from the floor.
+- The rivals do not know they are head down: they walk and aim as on the floor.

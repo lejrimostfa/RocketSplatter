@@ -34,7 +34,7 @@ const WALK = 0.5; // share of a full stick a key gives without Shift: the walk (
 /** 1, 2 or 3 when that key was pressed this frame (top row or numpad), else 0. `hit` takes key codes. */
 export function elementEdge( hit ) {
 
-	for ( const n of [ 1, 2, 3 ] ) if ( hit( 'Digit' + n, 'Numpad' + n ) ) return n;
+	for ( const n of [ 1, 2, 3, 4 ] ) if ( hit( 'Digit' + n, 'Numpad' + n ) ) return n;
 	return 0;
 
 }
@@ -122,8 +122,10 @@ export function createInput( { element, sensitivity = 0.0022, onFreeMouse = null
 
 		if ( ! live() ) return;
 		// `zoom` under 1 slows the hand while sighting, like the narrower view.
-		s.yaw -= e.movementX * s.sensitivity * s.zoom;
-		s.pitch = Math.max( - 1.45, Math.min( 1.45, s.pitch - e.movementY * s.sensitivity * s.zoom ) );
+		// s.flip: the view is upside down (gravity inverted), so the mouse turns it the other way in the world.
+		const f = s.flip ? - 1 : 1;
+		s.yaw -= f * e.movementX * s.sensitivity * s.zoom;
+		s.pitch = Math.max( - 1.45, Math.min( 1.45, s.pitch - f * e.movementY * s.sensitivity * s.zoom ) );
 		if ( ! s.free ) return;
 		const r = element.getBoundingClientRect(), u = ( e.clientX - r.left ) / r.width, v = ( e.clientY - r.top ) / r.height;
 		const into = ( t ) => t < EDGE.band ? t / EDGE.band - 1 : t > 1 - EDGE.band ? ( t - 1 ) / EDGE.band + 1 : 0;

@@ -181,6 +181,7 @@ export function createRules( { bus, config = {} } ) {
 		// Paint damage: the status a player is under ('frozen', 'slowed', 'burning' or null) and the painted share of his body.
 		status: ( id ) => paint?.status( id ) ?? null,
 		bodyFraction: ( id ) => paint?.fraction( id ) ?? 0,
+		flipped: ( id ) => paint?.flipped( id ) ?? false,
 		penalize: ( id, n = 1 ) => { if ( state === 'live' ) points?.penalty( id, n ); },
 		startRound() {
 

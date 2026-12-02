@@ -7,6 +7,9 @@
 //           the first lasts, nor just after it.
 //   magma   burning: the stain grows for a few seconds. On ice it only thaws.
 //   bounce  thrown along the ball's way, further when frozen.
+//   gravity his gravity is inverted for a while: he falls to the ceiling.
+//           A second gravity ball turns him back at once. It is not a
+//           status: a body can be frozen or burn on the ceiling.
 // One status at a time. Frost puts a fire out, magma thaws ice.
 // Standing in magma paints the legs from the feet up (groundBurn, from
 // groundEffects.js). A step in water washes the shins and puts a fire out.
@@ -14,7 +17,7 @@
 // update() with its own clock, and `out` is its own elimination.
 // Deterministic for a given event stream.
 // Bus: listens to groundBurn, footstep, playerRespawned. Emits bodyChanged,
-// statusChanged, playerPushed (payloads in core/bus.js).
+// statusChanged, playerPushed, gravityChanged (payloads in core/bus.js).
 
 import { createBodyPaint, partAlong } from './bodyPaint.js';
 import { ELEMENTS } from './elements.js';
@@ -29,6 +32,7 @@ export const PAINT_DEFAULTS = {
 	push: 6.5, pushUp: 4, frozenPush: 1.8, // m/s a bounce ball gives along its way and up, times this on ice
 	scaldRise: 0.04, // standing in magma: m of leg painted per second, about 2 % of the body
 	washHeight: 0.45, // m of leg a step in water washes
+	flip: 6, // s a gravity ball inverts a body's gravity
 };
 
 /**
@@ -44,7 +48,7 @@ export function createPaint( { bus, cfg, players, out } ) {
 
 	const body = ( id ) => {
 
-		if ( ! bodies.has( id ) ) bodies.set( id, { paint: createBodyPaint(), status: null, until: 0, safeAt: 0, spot: null, tickAt: 0, by: null, scald: 0 } );
+		if ( ! bodies.has( id ) ) bodies.set( id, { paint: createBodyPaint(), status: null, until: 0, safeAt: 0, spot: null, tickAt: 0, by: null, scald: 0, flipUntil: 0 } );
 		return bodies.get( id );
 
 	};
@@ -58,12 +62,20 @@ export function createPaint( { bus, cfg, players, out } ) {
 
 	};
 
+	const setFlip = ( id, b, seconds ) => {
+
+		if ( ! ( seconds > 0 ) && ! ( b.flipUntil > 0 ) ) return;
+		b.flipUntil = seconds > 0 ? now + seconds : 0;
+		bus.emit( 'gravityChanged', { playerId: id, inverted: seconds > 0, seconds: Math.max( 0, seconds ), t: now } );
+
+	};
+
 	// Out when the threshold is reached. Returns true then.
 	function check( id, b, bodyPart = null ) {
 
 		const pl = players.get( id );
 		if ( ! pl || ! pl.alive || b.paint.fraction < P.threshold - 1e-9 ) return false;
-		setStatus( id, b, null );
+		setStatus( id, b, null ); setFlip( id, b, 0 );
 		out( pl, b.by, bodyPart );
 		return true;
 
@@ -96,7 +108,7 @@ export function createPaint( { bus, cfg, players, out } ) {
 		const b = bodies.get( id );
 		if ( ! b ) return;
 		b.paint.reset(); b.scald = 0; b.by = null; b.safeAt = 0; b.spot = null;
-		setStatus( id, b, null );
+		setStatus( id, b, null ); setFlip( id, b, 0 );
 		changed( id, b );
 
 	}
@@ -110,6 +122,8 @@ export function createPaint( { bus, cfg, players, out } ) {
 		status: ( id ) => bodies.get( id )?.status ?? null,
 		/** 0 to 1 of the body painted. */
 		fraction: ( id ) => bodies.get( id )?.paint.fraction ?? 0,
+		/** True while a gravity ball keeps this body's gravity inverted. */
+		flipped: ( id ) => ( bodies.get( id )?.flipUntil ?? 0 ) > 0,
 
 		/** A valid hit (rules.js judged it). e: the paintballImpact. */
 		hit( victim, e ) {
@@ -133,7 +147,8 @@ export function createPaint( { bus, cfg, players, out } ) {
 				if ( iced ) setStatus( id, b, null );
 				else { setStatus( id, b, 'burning', P.burn ); b.spot = { part: e.bodyPart, along, around, r: P.splatRadius }; b.tickAt = now + P.burnTick; }
 
-			} else if ( el === 'bounce' && e.velocity ) {
+			} else if ( el === 'gravity' ) setFlip( id, b, b.flipUntil > 0 ? 0 : P.flip );
+			else if ( el === 'bounce' && e.velocity ) {
 
 				const v = e.velocity, l = Math.hypot( v.x, v.z ) || 1, k = P.push * ( b.status === 'frozen' ? P.frozenPush : 1 );
 				bus.emit( 'playerPushed', { playerId: id, velocity: { x: v.x / l * k, y: P.pushUp, z: v.z / l * k }, byId: b.by, t: now } );
@@ -150,6 +165,7 @@ export function createPaint( { bus, cfg, players, out } ) {
 			now = t;
 			for ( const [ id, b ] of bodies ) {
 
+				if ( b.flipUntil > 0 && t >= b.flipUntil ) setFlip( id, b, 0 );
 				if ( ! b.status ) continue;
 				if ( b.status === 'burning' && t >= b.tickAt && t < b.until + 1e-9 ) {
 

@@ -7,7 +7,7 @@ describe( 'element surfaces', () => {
 
 	it( 'exist for every element ground name', () => {
 
-		for ( const el of Object.values( ELEMENTS ) ) expect( SURFACES[ el.ground ] ).toBeDefined();
+		for ( const el of Object.values( ELEMENTS ) ) if ( el.ground ) expect( SURFACES[ el.ground ] ).toBeDefined(); // gravity leaves the floor as it is
 		for ( const n of [ 'ice', 'magma', 'bouncePad' ] ) expect( SURFACES[ n ] ).toBeDefined();
 
 	} );

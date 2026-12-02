@@ -38,6 +38,7 @@
 //   holdFire( p )             true: this body may not fire now
 //   update( dt, live, t )     after the shots, before the balls fly. t: the clock of the shots
 //   lateUpdate( dt )          after the props move
+//   view( camera, dt )        after the camera is placed: a level may turn it
 //   paused( camera )          each display frame while paused or stepped
 //   warm( camera, ctx )       behind the curtain, after the shader compile
 // Event bus: none.
@@ -48,7 +49,7 @@ export const LEVELS = [
 	{ id: 'village', site: 'village', building: 'Building the street', beyond: 'village', outdoor: true, nets: false, rivals: 0, stature: 'child', keys: [ [ 'B', 'paint or soap' ] ], runtime: () => import( './runtime/village.js' ) },
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
 	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, teams: 'ffa', rules: { scoring: 'points', roundTime: 300 }, runtime: () => import( './runtime/supermarket.js' ) },
-	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, keys: [ [ '1 2 3', 'arm a frost, magma or bounce ball. Again: back to paint' ] ], runtime: () => import( './runtime/elements.js' ) },
+	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, keys: [ [ '1 2 3 4', 'arm a frost, magma, bounce or gravity ball. Again: back to paint' ] ], runtime: () => import( './runtime/elements.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };

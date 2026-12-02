@@ -3,7 +3,7 @@
 // the HUD (game/elementHud.js) and the picture, so a colour means the same
 // thing everywhere. Plain data, no three.js. Event bus: none.
 //
-//   key          1, 2, 3: the key that selects it
+//   key          1, 2, 3, 4: the key that selects it
 //   color        the ball, its splat and its HUD chip
 //   ground       the surface its patch gives the floor (core/surfaces.js)
 //   groundRadius m, the patch a ball leaves on a floor
@@ -14,14 +14,16 @@ export const ELEMENTS = {
 	frost: { key: 1, name: 'Frost', color: 0x49b6ff, ground: 'ice', groundRadius: 1.1, groundLife: 25, splat: 1.7 },
 	magma: { key: 2, name: 'Magma', color: 0xff4a1c, ground: 'magma', groundRadius: 0.9, groundLife: 20, splat: 1.7 },
 	bounce: { key: 3, name: 'Bounce', color: 0x52e06a, ground: 'bouncePad', groundRadius: 0.8, groundLife: 25, splat: 1.7 },
+	// Gravity: its patch does not change the floor. It inverts gravity in the column above it.
+	gravity: { key: 4, name: 'Gravity', color: 0x9a5cff, ground: null, groundRadius: 1.3, groundLife: 20, splat: 1.7 },
 };
 
 // The plain ball: paint and nothing else. It is what a marker fires unless a special ball is armed.
 export const PLAIN = { kind: 'paint', name: 'Paint', color: 0xff3fa4 };
 // Special balls a player carries when he comes in. They are rare: each one is a choice.
-export const START_STOCK = { frost: 2, magma: 2, bounce: 2 };
+export const START_STOCK = { frost: 2, magma: 2, bounce: 2, gravity: 2 };
 
 export const ELEMENT_KINDS = Object.keys( ELEMENTS );
 export const isElement = ( kind ) => kind in ELEMENTS;
-/** 1, 2, 3 -> 'frost', 'magma', 'bounce', else null. */
+/** 1, 2, 3, 4 -> 'frost', 'magma', 'bounce', 'gravity', else null. */
 export const elementOfKey = ( n ) => ELEMENT_KINDS.find( ( k ) => ELEMENTS[ k ].key === n ) ?? null;

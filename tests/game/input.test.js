@@ -132,7 +132,8 @@ describe( 'elementEdge', () => {
 	it( 'gives 0 when no element key is pressed', () => {
 
 		expect( elementEdge( keys() ) ).toBe( 0 );
-		expect( elementEdge( keys( 'KeyB', 'Digit4' ) ) ).toBe( 0 );
+		expect( elementEdge( keys( 'KeyB', 'Digit5' ) ) ).toBe( 0 );
+		expect( elementEdge( keys( 'Digit4' ) ) ).toBe( 4 );
 
 	} );
 
