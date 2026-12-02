@@ -32,6 +32,8 @@ The game opens on a title screen. Press 1, 2 or 3. While you read it, everything
 </tr>
 </table>
 
+**Supermarket** (key 5, `?supermarket`): the first of the living levels, as a blockout of simple blocks. You against two rivals among seven aisles of shelves, freezers and tills. Shoppers, staff and a cell come next: see `docs/levels-plan.md`.
+
 ## What makes it feel real
 
 <table>

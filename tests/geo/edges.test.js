@@ -11,8 +11,11 @@ import { buildColliders } from '../../src/game/field.js';
 import { ROUND } from '../../src/game/props.js';
 import { KINDS } from '../../src/game/villageProps.js';
 import { createMarkerModel } from '../../src/game/markerModel.js';
+import { BLOCKS } from '../../src/levels/kit.js';
 
 const radius = ( kind ) => ROUND[ kind ] ?? KINDS[ kind ]?.round;
+// A block of a living level (levels/kit.js) keeps its kit kind as `block`.
+const radiusOf = ( c ) => ( c.kind === 'block' ? BLOCKS[ c.block ]?.round : radius( c.kind ) );
 const seams = ( g, name = 'uv1', scale = [ 1, 1 ] ) => {
 
 	const a = g.attributes, uv = a[ name ].array.map( ( v, i ) => v * scale[ i % 2 ] );
@@ -21,17 +24,17 @@ const seams = ( g, name = 'uv1', scale = [ 1, 1 ] ) => {
 };
 
 const boxes = [];
-for ( const mode of [ 'match', 'range', 'village' ] ) for ( const c of buildColliders( mode ) ) {
+for ( const mode of [ 'match', 'range', 'village', 'supermarket' ] ) for ( const c of buildColliders( mode ) ) {
 
-	const r = radius( c.kind );
-	const key = `${ c.kind } ${ c.size?.join( 'x' ) }`;
+	const r = radiusOf( c );
+	const key = `${ c.block ?? c.kind } ${ c.size?.join( 'x' ) }`;
 	if ( r && ! boxes.some( ( b ) => b.key === key ) ) boxes.push( { key, size: c.size, r } );
 
 }
 
 describe( 'edges of the Infinitex boxes', () => {
 
-	it( 'finds the boxes of the three maps', () => expect( boxes.length ).toBeGreaterThan( 20 ) );
+	it( 'finds the boxes of the four maps', () => expect( boxes.length ).toBeGreaterThan( 20 ) );
 
 	it.each( boxes.map( ( b ) => [ b.key, b ] ) )( '%s: no bare corner, no long seam on top, nothing smeared', ( _, b ) => {
 

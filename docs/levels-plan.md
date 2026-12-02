@@ -1,6 +1,6 @@
 # Living levels: plan
 
-Status: 2026-12-02. Step 0 done (`src/levels/registry.js`, runtimes in `src/levels/runtime/`). Steps 1 and on not started.
+Status: 2026-12-02. Steps 0 and 1 done: the level registry, the block kit, the nav grid and the supermarket blockout (`?supermarket`, key 5). Steps 2 and on not started.
 
 ## Goal
 
@@ -141,7 +141,7 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 | Step | Content | Done when |
 |---|---|---|
 | 0 | Level registry, `main.js` and `field.js` on one code path | done 2026-12-02: the four modes give the same colliders, paint layers, bot paths and events after 6 s as before; tests pass |
-| 1 | Kit, builder, nav grid, supermarket blockout | a human and two bots fight in the aisles, bots route round shelves |
+| 1 | Kit, builder, nav grid, supermarket blockout | done 2026-12-02: in 40 s headless, two bots walk from the back down the aisles, round the shelves, and eliminate a player standing in the entrance |
 | 2 | Score mode, respawn, cell | hits score, a jailed player cannot, HUD shows scores and the cell timer |
 | 3 | Staff on the warden, catch to cell | staff chase the shooter they saw, bots flee them |
 | 4 | Crowd | 30 shoppers wander, panic on the first shot, run out or hide, calm down |
@@ -150,6 +150,15 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 | 7 | School, LA street, pitch, yacht, village | one level per step, each with its twist |
 
 Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one data file plus its twist.
+
+### Step 1 as built
+
+- `src/levels/kit.js`: block kinds (wall, glass front, pillar, shelf, till, freezer, pallet, deli) and `blockCollider`. Colliders have kind `block` and keep the kit kind as `block`.
+- `src/levels/navGrid.js`: the waypoint graph from the blocks. A grid through a point the level gives, at half the aisle pitch, so every aisle has nodes. About 380 nodes in the supermarket: graph and 50 routes in under 0.7 s.
+- `src/levels/blocks.js`: one rounded box and one paint layer per block. Shelves show rows of products in the shader.
+- `src/levels/supermarket/site.js`: 32 x 44 m, seven aisles, freezers, tills, deli. `src/levels/runtime/supermarket.js`: the tiled floor and the blocks.
+- Paint: 38 layers, 386 MB (the temple: 80 layers, 444 MB).
+- Not done yet: no roof and no indoor light (the sun comes in over the walls), the photographed sky shows grass below the horizon from above, no shoppers or staff.
 
 ## Risks
 

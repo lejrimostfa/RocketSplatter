@@ -1,0 +1,64 @@
+// The supermarket as a site (game/field.js registerSite): a flat tiled
+// floor, the blocks of the shop and the spawns. No three.js.
+// X across the shop, Z along it. The entrance and the tills are south
+// (+Z), where the local player starts looking north (-Z). The rivals start
+// at the back, by the deli counter.
+//
+//   z  21.7  south wall, a glass front in its middle
+//      14..21 entrance hall: two pallets of offers, two pillars
+//      12..14 five tills, across the shop
+//      0..8 and -12..-4  seven aisles of shelves, two runs each, a cross aisle between
+//      east   three freezer islands
+//      -20   the deli counter along the back wall
+//  -21.7  north wall
+// Aisles are 2.2 m wide, on a 3.4 m pitch. The nav grid (levels/navGrid.js)
+// takes half that pitch through an aisle's middle, so each aisle has nodes.
+// Event bus: none.
+
+import { blockCollider, row, wallsRound } from '../kit.js';
+import { createGridNav } from '../navGrid.js';
+
+export const BOUNDS = { halfX: 16, halfZ: 22 };
+const PITCH = 3.4, SHELF = { w: 1.2, run: 8 };
+const FIRST = - 12; // x of the westmost run of shelves
+const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
+
+export const LAYOUT = [
+	...wallsRound( 'wall', { ...BOUNDS, skip: [ 's' ] } ),
+	// South: wall, glass front 8 m wide, wall.
+	{ id: 'wallSW', kind: 'wall', x: - 10, z: 21.85, w: 12, d: 0.3 },
+	{ id: 'front', kind: 'glassFront', x: 0, z: 21.9, w: 8, d: 0.2 },
+	{ id: 'wallSE', kind: 'wall', x: 10, z: 21.85, w: 12, d: 0.3 },
+	// Seven aisles, two runs each.
+	...row( { id: 'shelfN', kind: 'shelf', x: FIRST, z: - 8, w: SHELF.w, d: SHELF.run }, 7, PITCH, 0 ),
+	...row( { id: 'shelfS', kind: 'shelf', x: FIRST, z: 4, w: SHELF.w, d: SHELF.run }, 7, PITCH, 0 ),
+	// Freezer islands, east.
+	...row( { id: 'freezer', kind: 'freezer', x: 12.6, z: - 9, w: 1.4, d: 4 }, 3, 0, 6 ),
+	// The deli counter along the back.
+	{ id: 'deli', kind: 'deli', x: - 2, z: - 19.6, w: 16, d: 1 },
+	// Tills: a desk each, across the front.
+	...row( { id: 'till', kind: 'till', x: - 10, z: 13, w: 0.7, d: 2 }, 5, 4.4, 0 ),
+	// The entrance hall.
+	{ id: 'palletW', kind: 'pallet', x: - 9, z: 17.5, w: 1.2, d: 1.0, yaw: 0.3 },
+	{ id: 'palletE', kind: 'pallet', x: 8.5, z: 18, w: 1.2, d: 1.0, yaw: - 0.2 },
+	{ id: 'pillarW', kind: 'pillar', x: - 5, z: 17, w: 0.6, d: 0.6 },
+	{ id: 'pillarE', kind: 'pillar', x: 5, z: 17, w: 0.6, d: 0.6 },
+];
+
+export const SPAWNS = {
+	home: [ { x: 0, z: 19.5, yaw: 0 } ],
+	away: [ { x: - 11, z: - 16.5, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI } ],
+};
+
+const UP = { x: 0, y: 1, z: 0 };
+
+export const SITE = {
+	bounds: BOUNDS,
+	groundHeight: () => 0,
+	groundSurface: () => 'stone',
+	groundAt: () => ( { y: 0, normal: UP, surface: 'stone' } ),
+	laneAmount: () => 1, // no grass
+	colliders: () => LAYOUT.map( ( o ) => blockCollider( o, 0 ) ),
+	spawns: SPAWNS,
+	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 } } ),
+};

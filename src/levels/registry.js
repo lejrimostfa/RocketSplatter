@@ -42,6 +42,7 @@ export const LEVELS = [
 	{ id: 'range', site: 'field', layout: 'range', building: 'Building the field', beyond: 'field', outdoor: true, nets: true, rivals: 0, pods: Infinity, runtime: () => import( './runtime/range.js' ) },
 	{ id: 'village', site: 'village', building: 'Building the street', beyond: 'village', outdoor: true, nets: false, rivals: 0, stature: 'child', keys: [ [ 'B', 'paint or soap' ] ], runtime: () => import( './runtime/village.js' ) },
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
+	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, runtime: () => import( './runtime/supermarket.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };

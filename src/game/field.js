@@ -12,6 +12,7 @@
 import * as village from './village.js';
 import * as temple from './temple.js';
 import { propCollider } from './propColliders.js';
+import { LEVEL_SITES } from '../levels/sites.js';
 
 // The bounds of the place in use: the field's by default. A site may give
 // its own (registerSite). Ground, grass and the paint layers read it.
@@ -47,6 +48,8 @@ const SITES = {
 	village: { groundHeight: village.groundHeight, groundSurface: village.groundSurface, laneAmount: village.bareAmount, colliders: village.buildVillageColliders, spawns: { home: [ village.VILLAGE_SPAWN ], away: [] } },
 	// In the temple: stone everywhere. Its floor is flat between its steps: no slope across a step's edge.
 	temple: { groundHeight: temple.groundHeight, groundSurface: temple.groundSurface, groundAt: temple.groundAt, laneAmount: () => 1, colliders: temple.buildTempleColliders, spawns: temple.TEMPLE_SPAWNS, nav: temple.createTempleNav },
+	// The block levels (levels/sites.js).
+	...LEVEL_SITES,
 };
 
 /** Adds a site that useSite( name ) can choose (levels/*). */

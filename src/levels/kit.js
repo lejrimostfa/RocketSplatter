@@ -1,0 +1,58 @@
+// The block kit of the living levels: each kind of block as data, and a
+// block of a level layout to its collider (sim/contracts.js). No three.js:
+// the simulation, the bots and the tests read the same blocks as
+// levels/blocks.js, which draws them.
+//
+// A layout entry: { id, kind, x, z, w, d, h?, yaw? }
+//   w across X and d along Z before the yaw, h the height (else the kind's).
+// A kind:
+//   h          default height, m
+//   surface    core/surfaces.js key: how a ball breaks, a step sounds
+//   vaultable  low enough to vault (under the vault's 1.25 m)
+//   walkable   its top can be stood on
+//   color      blockout colour
+//   look       how blocks.js dresses it: 'plain', 'shelf' (rows of products), 'glass'
+//   round      edge radius, m (geo/roundedAtlasBox.js)
+//   texel      metres per texel of its paint layer, cap its largest side in texels
+// Colliders get kind 'block' and keep the kit kind as `block`.
+// Event bus: none.
+
+export const BLOCKS = {
+	wall: { h: 3.5, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 1024 },
+	glassFront: { h: 3.5, surface: 'glass', color: '#9fb8c4', look: 'glass', round: 0.01, texel: 0.02, cap: 1024 },
+	pillar: { h: 3.5, surface: 'concrete', color: '#bdb8ad', look: 'plain', round: 0.03, texel: 0.01, cap: 512 },
+	shelf: { h: 1.8, surface: 'plastic', color: '#c4c8cc', look: 'shelf', round: 0.02, texel: 0.012, cap: 1024 },
+	till: { h: 0.9, surface: 'plastic', color: '#3d4a5c', look: 'plain', round: 0.03, texel: 0.006, cap: 512, vaultable: true, walkable: true },
+	freezer: { h: 0.9, surface: 'glass', color: '#e8ecef', look: 'glass', round: 0.04, texel: 0.008, cap: 1024, vaultable: true, walkable: true },
+	pallet: { h: 1.2, surface: 'plywood', color: '#b08a5a', look: 'plain', round: 0.02, texel: 0.006, cap: 512, vaultable: true, walkable: true },
+	deli: { h: 1.15, surface: 'glass', color: '#d9dde0', look: 'glass', round: 0.03, texel: 0.012, cap: 1024, vaultable: true },
+};
+
+/** The collider of one layout entry, standing on the ground at `y`. */
+export function blockCollider( o, y = 0 ) {
+
+	const k = BLOCKS[ o.kind ];
+	if ( ! k ) throw new Error( `kit: unknown block kind ${ o.kind } (${ o.id })` );
+	const h = o.h ?? k.h;
+	return {
+		id: o.id, kind: 'block', block: o.kind, type: 'box',
+		center: { x: o.x, y: y + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: o.yaw ?? 0,
+		size: [ o.w, h, o.d ], surface: k.surface, vaultable: !! k.vaultable, walkable: !! k.walkable,
+	};
+
+}
+
+/** Rows of blocks: `n` copies of `o`, the i-th moved by ( dx * i, dz * i ), ids suffixed by i. */
+export const row = ( o, n, dx, dz ) => Array.from( { length: n }, ( _, i ) => ( { ...o, id: `${ o.id }${ i }`, x: o.x + dx * i, z: o.z + dz * i } ) );
+
+/** Four walls round a rectangle, inside it, `t` thick. `skip`: sides left out ('n', 's', 'e', 'w'). */
+export function wallsRound( id, { halfX, halfZ, t = 0.3, kind = 'wall', skip = [] } ) {
+
+	const out = [];
+	if ( ! skip.includes( 'n' ) ) out.push( { id: `${ id }N`, kind, x: 0, z: - halfZ + t / 2, w: 2 * halfX, d: t } );
+	if ( ! skip.includes( 's' ) ) out.push( { id: `${ id }S`, kind, x: 0, z: halfZ - t / 2, w: 2 * halfX, d: t } );
+	if ( ! skip.includes( 'w' ) ) out.push( { id: `${ id }W`, kind, x: - halfX + t / 2, z: 0, w: t, d: 2 * halfZ - 2 * t } );
+	if ( ! skip.includes( 'e' ) ) out.push( { id: `${ id }E`, kind, x: halfX - t / 2, z: 0, w: t, d: 2 * halfZ - 2 * t } );
+	return out;
+
+}
