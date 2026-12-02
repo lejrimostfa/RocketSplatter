@@ -164,6 +164,7 @@ export function createRules( { bus, config = {} } ) {
 		isJailed: ( id ) => points?.isJailed( id ) ?? false,
 		jail: ( id, seconds, byId ) => ( state === 'live' ? points?.jail( id, time, seconds, byId ) ?? false : false ),
 		scores: () => points?.scores() ?? {},
+		penalize: ( id, n = 1 ) => { if ( state === 'live' ) points?.penalty( id, n ); },
 		startRound() {
 
 			revive();

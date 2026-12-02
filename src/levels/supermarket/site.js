@@ -72,6 +72,8 @@ const CREW = [
 // Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
 export const ZONES = {
 	staff: CREW,
+	// Shoppers (levels/crowd.js): they run out by the front door or the emergency exit at the back, east.
+	crowd: { count: 30, kind: 'shopper', exits: [ { x: 0, z: 20.5 }, { x: 14.5, z: - 20.5 } ] },
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },

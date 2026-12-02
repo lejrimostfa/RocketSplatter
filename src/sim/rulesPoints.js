@@ -64,6 +64,15 @@ export function createPoints( { bus, cfg, players } ) {
 
 		},
 
+		/** A point off (a civilian hit). A score may go below zero. */
+		penalty( id, n = 1 ) {
+
+			if ( ! players.has( id ) ) return;
+			scores.set( id, ( scores.get( id ) ?? 0 ) - n );
+			bus.emit( 'scoreUpdated', { playerId: id, score: scores.get( id ), scores: all() } );
+
+		},
+
 		/** Sends a player to the cell. Out already, or there already: nothing. */
 		jail( id, t, seconds = P.cellTime, byId = null ) {
 

@@ -162,6 +162,28 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 
 		},
 
+		/**
+		 * Every staff member goes after `shooterId` at once (a civilian was hit):
+		 * he takes him as his target and searches from where he stands now.
+		 */
+		alarm( shooterId ) {
+
+			const p = players.find( ( q ) => q.id === shooterId );
+			if ( ! p || ! inFight( p ) ) return;
+			lastShot.set( p.id, time );
+			const at = { x: p.mover.state.pos.x, y: p.mover.state.pos.y, z: p.mover.state.pos.z };
+			for ( const m of members ) {
+
+				const s = m.brain.state;
+				m.target = p;
+				if ( s.mode === 'alert' || s.mode === 'scold' ) continue;
+				Object.assign( s, { mode: 'search', since: time, point: at, lastSeen: at, look: null, notice: Math.max( s.notice, 0.6 ) } );
+				bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: p.id, type: 'alarm' } );
+
+			}
+
+		},
+
 		/** A new round: everyone back on his round, nobody wanted. */
 		reset() {
 

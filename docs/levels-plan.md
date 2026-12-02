@@ -1,6 +1,6 @@
 # Living levels: plan
 
-Status: 2026-12-02. Steps 0 to 3 done: the level registry, the block kit, the nav grid, the supermarket blockout (`?supermarket`, key 5), its points mode with respawn and cell, and its staff who catch shooters. Steps 4 and on not started.
+Status: 2026-12-02. Steps 0 to 4 done: the level registry, the block kit, the nav grid, the supermarket blockout (`?supermarket`, key 5), its points mode with respawn and cell, its staff who catch shooters, and its shoppers who panic. Steps 5 and on not started.
 
 ## Goal
 
@@ -144,7 +144,7 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 | 1 | Kit, builder, nav grid, supermarket blockout | done 2026-12-02: in 40 s headless, two bots walk from the back down the aisles, round the shelves, and eliminate a player standing in the entrance |
 | 2 | Score mode, respawn, cell | done 2026-12-02: in 60 s headless a rival scored 2, both victims came back; a player sent to the cell stood in it, could not fire, came out by its door after 5 s |
 | 3 | Staff on the warden, catch to cell | done 2026-12-02: in 90 s headless the staff caught bots and sent them to the cell, a chased bot ran; a player firing in front of the guard was caught in 3 s |
-| 4 | Crowd | 30 shoppers wander, panic on the first shot, run out or hide, calm down |
+| 4 | Crowd | done 2026-12-02: 30 shoppers wander; 3.5 s after shots into a shelf 17 flee and 10 hide; in 15 s most are out; a shopper hit costs a point and sets the three staff on the shooter |
 | 5 | Breakable products | shots burst products, debris falls and rests, floor gets splats |
 | 6 | Play test by the user, tuning | numbers from a real session |
 | 7 | School, LA street, pitch, yacht, village | one level per step, each with its twist |
@@ -176,6 +176,14 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - A bot chased by an alert staff member within 10 m sprints to the spot farthest from him, round the shelves, and holds its fire.
 - The supermarket has three: the security guard (front), the floor manager (cross aisle, east lane, back), the clerk (back aisle, behind the freezers).
 - Not done: the staff hold their hands as if on an invisible marker (the paintball body's pose). They are not hit targets for points.
+
+### Step 4 as built
+
+- `src/levels/crowd.js`, pure: civilians walk node to node on the nav graph, so never through a block. A shot within 20 m, a ball breaking within 6 m, or a frightened neighbour within 4 m (after 0.3 to 1 s) panics them. About two in three run to the exit farthest from the noise, down a distance map per exit; the others go down one distance map to every node beside a tall block, and crouch there. After 20 s of quiet the hidden stand up and the runners walk back in. Pushes keep them apart, with a step to the right so two who meet head on pass. 0.01 ms per update for 30.
+- `src/levels/crowdView.js`: block people, a rounded body and a head, two instanced meshes. A hit tints the shirt toward the paint.
+- `src/levels/life.js`: staff and crowd from the site's zones, one call from `main.js`. Each civilian is one hit capsule in the world. A ball that breaks on one: `civilianHit`, a point off (`rules.penalize`), and every staff member searches for the shooter (`staff.alarm`).
+- The supermarket: 30 shoppers, the front door and an emergency exit at the back, east.
+- Not done: no sound for the crowd (screams), no paint layer on a civilian.
 
 ## Risks
 
