@@ -57,6 +57,25 @@ describe( 'the village folk', () => {
 
 	} );
 
+	it( 'has the lady in green phone the mayor from her first stop when the child is on the road', () => {
+
+		const lady = byId( createFolkBrains( { world } ), 'socialite' );
+		const kid = child( - 0.6, - 8.5 );
+		let call = null;
+		// She walks to (2.6, -7.0) in about 5 s, then stands 8 s facing the road.
+		for ( let i = 0; i < 14 * 30 && ! call; i ++ ) {
+
+			const o = lady.think( 1 / 30, { child: i > 7 * 30 ? kid : null } );
+			call = o.sounds[ 0 ] ?? null;
+			if ( call ) expect( o.clip ).toBe( 'Phone' );
+
+		}
+
+		expect( call ).not.toBe( null );
+		expect( lady.state.pos.z ).toBeCloseTo( - 7.0, 1 );
+
+	} );
+
 	it( 'brings the mayor over when the neighbour sees the child at his car', () => {
 
 		const brains = createFolkBrains( { world } );

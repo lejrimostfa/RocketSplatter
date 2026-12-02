@@ -7,6 +7,9 @@
 //              neighbour's door, to the mayor's gate, down the pavement, home.
 //   kid        kicks his ball at the north wall, all day. No eyes.
 //   jogger     runs the west lane, end to end. No eyes.
+//   socialite  a lady in a green satin dress, heels and sunglasses, a leather bag
+//              in her right hand and her phone in her left. She walks the
+//              mayor's pavement and stops twice to phone. A witness: she phones him.
 //   dog        the mayor's German shepherd, in his garden behind the hedge.
 //              Seeing the child, it barks.
 // A call is a sound at the child's place (ai/folk.js); splat.js hands it to
@@ -51,6 +54,16 @@ export const FOLK = {
 	jogger: {
 		name: 'The jogger', height: 1.70, speed: 3.0, gait: 'Run',
 		route: [ { x: - 2.4, z: - 12.8, wait: 1.5, face: SOUTH }, { x: - 2.4, z: 12.8, wait: 1.5, face: NORTH } ],
+	},
+	socialite: {
+		name: 'The lady in green', height: 1.78, speed: 1.2, idle: 'Phone', sight: { sightRange: 7, fovDeg: 100 }, call: { ...SHOUT, clip: 'Phone' },
+		// The mayor's pavement, 0.4 m east of his line, stopping where he does not.
+		route: [
+			{ x: 2.6, z: - 12.6, wait: 2, face: SOUTH }, { x: 2.6, z: - 7.0, wait: 8, face: WEST }, { x: 2.6, z: 5.0, wait: 6, face: WEST },
+			{ x: 2.5, z: 12.6, wait: 2, face: NORTH },
+		],
+		lines: { call: [ 'Mayor? Darling, there is a child all over your car.', 'Oh my God. A kid is painting the mayor\'s car.', 'Hello? Yes, the mayor, please. It is urgent.' ] },
+		carry: 'socialite',
 	},
 	dog: {
 		name: 'The dog', height: 0.9, speed: 1.1, eyeHeight: 0.62, pace: { walk: 1.1, run: 4 },
@@ -99,6 +112,37 @@ export function createFolkBrains( { world, rng } ) {
 			sight: f.sight ?? null, call: f.call ?? null, lines: f.lines ?? null, eyeHeight: f.eyeHeight ?? f.height * 0.93, rng } );
 
 	} );
+
+}
+
+/** What the lady holds: a cognac leather bag in her right hand, her phone in her left. */
+function socialiteCarry() {
+
+	const leather = new THREE.MeshStandardNodeMaterial( { color: 0x5e2f14, roughness: 0.38 } );
+	const dark = new THREE.MeshStandardNodeMaterial( { color: 0x3a1a0a, roughness: 0.45 } );
+	const gold = new THREE.MeshStandardNodeMaterial( { color: 0xd8b25a, roughness: 0.25, metalness: 1 } );
+	const bag = new THREE.Group();
+	bag.name = 'bag';
+	const add = ( geo, mat, x, y, z ) => { const m = new THREE.Mesh( geo, mat ); m.position.set( x, y, z ); m.castShadow = true; bag.add( m ); return m; };
+	// The origin is the top of the handle, in her hand. The bag's length runs fore and aft.
+	// A handbag, narrower at the top than at the base, with a flap and a gold clasp.
+	const body = new THREE.BoxGeometry( 0.1, 0.19, 0.28, 1, 2, 1 ), pos = body.attributes.position;
+	for ( let i = 0; i < pos.count; i ++ ) if ( pos.getY( i ) > 0 ) { pos.setZ( i, pos.getZ( i ) * 0.78 ); pos.setX( i, pos.getX( i ) * 0.8 ); }
+	body.computeVertexNormals();
+	add( body, leather, 0, - 0.185, 0 );
+	add( new THREE.BoxGeometry( 0.086, 0.06, 0.222 ), dark, 0, - 0.12, 0 ).rotation.z = 0.02;
+	add( new THREE.BoxGeometry( 0.012, 0.022, 0.034 ), gold, 0.047, - 0.148, 0 );
+	const handle = add( new THREE.TorusGeometry( 0.065, 0.008, 8, 16, Math.PI ), dark, 0, - 0.09, 0 );
+	handle.rotation.y = Math.PI / 2;
+	const phone = new THREE.Group();
+	phone.name = 'phone';
+	const handset = new THREE.Mesh( new THREE.BoxGeometry( 0.009, 0.15, 0.072 ), new THREE.MeshStandardNodeMaterial( { color: 0x101012, roughness: 0.2, metalness: 0.4 } ) );
+	handset.castShadow = true;
+	phone.add( handset );
+	return [
+		{ bone: 'RightHand', object: bag, offset: [ 0, - 0.03, 0 ], hang: true },
+		{ bone: 'LeftHand', object: phone, offset: [ 0, - 0.07, 0 ] },
+	];
 
 }
 
@@ -162,7 +206,8 @@ export function createVillageFolk( { scene, world, gltfs = {}, rng } ) {
 	for ( const b of brains ) {
 
 		const g = gltfs[ b.id ];
-		if ( g && scene ) bodies.set( b.id, createFolkBody( { scene, gltf: g, height: FOLK[ b.id ].height, pace: FOLK[ b.id ].pace } ) );
+		const carry = FOLK[ b.id ].carry === 'socialite' ? socialiteCarry() : [];
+		if ( g && scene ) bodies.set( b.id, createFolkBody( { scene, gltf: g, height: FOLK[ b.id ].height, pace: FOLK[ b.id ].pace, carry } ) );
 
 	}
 

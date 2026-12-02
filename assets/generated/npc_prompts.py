@@ -50,6 +50,11 @@ NPCS = {
         "Realistic adult proportions, man in his mid twenties, lanky, 1.82 m, short black curly hair. A plain "
         "green polo shirt, a dark grey work apron with a front pocket, black work trousers, black safety "
         "trainers. "),
+    "socialite": (1.78, "biped", "a glamorous fashion model on a sunny street, in a modern realistic crime-game style",
+        "Realistic adult proportions, woman in her late twenties, curvy hourglass figure, tall, 1.78 m with her heels, "
+        "long glossy dark brown hair in loose waves over her shoulders, tanned skin, red lipstick, large expensive "
+        "black designer sunglasses on her face. A fitted knee-length emerald green satin dress with thin straps, "
+        "gold hoop earrings, a thin gold bracelet, nude patent leather stiletto high heels. "),
     "dog": (0.65, "dog", "a guard dog, an adult German shepherd",
         "Realistic proportions, a large adult German shepherd, 0.65 m at the shoulder, classic black and tan "
         "coat, black saddle and muzzle, upright ears, a plain brown leather collar. "),

@@ -26,6 +26,10 @@ NPCS = {
     "jogger": [],
     "shopper": [("Pick", "Pick")],
     "clerk": [("Pick", "Pick")],
+    # She phones at her stops. Her walk is the rig's: the library's Confident
+    # Strut (bought, kept in meshy/02_animate) throws the arms forward and the
+    # knee through the dress on this body.
+    "socialite": [("Phone", "Phone_Conversation")],
 }
 
 
@@ -89,6 +93,47 @@ def align_hips(act, ref):
             k.handle_right.y += d
 
 
+# Geometry Meshy made by mistake. The socialite's mesh has a third arm on her
+# left shoulder, straight out in front of her chest (from the side views).
+# Cutting it leaves a hole, pushing it in leaves spikes. She stands in a
+# symmetric A-pose, so her left half is rebuilt as the mirror of her right
+# (Blender's symmetrize, -X to +X), its weights moved to the Left bones.
+MIRROR = {"socialite"}
+
+
+def mirror_left(m, name):
+    if name not in MIRROR:
+        return
+    for o in m["objects"]:
+        if o.type != "MESH" or not any(md.type == "ARMATURE" for md in o.modifiers):
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = o
+        o.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.symmetrize(direction="NEGATIVE_X", threshold=0.0005)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        # Symmetrize copies the weights as they are: the new left half follows
+        # the Right bones. Each of its weights moves to the other side's bone.
+        groups = {g.name: g.index for g in o.vertex_groups}
+        flip = {}
+        for n, i in groups.items():
+            for a_, b_ in (("Left", "Right"), ("Right", "Left")):
+                if n.startswith(a_) and b_ + n[len(a_):] in groups:
+                    flip[i] = groups[b_ + n[len(a_):]]
+        W = o.matrix_world
+        for v in o.data.vertices:
+            if (W @ v.co).x <= 0.0005:
+                continue
+            ws = [(g.group, g.weight) for g in v.groups]
+            for gi, _ in ws:
+                o.vertex_groups[gi].remove([v.index])
+            for gi, w in ws:
+                o.vertex_groups[flip.get(gi, gi)].add([v.index], w, "ADD")
+        print("MIRROR", name, o.name, len(o.data.vertices), "vertices")
+
+
 def export_one(name):
     A = f"{G}/{name}"
     rig = f"{A}/meshy/01_rig"
@@ -96,6 +141,7 @@ def export_one(name):
     run = glob.glob(f"{rig}/running_glb_url__*withSkin.glb")[0]
     anim = sorted(glob.glob(f"{A}/meshy/02_animate/animation_glb_url__*.glb"))
     m = post_import(anim[0] if anim else walk, collection=name)
+    mirror_left(m, name)
     clips = {}
     meshy = dict(m["clips"])
     clips["Walk"] = next(iter(load_clips(walk).values()))
@@ -105,7 +151,8 @@ def export_one(name):
         clips["Call"] = bark_from(clips["Idle"], m["armature"])
     else:
         meshes = [o for o in m["objects"] if o.type == "MESH"]
-        fix_shoulder_weights(m["armature"], meshes)
+        if name not in MIRROR:  # its heuristic tore the mirrored dress
+            fix_shoulder_weights(m["armature"], meshes)
         clips["Idle"] = idle_clip(m["armature"], name=f"{name}_Idle")
         for game, key in NPCS[name]:
             act = by_name(meshy, key)

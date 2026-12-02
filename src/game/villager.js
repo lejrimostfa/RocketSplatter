@@ -27,6 +27,7 @@ const FADE = 0.3;
 const LOOKING = new Set( [ 'suspicious', 'check', 'search' ] );
 
 const cache = new Map();
+const _q = new THREE.Quaternion();
 
 /** Loads a GLB once per URL. @returns {Promise<{ scene, animations }>} */
 export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/mayor.glb` ) {
@@ -148,8 +149,11 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
  * @param {object} o.gltf      from loadVillager( url )
  * @param {number} o.height    standing height in metres (a dog: its length is set by its height)
  * @param {{walk:number, run:number}} [o.pace]  m/s the Walk and Run clips are made for
+ * @param {Array<{bone:string, object:THREE.Object3D, offset:number[], hang?:boolean}>} [o.carry]  things
+ *        held: each is set at its hand bone plus offset (metres, in the body's frame, Idle pose) and rides
+ *        on the bone. hang: it turns with the body only, so a bag held by its handle hangs straight down.
  */
-export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE, run: RUN_PACE } } ) {
+export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE, run: RUN_PACE }, carry = [] } ) {
 
 	const root = new THREE.Group();
 	const { model } = buildModel( gltf, height );
@@ -164,6 +168,20 @@ export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE,
 	root.updateMatrixWorld( true );
 	const posed = new THREE.Box3().setFromObject( model, true );
 	model.position.y -= posed.min.y - root.position.y;
+	// Held things: placed upright by the hand in the Idle pose, then carried by the bone.
+	const hanging = carry.filter( ( c ) => c.hang ).map( ( c ) => c.object );
+	root.updateMatrixWorld( true );
+	for ( const c of carry ) {
+
+		const bone = model.getObjectByName( c.bone );
+		if ( ! bone ) continue;
+		const at = bone.getWorldPosition( new THREE.Vector3() ).add( new THREE.Vector3( ...c.offset ) );
+		c.object.position.copy( at );
+		root.add( c.object );
+		root.updateMatrixWorld( true );
+		bone.attach( c.object );
+
+	}
 
 	return {
 		root,
@@ -176,6 +194,12 @@ export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE,
 			if ( a ) a.timeScale = clip === 'Walk' ? THREE.MathUtils.clamp( speed / pace.walk, 0.5, 1.6 )
 				: clip === 'Run' ? THREE.MathUtils.clamp( speed / pace.run, 0.7, 1.8 ) : 1;
 			mixer.update( dt );
+			if ( hanging.length ) {
+
+				root.updateMatrixWorld( true );
+				for ( const o of hanging ) o.quaternion.copy( o.parent.getWorldQuaternion( _q ).invert() ).multiply( root.quaternion );
+
+			}
 
 		},
 		dispose() { mixer.stopAllAction(); root.removeFromParent(); },
