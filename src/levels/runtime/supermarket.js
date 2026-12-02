@@ -11,8 +11,9 @@
 // propBroken { colliderId, point, kind: 'products', count }.
 
 import * as THREE from 'three/webgpu';
-import { float, abs, fract, max, smoothstep } from 'three/tsl';
-import { AISLES, CEILING } from '../supermarket/site.js';
+import { float, vec3, abs, fract, max, mix, step, smoothstep } from 'three/tsl';
+import { valueNoise } from 'infinitex/src/core/hash.js';
+import { AISLES, BUILDING, CEILING } from '../supermarket/site.js';
 import { createBlocks } from '../blocks.js';
 import { createProducts, packRGB } from '../products.js';
 import { createProductsView } from '../productsView.js';
@@ -42,7 +43,11 @@ export function createRuntime() {
 				finish( m, p ) {
 
 					const f = abs( fract( p.div( TILE ) ).sub( 0.5 ) ), joint = smoothstep( 0.485, 0.495, max( f.x, f.y ) );
-					m.colorNode = m.colorNode.mul( joint.mul( - 0.35 ).add( 1 ) );
+					// Outside the building: asphalt, dark and rough, no tiles. p is world ( x, z ).
+					const out = max( step( BUILDING.halfX, abs( p.x ) ), step( BUILDING.halfZ, abs( p.y ) ) );
+					const asphalt = vec3( 0.045, 0.045, 0.05 ).mul( valueNoise( p.mul( 14 ) ).mul( 0.5 ).add( 0.75 ) ).mul( valueNoise( p.mul( 0.6 ) ).mul( 0.3 ).add( 0.85 ) );
+					m.colorNode = mix( m.colorNode.mul( joint.mul( - 0.35 ).add( 1 ) ), asphalt, out );
+					m.roughnessNode = mix( m.roughnessNode, float( 0.92 ), out );
 
 				},
 			} };

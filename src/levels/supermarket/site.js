@@ -23,34 +23,61 @@
 // east of it (game/main.js, sim/rulesPoints.js).
 // Aisles are 2.2 m wide, on a 3.4 m pitch. The nav grid (levels/navGrid.js)
 // takes half that pitch through an aisle's middle, so each aisle has nodes.
+// Outside, inside a fence 48 x 76 m (docs/levels-plan.md, Routes):
+//   south  the car park: two rows of cars, nose to the shop. A prone body
+//          passes under a car. The entrance is a door in the glass front.
+//   north  the delivery yard: a truck, containers, pallets. Two doors: the
+//          staff corridor's and the storage's.
+//   sides  an alley each, from the car park to the yard. A window gives on
+//          each: the corridor's, west, and the toilets', east.
 // Event bus: none.
 
-import { blockCollider, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
+import { blockCollider, car, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
 import { createGridNav } from '../navGrid.js';
 
-export const BOUNDS = { halfX: 20, halfZ: 22 };
-const SHOP = { halfX: 16 }; // the shop floor; the corridor and the rooms are between it and the outer walls
-const door = ( at ) => ( { at, width: 1.4, kind: 'door' } ), win = ( at ) => ( { at, width: 1.6, kind: 'window' } );
-const INSIDE = [ - BOUNDS.halfZ + 0.3, BOUNDS.halfZ - 0.3 ];
+export const BOUNDS = { halfX: 24, halfZ: 38 }; // the fence
+export const BUILDING = { halfX: 20, halfZ: 22 };
+const SHOP = { halfX: 16 }; // the shop floor; the corridor and the rooms are between it and the building's walls
+const door = ( at, width = 1.4 ) => ( { at, width, kind: 'door' } ), win = ( at ) => ( { at, width: 1.6, kind: 'window' } );
+const INSIDE = [ - BUILDING.halfZ + 0.3, BUILDING.halfZ - 0.3 ];
 // The east rooms: the walls across them, and the lane left free along the shop's wall (a nav column).
-const ROOMS = { walls: [ - 6, 6 ], lane: 16.9, x0: SHOP.halfX + 0.15, x1: BOUNDS.halfX - 0.3 };
+const ROOMS = { walls: [ - 6, 6 ], lane: 16.9, x0: SHOP.halfX + 0.15, x1: BUILDING.halfX - 0.3 };
+// The doors to the outside: the entrance, the corridor's back door, the storage's. Each on a nav column.
+const OUT = { entrance: - 0.1, corridor: - 17.1, storage: ROOMS.lane, wallZ: BUILDING.halfZ - 0.15 };
+// The car park: cars every 3.4 m, between the nav's columns, in two rows.
+const PARK = { rows: [ 27.2, 34 ], first: - 20.5, pitch: 3.4, empty: [ [ 6 ], [ 2, 6, 9 ] ] };
 const PITCH = 3.4, SHELF = { w: 1.2, run: 8 };
 const FIRST = - 12; // x of the westmost run of shelves
 const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
 // Skylights over the 2nd, 4th and 6th aisles. The slabs between them, as [ x from, x to ].
 const SKY = [ 1, 3, 5 ].map( ( k ) => AISLE_X + k * PITCH ), SKY_HALF = 0.8;
-const ROOF = [ - BOUNDS.halfX, ...SKY.flatMap( ( x ) => [ x - SKY_HALF, x + SKY_HALF ] ), BOUNDS.halfX ].reduce( ( out, x, i, all ) => ( i % 2 ? [ ...out, [ all[ i - 1 ], x ] ] : out ), [] );
+const ROOF = [ - BUILDING.halfX, ...SKY.flatMap( ( x ) => [ x - SKY_HALF, x + SKY_HALF ] ), BUILDING.halfX ].reduce( ( out, x, i, all ) => ( i % 2 ? [ ...out, [ all[ i - 1 ], x ] ] : out ), [] );
 export const CEILING = 3.5;
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
 export const AISLES = { sky: SKY, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
 
 export const LAYOUT = [
-	...wallsRound( 'wall', { ...BOUNDS, skip: [ 's' ] } ),
-	// South: wall, glass front 8 m wide, wall.
-	{ id: 'wallSW', kind: 'wall', x: - 12, z: 21.85, w: 16, d: 0.3 },
-	{ id: 'front', kind: 'glassFront', x: 0, z: 21.9, w: 8, d: 0.2 },
-	{ id: 'wallSE', kind: 'wall', x: 12, z: 21.85, w: 16, d: 0.3 },
+	// The building's four walls. South: a glass front with the entrance. North: the two back doors.
+	// West and east: a window each, on the alleys.
+	...wallAlong( 'front', 'x', OUT.wallZ, - BUILDING.halfX, BUILDING.halfX, [ door( OUT.entrance, 2.6 ) ], 0.3, 'glassFront' ),
+	...wallAlong( 'back', 'x', - OUT.wallZ, - BUILDING.halfX, BUILDING.halfX, [ door( OUT.corridor ), door( OUT.storage ) ] ),
+	...wallAlong( 'wallW', 'z', - BUILDING.halfX + 0.15, ...INSIDE, [ win( - 8 ) ] ),
+	...wallAlong( 'wallE', 'z', BUILDING.halfX - 0.15, ...INSIDE, [ win( - 1.8 ) ] ),
+	// The fence round the lot.
+	...wallsRound( 'fence', { ...BOUNDS, kind: 'fence' } ),
+	// The car park.
+	...PARK.rows.flatMap( ( z, r ) => Array.from( { length: 13 }, ( _, k ) => k ).filter( ( k ) => ! PARK.empty[ r ].includes( k ) ).flatMap( ( k ) => car( `car${ r }_${ k }`, PARK.first + k * PARK.pitch, z, k * 3 + r ) ) ),
+	// The delivery yard.
+	{ id: 'truck', kind: 'truck', x: 8.4, z: - 32.3, w: 8, d: 2.5, at: 1.0, h: 2.4 },
+	...row( { id: 'truckW', kind: 'wheel', x: 5.2, z: - 33.3, w: 0.9, d: 0.3, h: 1.0 }, 2, 6.4, 0 ),
+	...row( { id: 'truckV', kind: 'wheel', x: 5.2, z: - 31.3, w: 0.9, d: 0.3, h: 1.0 }, 2, 6.4, 0 ),
+	{ id: 'containerA', kind: 'container', x: - 6.9, z: - 29, w: 6, d: 2.4 },
+	{ id: 'containerB', kind: 'container', x: - 13.7, z: - 35.6, w: 6, d: 2.4, color: '#2f5d7a' },
+	{ id: 'palletY1', kind: 'pallet', x: - 17, z: - 28.6, w: 1.2, d: 1.0, yaw: 0.2 },
+	{ id: 'palletY2', kind: 'pallet', x: 1, z: - 25.4, w: 1.2, d: 1.0 },
+	{ id: 'palletY3', kind: 'pallet', x: 13.6, z: - 26, w: 1.2, d: 1.0, yaw: - 0.3 },
+	{ id: 'palletY4', kind: 'pallet', x: 0.2, z: - 35.6, w: 1.2, d: 1.0 },
 	// The shop's side walls, with their doors and windows.
 	...wallAlong( 'sideW', 'z', - SHOP.halfX, ...INSIDE, [ door( - 13.6 ), door( - 1.7 ), win( 5.1 ), door( 10.2 ) ] ),
 	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), door( 3.4 ), door( 15.3 ) ] ),
@@ -76,15 +103,16 @@ export const LAYOUT = [
 	{ id: 'pillarW', kind: 'pillar', x: - 5, z: 17, w: 0.6, d: 0.6 },
 	{ id: 'pillarE', kind: 'pillar', x: 5, z: 17, w: 0.6, d: 0.6 },
 	// The stock room: the cell. Two walls close the corner.
-	{ id: 'cellE', kind: 'wall', x: CELL.x1 + 0.1, z: ( - BOUNDS.halfZ + CELL.z1 ) / 2, w: 0.2, d: CELL.z1 + BOUNDS.halfZ },
+	{ id: 'cellE', kind: 'wall', x: CELL.x1 + 0.1, z: ( - BUILDING.halfZ + CELL.z1 ) / 2, w: 0.2, d: CELL.z1 + BUILDING.halfZ },
 	// The roof, on the walls, in four slabs: three skylights 1.6 m wide run the length of the shop, each over an aisle.
-	...ROOF.map( ( [ x0, x1 ], i ) => ( { id: `roof${ i }`, kind: 'roof', x: ( x0 + x1 ) / 2, z: 0, w: x1 - x0, d: 2 * BOUNDS.halfZ, at: CEILING } ) ),
+	...ROOF.map( ( [ x0, x1 ], i ) => ( { id: `roof${ i }`, kind: 'roof', x: ( x0 + x1 ) / 2, z: 0, w: x1 - x0, d: 2 * BUILDING.halfZ, at: CEILING } ) ),
 	{ id: 'cellS', kind: 'wall', x: ( - SHOP.halfX + CELL.x1 + 0.2 ) / 2, z: CELL.z1 + 0.1, w: CELL.x1 + 0.2 + SHOP.halfX, d: 0.2 },
 ];
 
 export const SPAWNS = {
 	home: [ { x: 0, z: 19.5, yaw: 0 } ],
-	away: [ { x: - 9.5, z: - 16, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI } ],
+	// The first two are the rivals' starts. A respawn takes the one farthest from the others, outdoors too.
+	away: [ { x: - 9.5, z: - 16, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI }, { x: 12, z: 30.6, yaw: 0 }, { x: - 12, z: - 25.5, yaw: Math.PI }, { x: - 22.2, z: 6.8, yaw: 0 } ],
 };
 
 // The staff (levels/staff.js) and their rounds. yaw 0 looks north (-Z), - PI / 2 east, PI south.
@@ -102,8 +130,8 @@ const CREW = [
 // Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
 export const ZONES = {
 	staff: CREW,
-	// Shoppers (levels/crowd.js): they run out by the front door or the emergency exit at the back, east.
-	crowd: { count: 30, kind: 'shopper', exits: [ { x: 0, z: 20.5 }, { x: 14.5, z: - 20.5 } ] },
+	// Shoppers (levels/crowd.js): they run out to the car park by the entrance, or to the yard by the storage's door.
+	crowd: { count: 30, kind: 'shopper', exits: [ { x: OUT.entrance, z: 23.8 }, { x: OUT.storage, z: - 23.8 } ] },
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },
@@ -111,15 +139,19 @@ export const ZONES = {
 };
 
 const UP = { x: 0, y: 1, z: 0 };
+/** True outside the building: asphalt, the sky, a coarser nav grid. */
+export const outdoors = ( x, z ) => Math.abs( x ) > BUILDING.halfX || Math.abs( z ) > BUILDING.halfZ;
 
 export const SITE = {
 	bounds: BOUNDS,
 	groundHeight: () => 0,
-	groundSurface: () => 'stone',
-	groundAt: () => ( { y: 0, normal: UP, surface: 'stone' } ),
+	groundSurface: ( x, z ) => ( outdoors( x, z ) ? 'concrete' : 'stone' ),
+	groundAt: ( x, z ) => ( { y: 0, normal: UP, surface: outdoors( x, z ) ? 'concrete' : 'stone' } ),
 	laneAmount: () => 1, // no grass
 	colliders: () => LAYOUT.map( ( o ) => blockCollider( o, 0 ) ),
 	spawns: SPAWNS,
 	zones: ZONES,
-	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 } } ),
+	// Outdoors one grid point in two; a node in each door to the outside, which stands between two rows.
+	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 }, coarse: outdoors,
+		portals: [ { x: OUT.entrance, z: OUT.wallZ }, { x: OUT.corridor, z: - OUT.wallZ }, { x: OUT.storage, z: - OUT.wallZ } ] } ),
 };

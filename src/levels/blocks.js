@@ -49,7 +49,7 @@ export function createBlocks( { scene, painter, colliders } ) {
 		// A block with paint: false (a roof) has no layer: a ball breaks on it and leaves nothing.
 		const layer = k.paint === false ? null : painter.createLayer( { name: c.id, geometry: box.geometry, ...atlasSize( box.metres, k.texel, k.cap ) } );
 		const m = new THREE.MeshPhysicalNodeMaterial();
-		const base = vec3( ...new THREE.Color( k.color ).toArray() ).mul( valueNoise( uv( 1 ).mul( 3 ).add( seed * 7.3 ) ).mul( 0.16 ).add( 0.92 ) );
+		const base = vec3( ...new THREE.Color( c.color ?? k.color ).toArray() ).mul( valueNoise( uv( 1 ).mul( 3 ).add( seed * 7.3 ) ).mul( 0.16 ).add( 0.92 ) );
 		m.colorNode = k.look === 'shelf' ? shelfColor( base, h, c.lift ) : base;
 		m.roughnessNode = float( k.look === 'glass' ? 0.1 : 0.7 );
 		m.metalnessNode = float( 0 );

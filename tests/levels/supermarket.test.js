@@ -4,7 +4,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { useSite, buildColliders, groundAt, SPAWNS, siteNav, FIELD } from '../../src/game/field.js';
 import { createWorld } from '../../src/sim/world.js';
-import { LAYOUT, BOUNDS, ZONES } from '../../src/levels/supermarket/site.js';
+import { LAYOUT, BOUNDS, ZONES, outdoors } from '../../src/levels/supermarket/site.js';
 import { BLOCKS } from '../../src/levels/kit.js';
 import { createBus } from '../../src/core/bus.js';
 import { createMover } from '../../src/sim/movement.js';
@@ -44,7 +44,7 @@ describe( 'supermarket', () => {
 
 		// The three pieces of a run of shelves touch each other: a run counts as one.
 		const run = ( c ) => ( c.block === 'shelf' || c.block === 'shelfTop' ? c.id.slice( 0, - 1 ) : c.id );
-		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition' ].includes( c.block ) && c.yaw === 0 );
+		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition', 'fence', 'wheel' ].includes( c.block ) && c.yaw === 0 );
 		for ( const a of free ) for ( const b of free ) {
 
 			if ( run( a ) === run( b ) ) continue;
@@ -172,6 +172,48 @@ describe( 'supermarket', () => {
 			expect( ( mover.state.pos.x - x ) * dir, `window at ${ x }` ).toBeGreaterThan( 0.5 );
 
 		}
+
+	} );
+
+	it( 'has an outside: a car park, a yard and two alleys, with routes right round the building', () => {
+
+		expect( colliders.filter( ( c ) => c.block === 'car' ).length ).toBeGreaterThan( 18 );
+		const walk = ( from, to, key ) => {
+
+			let at = from, hops = 0;
+			const seen = [];
+			while ( hops < 120 ) { const t = nav.route( at, to, key ); if ( ! t.waypoint ) break; at = { x: t.x, z: t.z }; seen.push( at ); hops ++; }
+			return { ok: hops < 120 && nav.walkable( at, to ), seen };
+
+		};
+		const park = { x: 1.6, z: 30.6 }, yard = { x: - 1.8, z: - 25.5 }, shop = { x: - 0.1, z: 17 };
+		// Out by the entrance, and out to the yard.
+		expect( walk( shop, park, 'a' ).ok ).toBe( true );
+		expect( walk( shop, yard, 'b' ).ok ).toBe( true );
+		// From the car park to the yard by an alley, never coming inside.
+		for ( const [ side, via ] of [ [ 'west', { x: - 22.2, z: 0 } ], [ 'east', { x: 22, z: 0 } ] ] ) {
+
+			const a = walk( park, via, side + '1' ), b = walk( via, yard, side + '2' );
+			expect( a.ok && b.ok, side ).toBe( true );
+			expect( [ ...a.seen, ...b.seen ].every( ( p ) => outdoors( p.x, p.z ) ), side ).toBe( true );
+
+		}
+
+	} );
+
+	it( 'lets a prone body pass under a parked car, and no other', () => {
+
+		const bus = createBus(), c = colliders.find( ( k ) => k.block === 'car' );
+		expect( nav.walkable( { x: c.center.x - 1.6, z: c.center.z }, { x: c.center.x + 1.6, z: c.center.z } ) ).toBe( false );
+		const cross = ( posture ) => {
+
+			const mover = createMover( { id: `c${ posture }`, bus, world, start: { pos: { x: c.center.x - 1.7, y: 0, z: c.center.z }, yaw: - Math.PI / 2 } } );
+			for ( let t = 0; t < 12; t += 1 / 60 ) mover.step( 1 / 60, { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: posture === 'crouch', prone: posture === 'prone', lean: 0, slide: false, vault: false } );
+			return mover.state.pos.x;
+
+		};
+		expect( cross( 'prone' ) ).toBeGreaterThan( c.center.x + 1.2 );
+		expect( cross( 'crouch' ) ).toBeLessThan( c.center.x - 0.8 );
 
 	} );
 

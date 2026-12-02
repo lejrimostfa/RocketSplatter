@@ -139,7 +139,9 @@ export function createWaypointNav( { world, nodes, links, isWall = () => true, i
 	// The nodes on their floor, and every shortest way between them (Floyd-Warshall).
 	const N = nodes.map( ( n ) => ( { ...n, y: supportY( n.x, n.z, ( n.level ?? 0 ) + P.stepUp ) } ) );
 	const index = new Map( N.map( ( n, i ) => [ n.id, i ] ) );
-	const D = N.map( () => N.map( () => Infinity ) ), next = N.map( () => N.map( () => - 1 ) );
+	// Flat typed tables: the same sums as nested arrays, several times faster on a big graph (a block level's grid).
+	const n = N.length, table = new Float64Array( n * n ).fill( Infinity ), hop = new Int32Array( n * n ).fill( - 1 );
+	const D = Array.from( { length: n }, ( _, i ) => table.subarray( i * n, ( i + 1 ) * n ) ), next = Array.from( { length: n }, ( _, i ) => hop.subarray( i * n, ( i + 1 ) * n ) );
 	N.forEach( ( _, i ) => { D[ i ][ i ] = 0; next[ i ][ i ] = i; } );
 	for ( const [ a, b ] of links ) {
 
@@ -150,9 +152,17 @@ export function createWaypointNav( { world, nodes, links, isWall = () => true, i
 
 	}
 
-	for ( let k = 0; k < N.length; k ++ ) for ( let i = 0; i < N.length; i ++ ) for ( let j = 0; j < N.length; j ++ ) {
+	for ( let k = 0; k < n; k ++ ) {
 
-		if ( D[ i ][ k ] + D[ k ][ j ] < D[ i ][ j ] - 1e-9 ) { D[ i ][ j ] = D[ i ][ k ] + D[ k ][ j ]; next[ i ][ j ] = next[ i ][ k ]; }
+		const Dk = D[ k ];
+		for ( let i = 0; i < n; i ++ ) {
+
+			const ik = D[ i ][ k ];
+			if ( ik === Infinity ) continue; // nothing goes through k from i
+			const Di = D[ i ], Ni = next[ i ], via = Ni[ k ];
+			for ( let j = 0; j < n; j ++ ) if ( ik + Dk[ j ] < Di[ j ] - 1e-9 ) { Di[ j ] = ik + Dk[ j ]; Ni[ j ] = via; }
+
+		}
 
 	}
 

@@ -204,6 +204,9 @@ Built:
 - The staff cannot see or catch a player lying in a bay: the top of the bay hides him.
 - Walls with openings (`kit.js` `wallAlong`): a door is a gap under a lintel, a window adds a sill 1 m high that a body vaults with Space, both ways. The nav refuses a window, so the bots, the staff and the shoppers never go through one.
 - Two ways round the shop, behind its side walls. The level is now 40 x 44 m. West: the staff corridor, three doors and a window. East: the front office, the toilets with five stalls, and the storage, in a row with a door from one to the next, three doors and a window to the shop. Doors stand on rows of the nav grid: routes, staff rounds and shoppers go through them (462 nodes, graph built in 0.8 s).
+- The outside, inside a fence 48 x 76 m. South, the car park: 23 cars in two rows, each 0.5 m off the ground on four wheels, so a prone body passes under (`kit.js` `car`). The entrance is a door in the glass front. North, the delivery yard: a truck a crouched body passes under, two containers, pallets, and two back doors (the staff corridor's, the storage's). An alley on each side joins the car park to the yard, with a window on each (the corridor's, the toilets'). Asphalt outdoors, tiles indoors.
+- Nav for the bigger level (`navGrid.js`): outdoors one grid point in two, with longer links; a node in each outer door, which stands between two rows. 603 nodes. The all-pairs table of `ai/waypoints.js` is now flat typed arrays with the same sums.
+- Paint: 145 layers, 435 MB, after lowering the resolution of cars, fence and small pieces (583 MB before).
 - Fixed on the way: once it was quiet, a shopper still running frightened those who had calmed down, and the panic started again with no noise. Fear now spreads only while the noise is recent.
 
 ### The rule
@@ -241,7 +244,7 @@ So the hidden routes are the answer to the staff: they never crawl, never climb.
 
 ### The supermarket, extended
 
-Bounds grow from 32 x 44 m to about 56 x 70 m.
+Bounds grew from 32 x 44 m to 48 x 76 m.
 
 - South: the car park, three rows of cars. Under the cars, between them, or along the wall.
 - North: the depot, with pallets and a loading door into the back corridor.
@@ -269,7 +272,7 @@ Bounds grow from 32 x 44 m to about 56 x 70 m.
 1. Roof and indoor light: done.
 2. Crawl bays and the push through full shelves: done.
 3. Windows, doors, the corridor and the toilets: done. No window gives outside yet: there is no outside.
-4. The outside: car park, depot, larger ground. Paint memory grows: the ground layer covers four times the area, so its texel goes from 3 to 5 cm unless it is split in two.
+4. The outside: done. The ground's paint layer now covers 48 x 76 m at 4 to 5 cm a texel.
 5. Ducts, ladders, grilles.
 6. Bots on hidden routes, staff waiting at exits.
 
