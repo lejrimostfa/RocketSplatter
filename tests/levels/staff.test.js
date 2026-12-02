@@ -98,6 +98,33 @@ describe( 'staff', () => {
 
 	} );
 
+	it( 'cannot see or catch a wanted player who lies in a crawl bay, even standing at its mouth', () => {
+
+		const { staff, rules, shooter, fire } = setup();
+		const bay = colliders.find( ( c ) => c.block === 'shelfTop' && ! c.bay.full ), guard = staff.members[ 0 ];
+		const PRONE = { ...STILL, prone: true };
+		shooter.mover.teleport( { x: bay.center.x, y: 0, z: bay.center.z }, 0 );
+		for ( let t = 0; t < 2; t += 1 / 30 ) shooter.mover.step( 1 / 30, PRONE );
+		expect( shooter.mover.state.posture ).toBe( 'prone' );
+		// The guard stands in the aisle, 0.6 m from the bay's east mouth, facing it. The player just fired.
+		guard.player.mover.teleport( { x: bay.center.x + bay.half.x + 0.6, y: 0, z: bay.center.z }, Math.PI / 2 );
+		guard.brain.state.yaw = Math.PI / 2;
+		fire( shooter );
+		let saw = false;
+		for ( let t = 0; t < 6; t += 1 / 30 ) {
+
+			shooter.mover.step( 1 / 30, PRONE );
+			staff.update( 1 / 30, true );
+			rules.update( 1 / 30 );
+			saw ||= guard.brain.state.mode === 'alert';
+
+		}
+
+		expect( saw ).toBe( false );
+		expect( rules.isJailed( shooter.id ) ).toBe( false );
+
+	} );
+
 	it( 'turns on whoever hits him with a ball', () => {
 
 		const { bus, staff, quiet } = setup();

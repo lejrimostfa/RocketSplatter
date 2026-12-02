@@ -196,7 +196,12 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 
 ## Routes: several ways from A to B (user, 2026-12-02)
 
-Every level must offer several ways between two points, of different kinds. Not built yet. This is the design.
+Every level must offer several ways between two points, of different kinds. Built so far (2026-12-02): the roof with its light, and the crawl bays. The rest is the design.
+
+Built:
+- The roof (`kit.js` `roof`, `at`: a block's underside above the floor): four slabs at 3.5 m, three skylights 1.6 m wide over the 2nd, 4th and 6th aisles. No paint layer, no cover for the bots. Under it: a glowing strip over each other aisle and one ambient fill (`runtime/supermarket.js`). No real light per strip.
+- Crawl bays (`kit.js` `shelfRun`): each of the 14 runs of shelves is two shelves and a `shelfTop`, a walkable layer that leaves 0.54 m free (the runs are 2.2 m tall, above a standing eye, with five shelves). A prone body crosses the run there; a crouched one, the bots, the staff and the shoppers do not. They alternate north and south of the runs' middle. One in two is full: packs stand on the floor in both mouths, and a crawling body pushes them out of its way (`products.shove`). The HUD's own hint ("Hold C: lie down to crawl under") shows in front of one.
+- The staff cannot see or catch a player lying in a bay: the top of the bay hides him.
 
 ### The rule
 
@@ -258,8 +263,8 @@ Bounds grow from 32 x 44 m to about 56 x 70 m.
 
 ### Cost and order
 
-1. Roof and indoor light (wanted anyway).
-2. Crawl bays and the push through full shelves: small, reuses step 5.
+1. Roof and indoor light: done.
+2. Crawl bays and the push through full shelves: done.
 3. Windows, doors, the corridor and the toilets: kit pieces and layout.
 4. The outside: car park, depot, larger ground. Paint memory grows: the ground layer covers four times the area, so its texel goes from 3 to 5 cm unless it is split in two.
 5. Ducts, ladders, grilles.

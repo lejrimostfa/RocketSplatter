@@ -1,9 +1,15 @@
 // The goods on a level's shelves, as data, and what a ball does to them.
 // No three.js: levels/productsView.js draws them, the runtime wires them.
 //
-// Every block of kind `shelf` (kit.js) carries packs on its two long faces:
-// a kick plate, four shelves, packs of seeded widths, heights and colours,
-// standing 1 cm proud of the face. A pack is `shelf`, `loose` or `rest`.
+// Every block whose kind has `goods` (kit.js: a shelf, the top of a crawl
+// bay) carries packs on its two long faces: a kick plate, five shelves,
+// packs of seeded widths, heights and colours, standing 1 cm proud of the
+// face. A pack is `shelf`, `loose` or `rest`.
+// A crawl bay that is `full` has packs standing on the floor in both its
+// mouths, as tall as its neighbours' first shelf: from the aisle it looks
+// like a shelf. They are flagged `bay`.
+//   shove( pos, dir, rng )  a body crawls there: the bay packs within
+//            `shoveReach` are pushed along its way
 //   burst( colliderId, point, normal, rng )  a ball broke on a shelf: the packs
 //            within `reach` of the point fall off, pushed out of the face
 //   step( dt )  loose packs fly, spin, bounce on the floor and come to rest.
@@ -12,10 +18,13 @@
 // landings, and the runtime stamps a splat of the pack's colour there.
 // Event bus: none.
 
+import { BLOCKS } from './kit.js';
+
 export const PRODUCTS_DEFAULTS = {
-	kick: 0.12, pitch: 0.42, rows: 4, board: 0.03, depth: 0.22, proud: 0.01,
+	kick: 0.12, pitch: 0.42, rows: 5, board: 0.03, depth: 0.22, proud: 0.01,
 	width: [ 0.12, 0.26 ], tall: [ 0.5, 0.85 ], // pack width (m) and height (share of a row)
 	reach: 0.24, // m from the impact: the packs that fall
+	shoveReach: 0.5, shovePush: [ 1.0, 2.2 ], // m round a crawling body, and m/s along its way
 	push: [ 0.8, 2.4 ], lift: [ 0.3, 1.6 ], scatter: 0.9, spin: 9, // m/s out of the face and up, along it, rad/s
 	gravity: 9.81, restitution: 0.3, friction: 0.6, settle: 0.25, // m/s under which a pack on the floor stops
 	spill: 0.35, // share of packs that leave a splat where they land
@@ -36,29 +45,34 @@ export function packRGB( k ) {
 export function createProducts( { colliders, rng, params = {} } ) {
 
 	const P = { ...PRODUCTS_DEFAULTS, ...params };
-	const packs = [], byShelf = new Map();
+	const packs = [], byShelf = new Map(), inBays = [];
 	for ( const c of colliders ) {
 
-		if ( c.block !== 'shelf' ) continue;
+		if ( ! BLOCKS[ c.block ]?.goods ) continue;
 		const list = [];
-		const cos = Math.cos( c.yaw ), sin = Math.sin( c.yaw ), floor = c.center.y - c.half.y;
+		// under: the block's underside. floor: the floor the run stands on (a bay's top hangs `lift` above it).
+		const cos = Math.cos( c.yaw ), sin = Math.sin( c.yaw ), under = c.center.y - c.half.y, floor = under - ( c.lift ?? 0 );
 		// Local (x across, z along) to world.
 		const world = ( lx, lz ) => ( { x: c.center.x + lx * cos + lz * sin, z: c.center.z - lx * sin + lz * cos } );
 		for ( const side of [ - 1, 1 ] ) for ( let row = 0; row < P.rows; row ++ ) {
 
-			const width = lerp( P.width, rng() ), base = floor + P.kick + row * P.pitch + P.board;
+			// Row -1: the packs standing in a full bay, from the floor to the height of a first shelf's packs.
+			const inBay = row === 0 && c.bay?.full;
+			const width = lerp( P.width, rng() ), base = inBay ? floor : floor + P.kick + row * P.pitch + P.board;
+			if ( ! inBay && base < under - 1e-6 ) continue; // this row is in the crawl bay
 			for ( let z = - c.half.z + 0.05; z + width < c.half.z - 0.05; z += width ) {
 
-				const h = ( P.pitch - P.board ) * lerp( P.tall, rng() ), w = width * 0.88;
+				const h = ( P.pitch - P.board ) * lerp( P.tall, rng() ) + ( inBay ? P.kick + P.board : 0 ), w = width * 0.88;
 				const lx = side * ( c.half.x - P.depth / 2 + P.proud ), at = world( lx, z + width / 2 );
 				const pack = {
 					id: packs.length, shelf: c.id, side, x: at.x, y: base + h / 2, z: at.z, yaw: c.yaw,
-					size: [ P.depth, h, w ], hue: rng(), label: rng() < 0.5, state: 'shelf',
+					size: [ P.depth, h, w ], hue: rng(), label: rng() < 0.5, state: 'shelf', bay: !! inBay,
 					vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, since: 0, landed: false,
 					normal: { x: side * cos, z: - side * sin },
 				};
 				pack.home = { x: pack.x, y: pack.y, z: pack.z, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, state: 'shelf', landed: false };
 				packs.push( pack ); list.push( pack );
+				if ( inBay ) inBays.push( pack );
 
 			}
 
@@ -107,6 +121,28 @@ export function createProducts( { colliders, rng, params = {} } ) {
 			}
 
 			while ( loose.length > P.maxLoose ) layDown( loose.shift() );
+			return out;
+
+		},
+
+		/**
+		 * A body crawls at `pos` along `dir` (unit, in plan): the bay packs within
+		 * shoveReach are pushed along its way, off the floor a little. Returns them.
+		 */
+		shove( pos, dir, rng ) {
+
+			const out = [];
+			for ( const p of inBays ) {
+
+				if ( p.state !== 'shelf' || Math.hypot( p.x - pos.x, p.z - pos.z ) > P.shoveReach ) continue;
+				const push = lerp( P.shovePush, rng() ), side = ( rng() - 0.5 ) * 0.8;
+				p.vx = dir.x * push - dir.z * side; p.vz = dir.z * push + dir.x * side; p.vy = 0.4 + rng() * 0.8;
+				p.wx = ( rng() - 0.5 ) * P.spin; p.wy = ( rng() - 0.5 ) * P.spin; p.wz = ( rng() - 0.5 ) * P.spin;
+				p.state = 'loose'; p.since = time;
+				loose.push( p ); out.push( p );
+
+			}
+
 			return out;
 
 		},

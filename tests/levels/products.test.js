@@ -10,7 +10,9 @@ import { createProducts } from '../../src/levels/products.js';
 useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
 useSite( 'field' );
-const shelves = colliders.filter( ( c ) => c.block === 'shelf' );
+// The long pieces of the runs of shelves (a run is two shelves and the top of a crawl bay).
+const shelves = colliders.filter( ( c ) => c.block === 'shelf' && c.half.z > 2 );
+const bays = colliders.filter( ( c ) => c.block === 'shelfTop' );
 const make = ( o = {} ) => createProducts( { colliders, rng: mulberry32( 17 ), ...o } );
 const fall = ( products, seconds, rng = mulberry32( 2 ) ) => { const spills = []; for ( let t = 0; t < seconds; t += 1 / 60 ) spills.push( ...products.step( 1 / 60, rng ) ); return spills; };
 
@@ -20,6 +22,15 @@ describe( 'products', () => {
 
 		const { packs } = make();
 		expect( packs.length ).toBeGreaterThan( 3000 );
+		// Nothing stands in an empty crawl bay; in a full one, packs stand on the floor in both mouths.
+		for ( const c of bays ) {
+
+			const low = packs.filter( ( p ) => p.shelf === c.id && p.y < 0.54 );
+			if ( ! c.bay.full ) { expect( low, c.id ).toHaveLength( 0 ); continue; }
+			expect( low.length, c.id ).toBeGreaterThanOrEqual( 8 );
+			expect( low.every( ( p ) => p.bay && Math.abs( p.y - p.size[ 1 ] / 2 ) < 1e-9 && p.y + p.size[ 1 ] / 2 < 0.54 ) ).toBe( true );
+
+		}
 		for ( const c of shelves ) {
 
 			const mine = packs.filter( ( p ) => p.shelf === c.id );
@@ -72,6 +83,20 @@ describe( 'products', () => {
 		expect( products.loose ).toBe( 0 );
 		expect( products.packs.every( ( p ) => p.state === 'shelf' ) ).toBe( true );
 		expect( products.packs.every( ( p ) => p.x === p.home.x && p.y === p.home.y && p.z === p.home.z ) ).toBe( true );
+
+	} );
+
+	it( 'lets a crawling body push the goods of a full bay along its way, and only those', () => {
+
+		const products = make(), c = bays.find( ( b ) => b.bay.full ), rng = mulberry32( 3 );
+		const mouth = { x: c.center.x - c.half.x, z: c.center.z }, east = { x: 1, z: 0 };
+		const pushed = products.shove( mouth, east, rng );
+		expect( pushed.length ).toBeGreaterThanOrEqual( 3 );
+		expect( pushed.every( ( p ) => p.bay && p.side === - 1 && p.vx > 0 ) ).toBe( true );
+		// Beside a plain shelf nothing moves.
+		expect( products.shove( { x: shelves[ 0 ].center.x - shelves[ 0 ].half.x, z: shelves[ 0 ].center.z }, east, rng ) ).toEqual( [] );
+		fall( products, 3 );
+		expect( pushed.every( ( p ) => p.state === 'rest' ) ).toBe( true );
 
 	} );
 

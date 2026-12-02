@@ -1,12 +1,18 @@
 // The supermarket's runtime (levels/registry.js): its tiled floor, its
 // blocks (levels/blocks.js) and the goods on its shelves, which a ball
-// knocks off (levels/products.js, productsView.js). Its site is
+// knocks off and a crawling body pushes out of a crawl bay
+// (levels/products.js, productsView.js). Under its roof the light comes
+// from the skylights and from ceiling lights: a strip over each aisle, and
+// one even fill for the lot (real lights per strip would cost too much).
+// Its site is
 // levels/supermarket/site.js; its staff and shoppers come through
 // levels/life.js. Hooks: see levels/registry.js.
 // Bus: listens to paintballImpact (a ball broke on a shelf) and emits
 // propBroken { colliderId, point, kind: 'products', count }.
 
+import * as THREE from 'three/webgpu';
 import { float, abs, fract, max, smoothstep } from 'three/tsl';
+import { AISLES, CEILING } from '../supermarket/site.js';
 import { createBlocks } from '../blocks.js';
 import { createProducts, packRGB } from '../products.js';
 import { createProductsView } from '../productsView.js';
@@ -17,11 +23,14 @@ const FLOOR = { family: 'stone', mode: 'concrete', intent: 'polished pale floor 
 const TILE = 0.6;
 // A pack that spills leaves a small splat of its colour on the floor.
 const SPILL = { speed: 30, scale: 0.45 };
+// The ceiling lights: what the strips look like, and the fill they stand for.
+const LAMPS = { color: 0xfff3e0, glow: 2.2, fill: 0.55, width: 0.25, length: 18 };
 
 export function createRuntime() {
 
 	const rng = mulberry32( 61 );
-	let products = null, view = null, marks = null, seed = 1;
+	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null;
+	const ahead = { x: 0, z: 0 }, way = { x: 0, z: 0 };
 	const hex = ( k ) => packRGB( k ).reduce( ( n, v ) => n * 256 + Math.round( Math.min( 1, v ) * 255 ), 0 );
 
 	return {
@@ -43,14 +52,21 @@ export function createRuntime() {
 		props( { scene, painter, colliders, props } ) {
 
 			Object.assign( props.paintables, createBlocks( { scene, painter, colliders } ).paintables );
+			// A strip light under the roof over each aisle that has no skylight, and the fill.
+			const lamp = new THREE.MeshStandardNodeMaterial( { color: 0x202020, emissive: LAMPS.color, emissiveIntensity: LAMPS.glow } );
+			const strip = new THREE.BoxGeometry( LAMPS.width, 0.06, LAMPS.length );
+			for ( const x of AISLES.lit ) for ( const z of [ - 10, 10 ] ) { const m = new THREE.Mesh( strip, lamp ); m.position.set( x, CEILING - 0.05, z ); m.name = 'lamp'; scene.add( m ); }
+			const fill = new THREE.AmbientLight( LAMPS.color, LAMPS.fill );
+			fill.name = 'ceilingFill';
+			scene.add( fill );
 			products = createProducts( { colliders, rng: mulberry32( 17 ) } );
 			view = createProductsView( { scene, products } );
 
 		},
 
-		players( { bus, marks: m } ) {
+		players( { bus: b, marks: m, players } ) {
 
-			marks = m;
+			marks = m; bodies = players; bus = b;
 			bus.on( 'paintballImpact', ( e ) => {
 
 				if ( e.outcome !== 'break' || ! e.colliderId ) return;
@@ -65,6 +81,18 @@ export function createRuntime() {
 		newRound() { products.reset(); view.update( true ); },
 
 		update( dt ) {
+
+			// A prone body pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead.
+			for ( const p of bodies ) {
+
+				const s = p.mover.state;
+				if ( s.posture !== 'prone' || ! ( s.speed > 0.1 ) ) continue;
+				way.x = s.vel.x / s.speed; way.z = s.vel.z / s.speed;
+				ahead.x = s.pos.x + way.x * 0.5; ahead.z = s.pos.z + way.z * 0.5;
+				const n = products.shove( s.pos, way, rng ).length + products.shove( ahead, way, rng ).length;
+				if ( n ) bus.emit( 'propBroken', { colliderId: null, point: { x: ahead.x, y: 0.2, z: ahead.z }, kind: 'products', count: n, byId: p.id } );
+
+			}
 
 			for ( const k of products.step( dt, rng ) ) {
 
