@@ -6,6 +6,7 @@
 //   vault, climb, jump  Space    fire  left mouse    wipe the visor  V
 //   sight along the marker  right mouse or G (press)
 //   reload  R            new round  N         settings  Tab
+//   element ball  1, 2, 3 (also the numpad): edge `element`, 0 when none
 // Crouch, prone and the sight are switches: they stay until the same key
 // is pressed again or the player runs (Shift while moving). C held for a
 // second lies the player down. A short press of C then goes one step up:
@@ -29,6 +30,14 @@
 // and the turn rates at the very edge, rad/s.
 const EDGE = { band: 0.16, yawRate: 2.4, pitchRate: 1.2 };
 const WALK = 0.5; // share of a full stick a key gives without Shift: the walk (movementParams.js walkInput)
+
+/** 1, 2 or 3 when that key was pressed this frame (top row or numpad), else 0. `hit` takes key codes. */
+export function elementEdge( hit ) {
+
+	for ( const n of [ 1, 2, 3 ] ) if ( hit( 'Digit' + n, 'Numpad' + n ) ) return n;
+	return 0;
+
+}
 
 export const PRONE_HOLD = 1; // s the crouch key is held to lie down
 export const SLIDE_LATCH = 1.2; // s a slide keeps the crouch against the sprint key
@@ -184,7 +193,7 @@ export function createInput( { element, sensitivity = 0.0022, onFreeMouse = null
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
 		move.crouch = tg.crouch; move.prone = tg.prone;
 		// B: the other kind of ball (SPLAT!).
-		const edges = { ball: hit( 'KeyB' ), wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
+		const edges = { ball: hit( 'KeyB' ), wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), element: elementEdge( hit ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
 		pressed.clear();
 		return { move, edges };
 

@@ -226,7 +226,7 @@ export async function play( mode, prepared ) {
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: level.pods !== undefined ? { pods: level.pods } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
-	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, paints: level.paints, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	run.bodies?.( players );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 
@@ -271,6 +271,7 @@ export async function play( mode, prepared ) {
 		const s = p.mover.state;
 		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' || rules.isJailed( p.id ) ) return false;
 		if ( s.mode === 'ground' && s.speed > 5.2 && s.posture === 'stand' ) return false; // marker is down while sprinting
+		if ( run.holdFire?.( p ) ) return false;
 		// No ball, no shot: an empty hopper clicks, a marker being loaded does nothing.
 		if ( ! p.ammo.canFire() ) { p.ammo.dry(); return false; }
 		let dir = dirOverride, origin = p.muzzle;
@@ -364,6 +365,8 @@ export async function play( mode, prepared ) {
 		// The eye focuses past the hopper when sighting: it thins out.
 		const hopper = you.mannequin.markerModel?.hopper;
 		if ( hopper ) hopper.material.opacity = 0.45 - 0.3 * bodycam.sight;
+		// A level may hold a body (the elements mode: frozen, slowed).
+		if ( run.move ) move = run.move( you, move );
 		you.mover.step( dt, live || rules.state === 'ended' ? move : neutral( you ) );
 		// The mover may refuse to turn the hips into a wall (a prone body in the
 		// pipe): turnBody then limits the view around where they really point.
@@ -385,7 +388,7 @@ export async function play( mode, prepared ) {
 			const chaser = live && p.alive && ! rules.isJailed( p.id ) ? life.threatFor( p.id, s.pos ) : null;
 			if ( chaser ) { Object.assign( out, life.flee( p, chaser, [ ...SPAWNS.home, ...SPAWNS.away ] ) ); brain.state.yaw = out.input.yaw; }
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
-			p.mover.step( dt, live ? out.input : neutral( p ) );
+			p.mover.step( dt, live ? ( run.move ? run.move( p, out.input ) : out.input ) : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
 			p.wantSight = live && out.sight;
 
@@ -430,7 +433,7 @@ export async function play( mode, prepared ) {
 			// The end of the stock, for the clearance rules. The stand-in body has none.
 			const stock = p.mannequin.markerModel?.butt;
 			if ( stock ) stock.getWorldPosition( p.butt ??= new THREE.Vector3() );
-			world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
+			world.setPlayerShape( p.id, p.mannequin.hitCapsules(), p.mover.state.bodyYaw ?? p.mover.state.yaw ); // the yaw: a hit knows the front from the back
 			ballistics.setListener( p.id, p.eye );
 
 		}
@@ -442,7 +445,7 @@ export async function play( mode, prepared ) {
 		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) && ! pathCut( p, p.wantFire.dir ) ) tryFire( p, p.wantFire.dir );
 
 		// The level's own people perceive, think and move after the players have (SPLAT!'s adults).
-		run.update?.( dt, live );
+		run.update?.( dt, live, time );
 		life.update( dt, live );
 		ballistics.step( dt, time );
 		rules.update( dt );

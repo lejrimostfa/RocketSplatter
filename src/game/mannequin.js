@@ -164,7 +164,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const podObject = markerModel.pod?.object;
 	if ( podObject ) { bones.handL.add( podObject ); podObject.position.copy( hold.pod.position ); podObject.quaternion.copy( hold.pod.quaternion ); }
 
-	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, a: V(), b: V(), r, surface } } ) );
+	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, bone, a: V(), b: V(), r, surface } } ) );
 	caps.push( { bone: null, la: hold.butt.clone(), lb: markerModel.muzzle.position.clone(), cap: { part: 'marker', a: V(), b: V(), r: 0.045, surface: 'plastic' } } );
 	const hitList = caps.map( ( c ) => c.cap ), partSegs = {};
 	for ( const s of SEGMENTS ) ( partSegs[ s.part ] ??= [] ).push( s );

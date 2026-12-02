@@ -28,10 +28,12 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	const players = new Map();
 	let lift = 0; // radius of the cast, taken off the height above the ground
 
-	function setPlayerShape( id, capsules ) {
+	// yaw: where the body's front points (yaw 0 looks along -Z). A hit then says how far round the body it landed.
+	const facings = new Map();
+	function setPlayerShape( id, capsules, yaw ) {
 
-		if ( capsules ) players.set( id, capsules );
-		else players.delete( id );
+		if ( capsules ) { players.set( id, capsules ); if ( Number.isFinite( yaw ) ) facings.set( id, yaw ); }
+		else { players.delete( id ); facings.delete( id ); }
 
 	}
 
@@ -200,7 +202,14 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 		// From the centre of the sphere to where it touches.
 		if ( rad ) { point.x -= normal.x * rad; point.y -= normal.y * rad; point.z -= normal.z * rad; }
 
-		return { t: best, point, normal, surface, colliderId, playerId, bodyPart };
+		if ( playerId == null ) return { t: best, point, normal, surface, colliderId, playerId, bodyPart };
+		// On a body: which capsule (segment: its bone), how far along it (0 at a, 1 at b), and how far round
+		// the body (0 = the front, PI = the back, positive toward the body's left).
+		const k = hitShape, ax = k.b.x - k.a.x, ay = k.b.y - k.a.y, az = k.b.z - k.a.z, l2 = ax * ax + ay * ay + az * az;
+		const along = l2 > 0 ? Math.max( 0, Math.min( 1, ( ( point.x - k.a.x ) * ax + ( point.y - k.a.y ) * ay + ( point.z - k.a.z ) * az ) / l2 ) ) : 0.5;
+		const yaw = facings.get( playerId ) ?? 0, sy = Math.sin( yaw ), cy = Math.cos( yaw );
+		const around = Math.atan2( - normal.x * cy + normal.z * sy, - normal.x * sy - normal.z * cy );
+		return { t: best, point, normal, surface, colliderId, playerId, bodyPart, segment: k.bone ?? null, along, around };
 
 	}
 

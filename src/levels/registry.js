@@ -17,6 +17,7 @@
 //   rules       the rules' config (sim/rules.js): scoring 'points' for the living levels
 //   pods        pods in each pack (Infinity on the range), default ammo.js's
 //   ballLook    'bodycam' or 'temple' (ballSize.js)
+//   paints      the colours in the hoppers, when not the ten of teams.js (the elements mode: the plain ball's)
 //   extraSteps  loading steps after the shader compile (bootProgress.js)
 //   keys        extra lines for the pause menu
 //   runtime     () => import() of its runtime hooks (levels/runtime/*.js), or none
@@ -33,7 +34,9 @@
 //   edges( edges )            the local player's key presses of the frame
 //   newRound()                a round starts
 //   beforeFrame( camera, dt ) first thing in a frame
-//   update( dt, live )        after the shots, before the balls fly
+//   move( p, input )          a body's input of the frame, changed or not (the elements mode: frozen)
+//   holdFire( p )             true: this body may not fire now
+//   update( dt, live, t )     after the shots, before the balls fly. t: the clock of the shots
 //   lateUpdate( dt )          after the props move
 //   paused( camera )          each display frame while paused or stepped
 //   warm( camera, ctx )       behind the curtain, after the shader compile
@@ -45,6 +48,7 @@ export const LEVELS = [
 	{ id: 'village', site: 'village', building: 'Building the street', beyond: 'village', outdoor: true, nets: false, rivals: 0, stature: 'child', keys: [ [ 'B', 'paint or soap' ] ], runtime: () => import( './runtime/village.js' ) },
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
 	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, teams: 'ffa', rules: { scoring: 'points', roundTime: 300 }, runtime: () => import( './runtime/supermarket.js' ) },
+	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, keys: [ [ '1 2 3', 'arm a frost, magma or bounce ball. Again: back to paint' ] ], runtime: () => import( './runtime/elements.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };

@@ -117,6 +117,7 @@ export function createBallistics( { bus, world, params = {}, rng = mulberry32( 0
 			projId: b.id, shooterId: b.shooterId, point: hit.point, normal: hit.normal,
 			velocity: { ...b.vel }, speed: r.speed, angle: r.angle, surface: hit.surface,
 			colliderId: hit.colliderId, playerId: hit.playerId, bodyPart: hit.bodyPart,
+			segment: hit.segment ?? null, along: hit.along ?? null, around: hit.around ?? null,
 			outcome: r.outcome, color: b.color, kind: b.kind, seed: b.seed, t: clock,
 		} );
 		if ( r.outcome === 'break' ) {

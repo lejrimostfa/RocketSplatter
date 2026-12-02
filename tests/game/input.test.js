@@ -1,6 +1,6 @@
 // The switches behind crouch, prone and the sight (src/game/input.js).
 import { describe, it, expect } from 'vitest';
-import { createToggles, PRONE_HOLD, SLIDE_LATCH } from '../../src/game/input.js';
+import { elementEdge, createToggles, PRONE_HOLD, SLIDE_LATCH } from '../../src/game/input.js';
 
 // Holds the crouch key for `seconds`, then lets go.
 const hold = ( t, seconds, dt = 1 / 60 ) => { for ( let s = 0; s < seconds; s += dt ) t.crouchKey( true, dt ); };
@@ -112,6 +112,27 @@ describe( 'sprint and the sight', () => {
 		t.press( 'aim' );
 		t.run();
 		expect( t.state ).toEqual( { aim: false, crouch: false, prone: false } );
+
+	} );
+
+} );
+
+describe( 'elementEdge', () => {
+
+	const keys = ( ...codes ) => ( ...want ) => want.some( ( c ) => codes.includes( c ) );
+
+	it( 'gives 1, 2 or 3 for the digit keys and the numpad', () => {
+
+		expect( elementEdge( keys( 'Digit1' ) ) ).toBe( 1 );
+		expect( elementEdge( keys( 'Digit2' ) ) ).toBe( 2 );
+		expect( elementEdge( keys( 'Numpad3' ) ) ).toBe( 3 );
+
+	} );
+
+	it( 'gives 0 when no element key is pressed', () => {
+
+		expect( elementEdge( keys() ) ).toBe( 0 );
+		expect( elementEdge( keys( 'KeyB', 'Digit4' ) ) ).toBe( 0 );
 
 	} );
 

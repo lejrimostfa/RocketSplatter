@@ -202,6 +202,20 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.support = state.grounded ? g.colliderId : null;
 
 		},
+		/** A velocity added from outside (a bounce ball, a bounce pad). Upward, it takes the body off the ground. */
+		push( v ) {
+
+			if ( state.mode === 'vault' || state.mode === 'ladder' ) return false;
+			state.vel.x += v.x || 0; state.vel.z += v.z || 0;
+			if ( ! ( v.y > 0 ) ) return true;
+			state.vel.y = Math.max( 0, state.vel.y ) + v.y;
+			state.slide.active = false;
+			if ( state.posture === 'prone' ) ctx.setPosture( 'crouch' );
+			state.mode = 'air'; state.grounded = false; state.support = null; state.jumped = true;
+			mem.airPeak = state.pos.y;
+			return true;
+
+		},
 		teleport( pos, yaw = state.yaw ) {
 
 			// Without a height, the top support. With one, the support at or just above it.

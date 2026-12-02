@@ -17,7 +17,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	// The other modes are on the title screen (index.html), one click away.
 	// The page reloads: the place is built at load.
 	const href = location.pathname;
-	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in', supermarket: 'Supermarket: every player for himself, five minutes, a point per hit. Click to play' };
+	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in', elements: 'Elements, in the temple. You fire pink paint. 1 2 3 arm a rare special ball: frost, magma, bounce. Out at 20 % of the body painted. Click to play', supermarket: 'Supermarket: every player for himself, five minutes, a point per hit. Click to play' };
 	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">Back to the title screen: match, target range, SPLAT!</a>`;
 	const cm = ( m ) => ( m * 100 ).toFixed( m < 0.1 ? 1 : 0 ) + ' cm';
 

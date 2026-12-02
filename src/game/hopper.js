@@ -32,12 +32,12 @@ const POUR_SPEED = 1.1, POUR_SPREAD = 0.25, LITTER_TIME = 8; // m/s into the she
  * @param {THREE.Object3D} o.scene   where a dropped pod lies
  * @param {() => number} o.floorY    height of the ground under the player
  */
-export function createHopper( { bus, playerId, model, capacity, ballColor, scene, floorY = () => 0, seed = 1 } ) {
+export function createHopper( { bus, playerId, model, capacity, ballColor, scene, floorY = () => 0, seed = 1, paints } ) {
 
 	const view = model.hopperModel, pod = model.pod;
 	const sim = createHopperSim( { half: SHELL.half, radius: SHELL.radius, capacity, count: capacity, neck: SHELL.neck, inlet: SHELL.inlet, seed } );
 	const anim = createReloadAnim();
-	const paint = createHopperPaint( { seed } );
+	const paint = createHopperPaint( paints ? { seed, paints } : { seed } ); // paints: a level's own colours (the elements mode: one)
 	paint.reset( sim.count );
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, scale = new THREE.Vector3();
 	// Poured balls enter along the lid's axis, with a little scatter.
