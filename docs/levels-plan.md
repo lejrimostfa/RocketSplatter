@@ -194,6 +194,77 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - The supermarket's runtime wires it: no change to `main.js`. Bus: `propBroken { colliderId, point, kind: 'products', count }`.
 - Not done: fallen packs are not colliders (a body walks through them) and do not take paint; no sound of falling goods.
 
+## Routes: several ways from A to B (user, 2026-12-02)
+
+Every level must offer several ways between two points, of different kinds. Not built yet. This is the design.
+
+### The rule
+
+Three families of route. Every pair of key points (spawns, the cell's door, the tills, the back) has at least one of each.
+
+| Family | Examples | Speed | Seen by | Staff follow? |
+|---|---|---|---|---|
+| Open | aisles, staff corridors, behind the tills | fast | everyone | yes |
+| Flank | outside by the car park and the depot, the toilets, windows | medium, longer | few | yes, on foot only |
+| Hidden | air ducts, through a shelf, under cars | slow (prone or crouched) | nobody | no |
+
+So the hidden routes are the answer to the staff: they never crawl, never climb. A shooter with the guard after him dives under a shelf or up a ladder. That gives the cell mechanic a counter play.
+
+### What the engine already does
+
+- Layers: a body walks on a `walkable` top and passes under one, with the headroom deciding crouch or prone (`sim/moveSupport.js`). The village pipe and its culvert are this.
+- Ladders (`ladder` colliders, `sim/moveLadder.js`).
+- A car raised off the ground that a prone body passes under (the mayor's 4x4).
+- Vault over anything under 1.25 m.
+- The goods of step 5 fall when told to (`products.burst`).
+
+### New kit pieces
+
+| Piece | Made of | Posture | Notes |
+|---|---|---|---|
+| `duct` | a walkable floor slab at 2.6 m, two side walls, a top, 0.55 m free inside | prone | hangs under the roof, so the roof comes with it |
+| `ductLadder` | a ladder to a duct's open end | climb | in the stock room, the toilets, the depot |
+| `grille` | a hole in a duct's floor | drop | over an aisle: drop behind a rival. One way |
+| `crawlBay` | a shelf whose lowest bay is a tunnel, 0.5 m high | prone | empty, or full: crawling in pushes the packs out the other side (`products.burst` along the body) |
+| `window` | a wall with an opening, sill at 1.0 m | vault | shop to car park, toilets to outside |
+| `door` | a gap in a wall, always open at first | walk | corridors, toilets, depot |
+| `car` | a raised box, 0.45 m free under it | prone under, vault over the bonnet | rows of them in the car park |
+| `tillGap` | the space between a till and its neighbour | crouch | already there: tills are 0.9 m, a crouched body is hidden behind |
+
+### The supermarket, extended
+
+Bounds grow from 32 x 44 m to about 56 x 70 m.
+
+- South: the car park, three rows of cars. Under the cars, between them, or along the wall.
+- North: the depot, with pallets and a loading door into the back corridor.
+- West: a staff corridor along the whole shop, with doors to the stock room (the cell stays shut), the toilets and the depot.
+- Toilets: off the corridor. A stall has a ladder to the duct, a window gives on the outside.
+- Ducts: one trunk above the cross aisle, two branches along aisles, four grilles. Entries: toilets, depot, a ladder behind the deli.
+- Shelves: one crawl bay per run, not facing each other, so a crossing zigzags.
+- A roof, with skylights and ceiling lights: the ducts need it, and it fixes the open sky.
+
+### Who uses what
+
+- The player: everything.
+- Bots: open and flank routes at first (they never go prone or climb today). Later: crawl bays and ladders, as a route cost in the nav.
+- Staff: on foot only, never outside the shop and its corridor. They wait at a duct's exits when they saw the shooter go in (later).
+- Shoppers: the shop floor, and out by the doors to the car park, where they stay until calm.
+
+### Nav
+
+- The grid stays for the ground floor, over the larger bounds. About 1100 nodes at the current step is too many for the all-pairs table (`ai/waypoints.js`): use a 2 x coarser grid outdoors, or plan with A* on demand.
+- Ducts and crawl bays are hand-flagged links with a posture (`prone`, `climb`, `drop`), added to the graph when bots learn them.
+- A test per level: from each key point to each other, count routes that share no link. Fail under three, or if a family is missing.
+
+### Cost and order
+
+1. Roof and indoor light (wanted anyway).
+2. Crawl bays and the push through full shelves: small, reuses step 5.
+3. Windows, doors, the corridor and the toilets: kit pieces and layout.
+4. The outside: car park, depot, larger ground. Paint memory grows: the ground layer covers four times the area, so its texel goes from 3 to 5 cm unless it is split in two.
+5. Ducts, ladders, grilles.
+6. Bots on hidden routes, staff waiting at exits.
+
 ## Risks
 
 - **Step 0 touches every mode.** Mitigation: capture each mode before (screenshot, event counts), compare after.
