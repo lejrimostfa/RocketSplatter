@@ -17,25 +17,31 @@
 //   goods      it carries packs on its long faces (levels/products.js)
 //   paint      false: no paint layer (a roof nobody looks at closely)
 //   cover      false: the bots take no cover behind it (a roof)
+//   ladder     a body climbs it (sim/moveLadder.js); it never blocks
 //   round      edge radius, m (geo/roundedAtlasBox.js)
 //   texel      metres per texel of its paint layer, cap its largest side in texels
 // Colliders get kind 'block' and keep the kit kind as `block`.
 // Event bus: none.
 
 export const BLOCKS = {
-	wall: { h: 3.5, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 1024 },
-	glassFront: { h: 3.5, surface: 'glass', color: '#9fb8c4', look: 'glass', round: 0.01, texel: 0.02, cap: 1024 },
+	wall: { h: 4.2, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 1024 },
+	glassFront: { h: 4.2, surface: 'glass', color: '#9fb8c4', look: 'glass', round: 0.01, texel: 0.02, cap: 1024 },
 	// A wall with openings (wallAlong): the piece over a door or a window, the low piece under a window, to vault.
 	lintel: { h: 1.4, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 128 },
 	sill: { h: 1.0, surface: 'concrete', color: '#cfc8b8', look: 'plain', round: 0.02, texel: 0.015, cap: 128, vaultable: true, walkable: true },
 	partition: { h: 2.0, surface: 'plastic', color: '#8fa3ad', look: 'plain', round: 0.01, texel: 0.03, cap: 128 },
+	// An air duct under the roof (duct()): a floor to crawl on, two sides, a top. 0.55 m free inside: prone only.
+	ductFloor: { h: 0.1, surface: 'plastic', color: '#aeb4b8', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true },
+	ductSide: { h: 0.55, surface: 'plastic', color: '#a3a9ad', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false },
+	ductTop: { h: 0.06, surface: 'plastic', color: '#aeb4b8', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true },
+	ladder: { h: 3.1, surface: 'plastic', color: '#c9b458', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, ladder: true },
 	// Outdoors. A car stands 0.5 m off the ground on its wheels: a prone body passes under it, between them.
 	fence: { h: 2.6, surface: 'concrete', color: '#9a978f', look: 'plain', round: 0.02, texel: 0.08, cap: 512 },
 	car: { h: 0.95, surface: 'plastic', color: '#2c4a7a', look: 'plain', round: 0.12, texel: 0.025, cap: 256, walkable: true },
 	wheel: { h: 0.62, surface: 'plastic', color: '#151515', look: 'plain', round: 0.08, texel: 0.02, cap: 64, paint: false },
 	truck: { h: 2.6, surface: 'plastic', color: '#d9d6cc', look: 'plain', round: 0.06, texel: 0.03, cap: 512, walkable: true },
 	container: { h: 2.6, surface: 'plastic', color: '#a3432e', look: 'plain', round: 0.04, texel: 0.03, cap: 512 },
-	pillar: { h: 3.5, surface: 'concrete', color: '#bdb8ad', look: 'plain', round: 0.03, texel: 0.015, cap: 256 },
+	pillar: { h: 4.2, surface: 'concrete', color: '#bdb8ad', look: 'plain', round: 0.03, texel: 0.015, cap: 256 },
 	// 2.2 m: taller than a standing eye (1.65 m), so nobody sees over a run or its top.
 	shelf: { h: 2.2, surface: 'plastic', color: '#c4c8cc', look: 'shelf', round: 0.02, texel: 0.012, cap: 1024, goods: true },
 	// The part of a shelf over a crawl bay: a layer a prone body passes under (sim/moveShape.js overlapsBand).
@@ -57,7 +63,7 @@ export function blockCollider( o, y = 0 ) {
 		id: o.id, kind: 'block', block: o.kind, type: 'box',
 		center: { x: o.x, y: y + lift + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: o.yaw ?? 0,
 		size: [ o.w, h, o.d ], surface: k.surface, vaultable: !! k.vaultable, walkable: !! k.walkable, lift,
-		...( k.cover === false ? { cover: false } : {} ), ...( o.bay ? { bay: o.bay } : {} ), ...( o.color ? { color: o.color } : {} ),
+		...( k.cover === false ? { cover: false } : {} ), ...( k.ladder ? { ladder: true } : {} ), ...( o.bay ? { bay: o.bay } : {} ), ...( o.color ? { color: o.color } : {} ),
 	};
 
 }
@@ -82,13 +88,56 @@ export function shelfRun( o, bayZ, full ) {
 
 }
 
-/** A door or a window is this high: the lintel hangs from there to the ceiling. */
+/** A door or a window is this high: the lintel hangs from there to the top of the wall. */
 export const OPENING = { top: 2.1 };
+/** A duct: the top of its floor, the room inside, its width, and the top of the hole it needs in a wall. */
+export const DUCT = { floor: 2.2, room: 0.55, width: 1.1, hole: 2.86 };
+
+/**
+ * An air duct along X at z, from x0 to x1: floor pieces with a hole at each
+ * grille (a body crawling over one falls through), two sides and a top.
+ * grilles: the x of each hole's middle.
+ */
+export function duct( id, z, x0, x1, grilles = [], gap = 0.9 ) {
+
+	const out = [], hw = DUCT.width / 2;
+	let start = x0;
+	[ ...grilles ].sort( ( a, b ) => a - b ).forEach( ( g, i ) => {
+
+		out.push( { id: `${ id }f${ i }`, kind: 'ductFloor', x: ( start + g - gap / 2 ) / 2, z, w: g - gap / 2 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
+		start = g + gap / 2;
+
+	} );
+	out.push( { id: `${ id }f${ grilles.length }`, kind: 'ductFloor', x: ( start + x1 ) / 2, z, w: x1 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
+	for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }${ n }`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: z + s * ( hw + 0.03 ), w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 } );
+	out.push( { id: `${ id }top`, kind: 'ductTop', x: ( x0 + x1 ) / 2, z, w: x1 - x0, d: DUCT.width + 0.12, at: DUCT.floor + DUCT.room } );
+	return out;
+
+}
+
+/**
+ * A landing at a duct's end: an open floor at the duct's height, and a ladder up to it on its +Z or -Z edge
+ * (side 1 or -1). rail: [ x, z from, z to ], a guard on the edge beside the duct's mouth, so nobody crawls off it.
+ */
+export function landing( id, x0, x1, z0, z1, ladderX, side = 1, rail = null ) {
+
+	const edge = side > 0 ? z1 : z0, far = side > 0 ? z0 : z1;
+	return [
+		// A guard along the edge opposite the ladder: a body that lies down while still moving slides a little.
+		{ id: `${ id }back`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: far - side * 0.03, w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 },
+		...( rail ? [ { id: `${ id }rail`, kind: 'ductSide', x: rail[ 0 ], z: ( rail[ 1 ] + rail[ 2 ] ) / 2, w: 0.06, d: rail[ 2 ] - rail[ 1 ], at: DUCT.floor - 0.1, h: DUCT.room + 0.16 } ] : [] ),
+		{ id: `${ id }floor`, kind: 'ductFloor', x: ( x0 + x1 ) / 2, z: ( z0 + z1 ) / 2, w: x1 - x0, d: z1 - z0, at: DUCT.floor - 0.1 },
+		{ id: `${ id }ladder`, kind: 'ladder', x: ladderX, z: edge + side * 0.035, w: 0.5, d: 0.06, h: DUCT.floor + 0.9 },
+	];
+
+}
 
 /**
  * A wall along Z (axis 'z', at x = `at`) or along X (axis 'x', at z = `at`),
- * from `from` to `to`, `t` thick, with openings: [ { at, width, kind } ],
- * kind 'door' (walk through) or 'window' (a sill 1 m high to vault over).
+ * from `from` to `to`, `t` thick, with openings: [ { at, width, kind, top? } ],
+ * kind 'door' (walk through), 'window' (a sill 1 m high to vault over) or
+ * 'vent' (shut up to door height, a hole for a duct above). top: the
+ * opening's top, when higher than a door's.
  * Returns the wall pieces between the openings, a lintel over each, a sill
  * under each window. Pieces shorter than 0.2 m are left out.
  */
@@ -103,8 +152,12 @@ export function wallAlong( id, axis, at, from, to, openings = [], t = 0.3, kind 
 
 		const a = o.at - o.width / 2, b = o.at + o.width / 2;
 		if ( a - start >= 0.2 ) out.push( piece( `${ id }${ i }`, kind, start, a ) );
-		out.push( piece( `${ id }${ i }top`, 'lintel', a, b, { at: OPENING.top } ) );
+		// The lintel, from the opening's top (higher where a duct goes through) to the top of the wall.
+		const top = o.top ?? OPENING.top;
+		out.push( piece( `${ id }${ i }top`, 'lintel', a, b, { at: top, h: BLOCKS.wall.h - top } ) );
 		if ( o.kind === 'window' ) out.push( piece( `${ id }${ i }sill`, 'sill', a, b ) );
+		// A vent: the wall stays up to door height, a duct goes through over it.
+		if ( o.kind === 'vent' ) out.push( piece( `${ id }${ i }low`, 'lintel', a, b, { h: OPENING.top } ) );
 		start = b;
 
 	} );

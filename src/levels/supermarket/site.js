@@ -11,7 +11,10 @@
 //      east   three freezer islands
 //      -20   the deli counter along the back wall
 //  -21.7  north wall
-// A roof at 3.5 m with three skylights.
+// A roof at 4.2 m with three skylights. Under it an air duct crosses the
+// shop over the cross aisle (docs/levels-plan.md, Routes): up a ladder in
+// the staff corridor or in a stall of the toilets, crawl, and drop through
+// a grille into an aisle.
 // Behind the shop's side walls, two ways round it (docs/levels-plan.md, Routes):
 //   west  the staff corridor, the length of the shop: three doors and a window
 //   east  the front office, the toilets and the storage in a row, a door from
@@ -32,7 +35,7 @@
 //          each: the corridor's, west, and the toilets', east.
 // Event bus: none.
 
-import { blockCollider, car, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
+import { DUCT, blockCollider, car, duct, landing, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
 import { createGridNav } from '../navGrid.js';
 
 export const BOUNDS = { halfX: 24, halfZ: 38 }; // the fence
@@ -52,7 +55,10 @@ const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
 // Skylights over the 2nd, 4th and 6th aisles. The slabs between them, as [ x from, x to ].
 const SKY = [ 1, 3, 5 ].map( ( k ) => AISLE_X + k * PITCH ), SKY_HALF = 0.8;
 const ROOF = [ - BUILDING.halfX, ...SKY.flatMap( ( x ) => [ x - SKY_HALF, x + SKY_HALF ] ), BUILDING.halfX ].reduce( ( out, x, i, all ) => ( i % 2 ? [ ...out, [ all[ i - 1 ], x ] ] : out ), [] );
-export const CEILING = 3.5;
+export const CEILING = 4.2;
+// The air duct: a trunk over the cross aisle, from the staff corridor to the toilets, through both side walls.
+// A landing with a ladder at each end. Three grilles to drop from, over the 1st, 4th and 7th aisles.
+const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ) };
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
 export const AISLES = { sky: SKY, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
@@ -79,8 +85,13 @@ export const LAYOUT = [
 	{ id: 'palletY3', kind: 'pallet', x: 13.6, z: - 26, w: 1.2, d: 1.0, yaw: - 0.3 },
 	{ id: 'palletY4', kind: 'pallet', x: 0.2, z: - 35.6, w: 1.2, d: 1.0 },
 	// The shop's side walls, with their doors and windows.
-	...wallAlong( 'sideW', 'z', - SHOP.halfX, ...INSIDE, [ door( - 13.6 ), door( - 1.7 ), win( 5.1 ), door( 10.2 ) ] ),
-	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), door( 3.4 ), door( 15.3 ) ] ),
+	...wallAlong( 'sideW', 'z', - SHOP.halfX, ...INSIDE, [ door( - 13.6 ), { ...door( TRUNK.z ), top: DUCT.hole }, win( 5.1 ), door( 10.2 ) ] ),
+	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), { at: TRUNK.z, width: 1.4, kind: 'vent', top: DUCT.hole }, door( 3.4 ), door( 15.3 ) ] ),
+	// The duct, and its two landings against the outer walls: the ladder of the west one stands in the corridor,
+	// the east one's in a stall of the toilets.
+	...duct( 'duct', TRUNK.z, TRUNK.x0, TRUNK.x1, TRUNK.grilles ),
+	...landing( 'landW', - BUILDING.halfX + 0.3, TRUNK.x0, TRUNK.z - 0.55, - 0.2, - 19, 1, [ TRUNK.x0 - 0.03, TRUNK.z + 0.61, - 0.2 ] ),
+	...landing( 'landE', TRUNK.x1, BUILDING.halfX - 0.3, TRUNK.z - 0.55, - 0.2, 19, 1, [ TRUNK.x1 + 0.03, TRUNK.z + 0.61, - 0.2 ] ),
 	// East: storage, toilets, office. A door in each wall between them, on the lane.
 	...ROOMS.walls.flatMap( ( z, i ) => wallAlong( `room${ i }`, 'x', z, ROOMS.x0, ROOMS.x1, [ { at: ROOMS.lane, width: 1.2, kind: 'door' } ], 0.2 ) ),
 	// The toilets' stalls, against the outer wall, and pallets in the storage.

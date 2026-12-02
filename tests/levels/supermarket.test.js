@@ -44,7 +44,7 @@ describe( 'supermarket', () => {
 
 		// The three pieces of a run of shelves touch each other: a run counts as one.
 		const run = ( c ) => ( c.block === 'shelf' || c.block === 'shelfTop' ? c.id.slice( 0, - 1 ) : c.id );
-		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition', 'fence', 'wheel' ].includes( c.block ) && c.yaw === 0 );
+		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition', 'fence', 'wheel', 'ductFloor', 'ductSide', 'ductTop', 'ladder' ].includes( c.block ) && c.yaw === 0 );
 		for ( const a of free ) for ( const b of free ) {
 
 			if ( run( a ) === run( b ) ) continue;
@@ -76,7 +76,7 @@ describe( 'supermarket', () => {
 
 				const t = nav.route( at, goal, `t${ i }` );
 				if ( ! t.waypoint ) { expect( nav.walkable( at, t ) ).toBe( true ); break; }
-				at = { x: t.x, z: t.z };
+				at = { x: t.x, y: t.y, z: t.z }; // with its height: a node under the duct is on the floor
 				hops ++;
 
 			}
@@ -136,7 +136,7 @@ describe( 'supermarket', () => {
 
 		const roof = colliders.filter( ( c ) => c.block === 'roof' );
 		expect( roof ).toHaveLength( 4 );
-		for ( const c of roof ) { expect( c.cover ).toBe( false ); expect( c.center.y - c.half.y ).toBeCloseTo( 3.5, 6 ); }
+		for ( const c of roof ) { expect( c.cover ).toBe( false ); expect( c.center.y - c.half.y ).toBeCloseTo( 4.2, 6 ); }
 		// The sky shows straight up from a skylit aisle, not from the next one.
 		const up = ( x ) => world.segmentCast( { x, y: 1.6, z: 10 }, { x, y: 30, z: 10 } );
 		expect( up( - 6.9 ) ).toBeNull();
@@ -148,7 +148,7 @@ describe( 'supermarket', () => {
 
 		const bus = createBus();
 		// West corridor and east rooms: reachable on foot from the shop, and the rooms from one another.
-		for ( const [ a, b ] of [ [ { x: - 15.4, z: 10.2 }, { x: - 17.1, z: 10.2 } ], [ { x: - 15.4, z: - 1.7 }, { x: - 17.1, z: - 1.7 } ], [ { x: 15.2, z: 3.4 }, { x: 16.9, z: 3.4 } ], [ { x: 16.9, z: 5.1 }, { x: 16.9, z: 6.8 } ], [ { x: 16.9, z: - 5.1 }, { x: 16.9, z: - 6.8 } ] ] ) expect( nav.walkable( a, b ), JSON.stringify( a ) ).toBe( true );
+		for ( const [ a, b ] of [ [ { x: - 15.4, z: 10.2 }, { x: - 17.1, z: 10.2 } ], [ { x: - 15.4, z: - 1.7 }, { x: - 17.1, z: - 1.7 } ], [ { x: 15.2, z: 3.4 }, { x: 16.9, z: 3.4 } ], [ { x: 16.9, z: 5.1 }, { x: 16.9, z: 6.8 } ], [ { x: 16.9, z: - 5.1 }, { x: 16.9, z: - 6.8 } ] ] ) expect( nav.walkable( { ...a, y: 0 }, { ...b, y: 0 } ), JSON.stringify( a ) ).toBe( true );
 		// A route for the bots from the corridor's south end to its north end, and round by the east rooms.
 		for ( const [ from, to ] of [ [ { x: - 17.9, z: 18 }, { x: - 17.9, z: - 18 } ], [ { x: 17, z: 18 }, { x: 17, z: - 18 } ] ] ) {
 
@@ -214,6 +214,32 @@ describe( 'supermarket', () => {
 		};
 		expect( cross( 'prone' ) ).toBeGreaterThan( c.center.x + 1.2 );
 		expect( cross( 'crouch' ) ).toBeLessThan( c.center.x - 0.8 );
+
+	} );
+
+	it( 'has an air duct: up a ladder, crawl across the shop, drop through a grille', () => {
+
+		const bus = createBus();
+		const ladder = colliders.find( ( c ) => c.id === 'landWladder' ), floor = colliders.find( ( c ) => c.id === 'landWfloor' );
+		expect( ladder.ladder ).toBe( true );
+		const top = floor.center.y + floor.half.y;
+		expect( top ).toBeCloseTo( 2.2, 6 );
+		// Climb: walk north into the ladder from the corridor, and keep going.
+		const mover = createMover( { id: 'climber', bus, world, start: { pos: { x: ladder.center.x, y: 0, z: ladder.center.z + 1 }, yaw: 0 } } );
+		const go = ( input, seconds ) => { for ( let t = 0; t < seconds; t += 1 / 60 ) mover.step( 1 / 60, { moveX: 0, moveZ: 1, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false, ...input } ); };
+		go( { yaw: 0 }, 2.6 );
+		expect( mover.state.pos.y, 'on the landing' ).toBeCloseTo( top, 1 );
+		// Lie down and crawl east into the duct, to the first grille over the first aisle.
+		go( { yaw: - Math.PI / 2, prone: true, moveZ: 0 }, 1.5 );
+		go( { yaw: - Math.PI / 2, prone: true }, 6 );
+		expect( mover.state.posture ).toBe( 'prone' );
+		expect( mover.state.pos.x, 'through the wall, over the shop' ).toBeGreaterThan( - 15 );
+		for ( let k = 0; k < 140 && mover.state.pos.y > 0.1; k ++ ) go( { yaw: - Math.PI / 2, prone: true }, 0.1 );
+		// It fell through the grille to the floor of the first aisle.
+		expect( mover.state.pos.y ).toBeLessThan( 0.1 );
+		expect( Math.abs( mover.state.pos.x - ( - 10.3 ) ) ).toBeLessThan( 1.5 );
+		// The floor under the duct stays open to walk.
+		expect( nav.walkable( { x: - 10.3, y: 0, z: - 3.4 }, { x: - 10.3, y: 0, z: - 1.0 } ) ).toBe( true );
 
 	} );
 

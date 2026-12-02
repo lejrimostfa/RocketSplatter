@@ -207,6 +207,9 @@ Built:
 - The outside, inside a fence 48 x 76 m. South, the car park: 23 cars in two rows, each 0.5 m off the ground on four wheels, so a prone body passes under (`kit.js` `car`). The entrance is a door in the glass front. North, the delivery yard: a truck a crouched body passes under, two containers, pallets, and two back doors (the staff corridor's, the storage's). An alley on each side joins the car park to the yard, with a window on each (the corridor's, the toilets'). Asphalt outdoors, tiles indoors.
 - Nav for the bigger level (`navGrid.js`): outdoors one grid point in two, with longer links; a node in each outer door, which stands between two rows. 603 nodes. The all-pairs table of `ai/waypoints.js` is now flat typed arrays with the same sums.
 - Paint: 145 layers, 435 MB, after lowering the resolution of cars, fence and small pieces (583 MB before).
+- The air duct (`kit.js` `duct`, `landing`): a trunk over the cross aisle, 34 m, from the staff corridor to the toilets, through both side walls (a `vent` opening, or a door with a higher top). Its floor is at 2.2 m, level with the tops of the shelves, with 0.55 m free inside: prone only. A landing 2.5 m long at each end, with a ladder: one in the corridor, one in a stall of the toilets. Guards keep a body from sliding off a landing. Three grilles are holes in the floor, over the 1st, 4th and 7th aisles: a body crawling over one drops into the aisle. One way: nobody climbs back through a grille.
+- The roof is now at 4.2 m: a body steps off a ladder standing, so a landing at 2.2 m needs 1.8 m over it.
+- `navGrid.js`: grid nodes carry their ground height. Without it a march started from the highest layer at that point, the top of the duct, and the links under the duct were lost.
 - Fixed on the way: once it was quiet, a shopper still running frightened those who had calmed down, and the panic started again with no noise. Fear now spreads only while the noise is recent.
 
 ### The rule
@@ -250,7 +253,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 - North: the depot, with pallets and a loading door into the back corridor.
 - West: a staff corridor along the whole shop (built). Later a door to the depot.
 - East: office, toilets, storage (built). Later: a stall with a ladder to the duct, a window on the outside.
-- Ducts: one trunk above the cross aisle, two branches along aisles, four grilles. Entries: toilets, depot, a ladder behind the deli.
+- Ducts: one trunk above the cross aisle, three grilles, entries in the corridor and the toilets (built). Later: branches along aisles, an entry from the storage.
 - Shelves: one crawl bay per run, not facing each other, so a crossing zigzags.
 - A roof, with skylights and ceiling lights: the ducts need it, and it fixes the open sky.
 
@@ -273,7 +276,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 2. Crawl bays and the push through full shelves: done.
 3. Windows, doors, the corridor and the toilets: done. No window gives outside yet: there is no outside.
 4. The outside: done. The ground's paint layer now covers 48 x 76 m at 4 to 5 cm a texel.
-5. Ducts, ladders, grilles.
+5. Ducts, ladders, grilles: done.
 6. Bots on hidden routes, staff waiting at exits.
 
 ## Risks

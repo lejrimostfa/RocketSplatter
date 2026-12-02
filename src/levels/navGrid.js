@@ -32,7 +32,8 @@ export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, m
 
 		const x = x0 + i * step, z = z0 + j * step, wide = !! coarse?.( x, z );
 		if ( ( wide && ( i % 2 || j % 2 ) ) || ! probe.standable( x, z ) ) continue;
-		const n = { id: `g${ i }_${ j }`, x, z, i, j, wide };
+		// y: on the ground. Without it a march starts from the highest layer there (the top of a duct).
+		const n = { id: `g${ i }_${ j }`, x, z, y: world.groundAt( x, z ).y, i, j, wide };
 		at.set( `${ i },${ j }`, n );
 		nodes.push( n );
 
@@ -49,7 +50,7 @@ export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, m
 
 	portals.forEach( ( p, k ) => {
 
-		const node = { id: `p${ k }`, x: p.x, z: p.z };
+		const node = { id: `p${ k }`, x: p.x, z: p.z, y: world.groundAt( p.x, p.z ).y };
 		for ( const m of nodes ) if ( Math.hypot( m.x - p.x, m.z - p.z ) <= step * 2 ) link( node, m );
 		nodes.push( node );
 
