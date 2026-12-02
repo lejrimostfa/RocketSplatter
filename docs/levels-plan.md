@@ -1,6 +1,6 @@
 # Living levels: plan
 
-Status: 2026-12-02. Steps 0 and 1 done: the level registry, the block kit, the nav grid and the supermarket blockout (`?supermarket`, key 5). Steps 2 and on not started.
+Status: 2026-12-02. Steps 0 to 2 done: the level registry, the block kit, the nav grid, the supermarket blockout (`?supermarket`, key 5), and its points mode with respawn and cell. Steps 3 and on not started.
 
 ## Goal
 
@@ -142,7 +142,7 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 |---|---|---|
 | 0 | Level registry, `main.js` and `field.js` on one code path | done 2026-12-02: the four modes give the same colliders, paint layers, bot paths and events after 6 s as before; tests pass |
 | 1 | Kit, builder, nav grid, supermarket blockout | done 2026-12-02: in 40 s headless, two bots walk from the back down the aisles, round the shelves, and eliminate a player standing in the entrance |
-| 2 | Score mode, respawn, cell | hits score, a jailed player cannot, HUD shows scores and the cell timer |
+| 2 | Score mode, respawn, cell | done 2026-12-02: in 60 s headless a rival scored 2, both victims came back; a player sent to the cell stood in it, could not fire, came out by its door after 5 s |
 | 3 | Staff on the warden, catch to cell | staff chase the shooter they saw, bots flee them |
 | 4 | Crowd | 30 shoppers wander, panic on the first shot, run out or hide, calm down |
 | 5 | Breakable products | shots burst products, debris falls and rests, floor gets splats |
@@ -159,6 +159,14 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - `src/levels/supermarket/site.js`: 32 x 44 m, seven aisles, freezers, tills, deli. `src/levels/runtime/supermarket.js`: the tiled floor and the blocks.
 - Paint: 38 layers, 386 MB (the temple: 80 layers, 444 MB).
 - Not done yet: no roof and no indoor light (the sun comes in over the walls), the photographed sky shows grass below the horizon from above, no shoppers or staff.
+
+### Step 2 as built
+
+- `src/sim/rulesPoints.js`, called by `rules.js` when `scoring: 'points'`: a point per valid hit, the victim back after 3 s, the cell (8 s by default). A jailed player cannot be hit and his hits do not count (`victimJailed`, `shooterJailed`). The match ends on time with the best score. Unit tested (`tests/sim/rulesPoints.test.js`).
+- Bus: `scoreUpdated`, `playerRespawned`, `playerJailed`, `playerReleased`, and once a second `respawnClock`, `cellClock`, `matchClock`.
+- `main.js`: `side` is who fights whom (`teams: 'ffa'` in the registry), `team` only dresses the body. A respawn takes the spawn farthest from the others. The cell is a zone of the site (`zones.cell`: places inside and a door); a jailed player is put inside, cannot fire, and the bots ignore him.
+- Nobody sends players to the cell yet: the staff do in step 3. `game.jail( id, seconds )` does it by hand.
+- The HUD: scores and the time left at the top right, a banner with the countdown when out or in the cell.
 
 ## Risks
 

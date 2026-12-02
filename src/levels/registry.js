@@ -13,6 +13,8 @@
 //   rivals      how many bots join the local player
 //   stature     'child' for the SPLAT! child, else full size
 //   history     old dry paint on the cover at the start (fieldHistory.js)
+//   teams       'ffa': every player for himself, else home against away
+//   rules       the rules' config (sim/rules.js): scoring 'points' for the living levels
 //   pods        pods in each pack (Infinity on the range), default ammo.js's
 //   ballLook    'bodycam' or 'temple' (ballSize.js)
 //   extraSteps  loading steps after the shader compile (bootProgress.js)
@@ -42,7 +44,7 @@ export const LEVELS = [
 	{ id: 'range', site: 'field', layout: 'range', building: 'Building the field', beyond: 'field', outdoor: true, nets: true, rivals: 0, pods: Infinity, runtime: () => import( './runtime/range.js' ) },
 	{ id: 'village', site: 'village', building: 'Building the street', beyond: 'village', outdoor: true, nets: false, rivals: 0, stature: 'child', keys: [ [ 'B', 'paint or soap' ] ], runtime: () => import( './runtime/village.js' ) },
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
-	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, runtime: () => import( './runtime/supermarket.js' ) },
+	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, teams: 'ffa', rules: { scoring: 'points', roundTime: 300 }, runtime: () => import( './runtime/supermarket.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };

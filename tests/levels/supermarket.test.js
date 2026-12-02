@@ -4,7 +4,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { useSite, buildColliders, groundAt, SPAWNS, siteNav, FIELD } from '../../src/game/field.js';
 import { createWorld } from '../../src/sim/world.js';
-import { LAYOUT, BOUNDS } from '../../src/levels/supermarket/site.js';
+import { LAYOUT, BOUNDS, ZONES } from '../../src/levels/supermarket/site.js';
 import { BLOCKS } from '../../src/levels/kit.js';
 
 useSite( 'supermarket' );
@@ -80,6 +80,23 @@ describe( 'supermarket', () => {
 			expect( hops, `aisle ${ i }` ).toBeLessThan( 60 );
 
 		}
+
+	} );
+
+	it( 'shuts the cell: its places stand free, nobody walks in or out, its door is on the shop floor', () => {
+
+		const { inside, exit } = ZONES.cell;
+		expect( nav.standable( exit.x, exit.z ) ).toBe( true );
+		for ( const s of inside ) {
+
+			expect( nav.standable( s.x, s.z ), `${ s.x } ${ s.z }` ).toBe( true );
+			expect( nav.walkable( s, exit ) ).toBe( false );
+			expect( nav.walkable( exit, s ) ).toBe( false );
+			for ( const o of inside ) if ( o !== s ) expect( Math.hypot( o.x - s.x, o.z - s.z ) ).toBeGreaterThan( 1 );
+
+		}
+
+		for ( const sp of [ ...SPAWNS.home, ...SPAWNS.away ] ) expect( Math.hypot( sp.x - exit.x, sp.z - exit.z ) ).toBeGreaterThan( 2 );
 
 	} );
 

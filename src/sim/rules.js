@@ -3,8 +3,14 @@
 // result (a multiplayer host can run it alone).
 // Bus: listens to shotFired and paintballImpact. Emits hitAdjudicated,
 // playerEliminated, roundStarting, roundStarted, roundEnded, roundReset.
+// scoring 'elimination' (the default): one hit and out until the round ends.
+// scoring 'points': a hit scores, the victim comes back, and a cell
+// (rulesPoints.js, which emits its own events).
+
+import { createPoints } from './rulesPoints.js';
 
 export const RULES_DEFAULTS = {
+	scoring: 'elimination', // or 'points' (rulesPoints.js)
 	countdown: 3, // s before the round goes live
 	roundTime: 180, // s of live play
 	friendlyFire: false,
@@ -26,6 +32,7 @@ export function createRules( { bus, config = {} } ) {
 	const shots = new Map(); // projId -> { t, shooterAlive }
 	let eliminations = [];
 	let state = 'idle', time = 0, countdownLeft = 0, winner = null, endReason = null;
+	const points = cfg.scoring === 'points' ? createPoints( { bus, cfg, players } ) : null;
 
 	function revive() {
 
@@ -36,6 +43,7 @@ export function createRules( { bus, config = {} } ) {
 		}
 
 		shots.clear(); eliminations = []; winner = null; endReason = null;
+		points?.reset();
 
 	}
 
@@ -66,6 +74,7 @@ export function createRules( { bus, config = {} } ) {
 
 	function endByTime() {
 
+		if ( points ) return end( points.winner(), 'time' );
 		let best = - 1, win = 'draw';
 		for ( const [ team, n ] of aliveByTeam() ) {
 
@@ -89,6 +98,8 @@ export function createRules( { bus, config = {} } ) {
 
 		if ( state !== 'live' ) return 'roundNotLive';
 		if ( ! victim || ! victim.alive ) return 'victimOut';
+		const cell = points?.judge( victim, shooter );
+		if ( cell ) return cell;
 		if ( e.outcome !== 'break' ) return 'bounce';
 		if ( e.shooterId === e.playerId ) return 'self';
 		if ( shooter && shooter.team === victim.team && ! cfg.friendlyFire ) return 'friendly';
@@ -119,7 +130,8 @@ export function createRules( { bus, config = {} } ) {
 		victim.alive = false; victim.eliminatedAt = e.t; victim.byId = e.shooterId;
 		eliminations.push( { playerId: victim.id, byId: e.shooterId, bodyPart: e.bodyPart, t: e.t } );
 		bus.emit( 'playerEliminated', { playerId: victim.id, byId: e.shooterId, bodyPart: e.bodyPart, t: e.t } );
-		checkElimination();
+		if ( points ) points.scored( victim, e.shooterId, time );
+		else checkElimination();
 
 	}
 
@@ -148,6 +160,10 @@ export function createRules( { bus, config = {} } ) {
 			return players.get( id )?.alive ?? false;
 
 		},
+		// Points mode: the cell. Elsewhere nobody is ever in it.
+		isJailed: ( id ) => points?.isJailed( id ) ?? false,
+		jail: ( id, seconds, byId ) => ( state === 'live' ? points?.jail( id, time, seconds, byId ) ?? false : false ),
+		scores: () => points?.scores() ?? {},
 		startRound() {
 
 			revive();
@@ -171,10 +187,12 @@ export function createRules( { bus, config = {} } ) {
 				if ( countdownLeft > 0 ) return;
 				state = 'live'; time = 0; countdownLeft = 0;
 				bus.emit( 'roundStarted', { t: 0 } );
+				points?.update( 0, cfg.roundTime ); // the match clock from its first second
 
 			} else if ( state === 'live' ) {
 
 				time += dt;
+				points?.update( time, cfg.roundTime );
 				if ( time >= cfg.roundTime ) { time = cfg.roundTime; endByTime(); }
 
 			}
@@ -190,7 +208,7 @@ export function createRules( { bus, config = {} } ) {
 
 			}
 
-			return { state, time, winner, reason: endReason, teams, eliminations: eliminations.slice() };
+			return { state, time, winner, reason: endReason, teams, eliminations: eliminations.slice(), scores: api.scores() };
 
 		},
 		dispose() {

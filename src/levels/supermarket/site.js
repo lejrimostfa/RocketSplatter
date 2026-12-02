@@ -11,6 +11,9 @@
 //      east   three freezer islands
 //      -20   the deli counter along the back wall
 //  -21.7  north wall
+// The cell is the stock room in the north-west corner, 3.5 m square, shut
+// on every side: a caught player is put inside and comes out by its door,
+// east of it (game/main.js, sim/rulesPoints.js).
 // Aisles are 2.2 m wide, on a 3.4 m pitch. The nav grid (levels/navGrid.js)
 // takes half that pitch through an aisle's middle, so each aisle has nodes.
 // Event bus: none.
@@ -22,6 +25,7 @@ export const BOUNDS = { halfX: 16, halfZ: 22 };
 const PITCH = 3.4, SHELF = { w: 1.2, run: 8 };
 const FIRST = - 12; // x of the westmost run of shelves
 const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
+const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
 
 export const LAYOUT = [
 	...wallsRound( 'wall', { ...BOUNDS, skip: [ 's' ] } ),
@@ -43,11 +47,22 @@ export const LAYOUT = [
 	{ id: 'palletE', kind: 'pallet', x: 8.5, z: 18, w: 1.2, d: 1.0, yaw: - 0.2 },
 	{ id: 'pillarW', kind: 'pillar', x: - 5, z: 17, w: 0.6, d: 0.6 },
 	{ id: 'pillarE', kind: 'pillar', x: 5, z: 17, w: 0.6, d: 0.6 },
+	// The stock room: the cell. Two walls close the corner.
+	{ id: 'cellE', kind: 'wall', x: CELL.x1 + 0.1, z: ( - BOUNDS.halfZ + CELL.z1 ) / 2, w: 0.2, d: CELL.z1 + BOUNDS.halfZ },
+	{ id: 'cellS', kind: 'wall', x: ( - BOUNDS.halfX + CELL.x1 + 0.2 ) / 2, z: CELL.z1 + 0.1, w: CELL.x1 + 0.2 + BOUNDS.halfX, d: 0.2 },
 ];
 
 export const SPAWNS = {
 	home: [ { x: 0, z: 19.5, yaw: 0 } ],
-	away: [ { x: - 11, z: - 16.5, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI } ],
+	away: [ { x: - 9.5, z: - 16, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI } ],
+};
+
+// Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
+export const ZONES = {
+	cell: {
+		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
+		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },
+	},
 };
 
 const UP = { x: 0, y: 1, z: 0 };
@@ -60,5 +75,6 @@ export const SITE = {
 	laneAmount: () => 1, // no grass
 	colliders: () => LAYOUT.map( ( o ) => blockCollider( o, 0 ) ),
 	spawns: SPAWNS,
+	zones: ZONES,
 	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 } } ),
 };

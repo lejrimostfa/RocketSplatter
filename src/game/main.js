@@ -24,7 +24,7 @@ import { solveAim } from '../sim/aim.js';
 import { mulberry32 } from '../sim/rng.js';
 import { createBot } from '../ai/bot.js';
 import { createAudio } from '../audio/index.js';
-import { buildColliders, groundAt, SPAWNS, siteNav, useSite, FIELD } from './field.js';
+import { buildColliders, groundAt, SPAWNS, siteNav, siteZones, useSite, FIELD } from './field.js';
 import { levelFor } from '../levels/registry.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
@@ -100,7 +100,7 @@ export async function play( mode, prepared ) {
 	// Bots route round walls through the site's waypoints (ai/waypoints.js), where it has them. Elsewhere: null, straight lines.
 	world.nav = siteNav( world );
 	const ballistics = createBallistics( { bus, world, rng: mulberry32( 11 ) } );
-	const rules = createRules( { bus } );
+	const rules = createRules( { bus, config: level.rules } );
 
 	// Persistence and picture.
 	await step( level.building );
@@ -136,21 +136,22 @@ export async function play( mode, prepared ) {
 	const history = level.history && ! query.has( 'cleanfield' ) ? createFieldHistory( { bus, marks, world, colliders, colors: PAINTS } ) : null;
 
 	await step( 'Building the players' );
-	const mk = ( id, team, name, spawn, local, seed ) => createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: level.stature === 'child' ? CHILD : 1 } );
+	// `team` dresses the body (home or away). `side` is who fights whom: the team, or in a free for all each player alone.
+	const mk = ( id, team, name, spawn, local, seed ) => Object.assign( createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: level.stature === 'child' ? CHILD : 1 } ), { side: level.teams === 'ffa' ? id : team } );
 	const you = mk( LOCAL_ID, 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const rivals = SPAWNS.away.slice( 0, level.rivals ).map( ( spawn, i ) => mk( `bot${ i + 1 }`, 'away', `Rival ${ i + 1 }`, spawn, false, 5 + 3 * i ) );
 	const players = [ you, ...rivals ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
 	// The level's own people and things (SPLAT!'s adults, the range's boards).
 	Object.assign( exposed, await run.players?.( { bus, world, rules, you, players, scene, painter, marks, body, skin, colliders, props } ) );
-	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.team } ); marks.addPlayer( p.id, p ); }
+	for ( const p of players ) { rules.addPlayer( { id: p.id, team: p.side } ); marks.addPlayer( p.id, p ); }
 	// On the range nobody is left to beat. A side that never loses and no
 	// clock keep the round live, so the marker fires as in a match.
 	if ( solo ) { rules.addPlayer( { id: 'boards', team: 'away' } ); rules.config.roundTime = Infinity; }
 	// "Space: vault" on the HUD while a vaultable cover is in reach ahead.
 	const vaultHint = createVaultHint( { bus, world, colliders, playerId: you.id } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
-	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.team, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
+	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.side, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
 	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: level.ballLook === 'temple' ? TEMPLE : BODYCAM } );
 
 	// Grip to muzzle, the arm of the marker when it is lowered away from
@@ -185,6 +186,33 @@ export async function play( mode, prepared ) {
 	} );
 
 	bus.on( 'playerEliminated', ( e ) => { if ( byId[ e.playerId ] ) { byId[ e.playerId ].alive = false; byId[ e.playerId ].ammo.cancel(); } } );
+	// Points mode (sim/rulesPoints.js): back in at the spawn farthest from the others; into the cell and out by its door.
+	const place = ( p, at ) => {
+
+		p.mover.teleport( { x: at.x, y: 0, z: at.z }, at.yaw );
+		p.aim.yaw = at.yaw; p.aim.pitch = 0;
+		if ( p === you ) { you.bodyYaw = at.yaw; input.state.yaw = at.yaw; input.state.pitch = 0; bodycam.aim.reset(); }
+
+	};
+	const farthestSpawn = ( p ) => {
+
+		const others = players.filter( ( o ) => o !== p && o.alive ).map( ( o ) => o.mover.state.pos );
+		const room = ( s ) => Math.min( Infinity, ...others.map( ( o ) => Math.hypot( o.x - s.x, o.z - s.z ) ) );
+		return [ ...SPAWNS.home, ...SPAWNS.away ].reduce( ( a, b ) => ( room( b ) > room( a ) ? b : a ) );
+
+	};
+	const cell = siteZones().cell, inCell = new Set();
+	bus.on( 'playerRespawned', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; p.alive = true; p.ammo.refill(); place( p, farthestSpawn( p ) ); } );
+	bus.on( 'playerJailed', ( e ) => {
+
+		const p = byId[ e.playerId ];
+		if ( ! p || ! cell ) return;
+		p.ammo.cancel();
+		place( p, cell.inside[ inCell.size % cell.inside.length ] );
+		inCell.add( p.id );
+
+	} );
+	bus.on( 'playerReleased', ( e ) => { const p = byId[ e.playerId ]; inCell.delete( e.playerId ); if ( p && cell ) place( p, cell.exit ); } );
 	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out (level.pods). In SPLAT! they can be confiscated.
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: level.pods !== undefined ? { pods: level.pods } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
@@ -202,6 +230,7 @@ export async function play( mode, prepared ) {
 	function newRound() {
 
 		rules.reset();
+		inCell.clear();
 		ballistics.clear();
 		for ( const d of props.deformers ) d.reset();
 		for ( const p of players ) { p.respawn(); p.ammo.refill(); }
@@ -230,7 +259,7 @@ export async function play( mode, prepared ) {
 	function tryFire( p, dirOverride = null ) {
 
 		const s = p.mover.state;
-		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' ) return false;
+		if ( ! p.alive || rules.state !== 'live' || p.cooldown > 0 || s.mode === 'vault' || rules.isJailed( p.id ) ) return false;
 		if ( s.mode === 'ground' && s.speed > 5.2 && s.posture === 'stand' ) return false; // marker is down while sprinting
 		// No ball, no shot: an empty hopper clicks, a marker being loaded does nothing.
 		if ( ! p.ammo.canFire() ) { p.ammo.dry(); return false; }
@@ -336,10 +365,11 @@ export async function play( mode, prepared ) {
 		for ( const { player: p, brain } of bots ) {
 
 			const s = p.mover.state;
-			const enemies = players.filter( ( o ) => o.team !== p.team ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive } ) );
-			const allies = players.filter( ( o ) => o.team === p.team && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
+			// A player in the cell is out of the fight: no target, and nobody's ally.
+			const enemies = players.filter( ( o ) => o.side !== p.side ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive && ! rules.isJailed( o.id ) } ) );
+			const allies = players.filter( ( o ) => o.side === p.side && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
 			// During the scripted run the rivals stand down, so the run can finish.
-			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo } );
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo && ! rules.isJailed( p.id ) } );
 			p.nearMisses = 0;
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
 			p.mover.step( dt, live ? out.input : neutral( p ) );
@@ -553,6 +583,8 @@ export async function play( mode, prepared ) {
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },
 		// An outside view also sees the player's own head (render/layers.js).
+		// Sends a player to the cell for `seconds` (points mode). The staff of a level call the same rule.
+		jail: ( id, seconds ) => rules.jail( id, seconds, null ),
 		spectate( pos, target ) { spectate = pos ? { pos, target } : null; spectate ? camera.layers.enable( OUTSIDE_LAYER ) : camera.layers.disable( OUTSIDE_LAYER ); },
 		// Any input script with the shape of demo.js: ( player, dt ) -> { move, edges, done }.
 		script( fn ) { demo = fn; },

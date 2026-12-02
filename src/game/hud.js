@@ -4,6 +4,9 @@
 //   hitAdjudicated     a short line for the shooter (hit, or bounce: no hit)
 //   playerEliminated   a full-width banner for the local player, a short
 //                      line for the others
+//   points mode (sim/rulesPoints.js): scoreUpdated and matchClock fill the
+//   board at the top right; respawnClock, playerRespawned, playerJailed,
+//   cellClock and playerReleased drive the banner for the local player
 //   vaultHintChanged   "Space: vault", in the yellow of the bumpers
 //   crawlHintChanged   "Hold C: lie down to crawl under", same place
 
@@ -12,7 +15,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	// The other modes are on the title screen (index.html), one click away.
 	// The page reloads: the place is built at load.
 	const href = location.pathname;
-	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in' };
+	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in', supermarket: 'Supermarket: every player for himself, five minutes, a point per hit. Click to play' };
 	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">Back to the title screen: match, target range, SPLAT!</a>`;
 	const cm = ( m ) => ( m * 100 ).toFixed( m < 0.1 ? 1 : 0 ) + ' cm';
 
@@ -30,6 +33,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="vault" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Space: vault</div>
 		<div class="crawl" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Hold C: lie down to crawl under</div>
 		<div class="eye" style="display:none;position:absolute;left:50%;top:calc(9% + 22px);transform:translateX(-50%);width:54px;height:30px"></div>
+		<div class="board" style="display:none;position:absolute;right:2.5%;top:6%;min-width:150px;padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:13px/1.6 system-ui,sans-serif;text-shadow:0 1px 3px #000"></div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>R reload, Escape pause menu (new round, settings, change mode). The visor wipes itself when you stand still${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
@@ -50,7 +54,20 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 	}
 
-	const score = q( '.score' ), ammo = q( '.ammo' ), eye = q( '.eye' );
+	const score = q( '.score' ), ammo = q( '.ammo' ), eye = q( '.eye' ), board = q( '.board' );
+	// Points mode: the scores, best first, the local player in yellow, and the time left on top.
+	let points = null, matchLeft = null;
+	const showBoard = () => {
+
+		if ( ! points ) return;
+		const rows = Object.entries( points ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
+		board.style.display = 'block';
+		board.innerHTML = ( matchLeft != null ? `<div style="text-align:center;font-size:17px;font-weight:600">${ clock( matchLeft ) }</div>` : '' )
+			+ rows.map( ( [ id, n ] ) => `<div style="display:flex;justify-content:space-between;gap:18px${ id === localId ? ';color:#ffe36a' : '' }"><span>${ name( id ) }</span><b>${ n }</b></div>` ).join( '' );
+
+	};
+	const say = ( title, text, background = '' ) => { banner.innerHTML = `<b>${ title }</b><span>${ text }</span>`; banner.className = 'banner on'; banner.style.background = background; };
+	const CELL_BG = 'rgba(30, 70, 140, .88)';
 	// SPLAT!: an eye says what the adults know (awareness.js). Shut and grey:
 	// nothing. Half open and yellow: he suspects. Wide open and red: he sees you.
 	const EYES = {
@@ -121,7 +138,19 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'rangeScoreChanged', ( e ) => { score.textContent = e.shots ? `Boards down: ${ e.down }. Shots: ${ e.shots } (${ Math.round( 100 * e.hits / e.shots ) } % on a board)` + ( e.hits ? `, mean ${ cm( e.meanOffset ) } off centre, best ${ cm( e.bestOffset ) }, ${ e.bulls } in the centre` : '' ) : 'A board falls when you hit it and another rises. Two slide on a rail. One is seen through the slit on the left, one past the barricade on the right.'; } ),
 		bus.on( 'roundStarting', ( e ) => { top.textContent = `Round starts in ${ Math.ceil( e.countdown ) }`; banner.className = 'banner'; } ),
 		bus.on( 'roundStarted', () => { top.textContent = 'Game on'; setTimeout( () => { if ( top.textContent === 'Game on' ) top.textContent = ''; }, 1800 ); } ),
-		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. N for a new round' : `Round over: ${ e.winner } wins. N for a new round`; } ),
+		bus.on( 'roundEnded', ( e ) => { top.textContent = e.winner === 'draw' ? 'Round over: draw. N for a new round' : `Round over: ${ name( e.winner ) } wins. N for a new round`; } ),
+		bus.on( 'scoreUpdated', ( e ) => { points = e.scores; showBoard(); } ),
+		bus.on( 'matchClock', ( e ) => { matchLeft = e.left; showBoard(); } ),
+		bus.on( 'respawnClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `Back in ${ e.left } s.`; } ),
+		bus.on( 'playerRespawned', ( e ) => { if ( e.playerId === localId ) banner.className = 'banner'; } ),
+		bus.on( 'playerJailed', ( e ) => {
+
+			if ( e.playerId === localId ) say( 'IN THE CELL', `Caught${ e.byId ? ` by ${ name( e.byId ) }` : '' }. Out in ${ Math.ceil( e.seconds ) } s. Your shots do not count in here.`, CELL_BG );
+			else line( `${ name( e.playerId ) } is in the cell`, '' );
+
+		} ),
+		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `Out in ${ e.left } s. Your shots do not count in here.`; } ),
+		bus.on( 'playerReleased', ( e ) => { if ( e.playerId === localId ) { banner.className = 'banner'; banner.style.background = ''; } } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {
 
@@ -134,8 +163,8 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 			if ( e.playerId === localId ) {
 
-				banner.innerHTML = `<b>ELIMINATED</b><span>Paint on your ${ PART[ e.bodyPart ] ?? e.bodyPart }, from ${ name( e.byId ) }. Marker up, walk off.</span>`;
-				banner.className = 'banner on';
+				// In points mode the player comes back (respawnClock counts down in the same line).
+				say( 'ELIMINATED', `Paint on your ${ PART[ e.bodyPart ] ?? e.bodyPart }, from ${ name( e.byId ) }. ${ points ? 'Back in a moment.' : 'Marker up, walk off.' }` );
 
 			} else line( `${ name( e.playerId ) } is out`, e.byId === localId ? 'good' : '' );
 

@@ -68,6 +68,8 @@ export function useSite( name ) {
 }
 
 export const siteName = () => site;
+/** The site's zones for the level's rules: { cell: { inside: [ spots ], exit } }, or {}. */
+export const siteZones = () => S.zones ?? {};
 /** The bots' waypoint navigation of the site (ai/waypoints.js), or null where they walk straight. Set it as world.nav. */
 export const siteNav = ( world ) => S.nav?.( world ) ?? null;
 
