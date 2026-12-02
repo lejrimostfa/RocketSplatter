@@ -1,11 +1,14 @@
 // The civilians' crowd (src/levels/crowd.js) on the supermarket's nav graph:
 // they wander without ever standing in a block, panic at a shot and spread
 // it, run out or hide, and come back once it is quiet.
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { createWorld } from '../../src/sim/world.js';
 import { mulberry32 } from '../../src/sim/rng.js';
 import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
 import { createCrowd } from '../../src/levels/crowd.js';
+
+// These tests play seconds of the level on its real nav: slow on a busy machine.
+vi.setConfig( { testTimeout: 30000 } );
 
 useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );

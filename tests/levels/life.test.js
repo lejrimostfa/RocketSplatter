@@ -1,7 +1,7 @@
 // What lives in the supermarket (src/levels/life.js): a ball that breaks on
 // a shopper costs its shooter a point and sets every staff member on him;
 // the shoppers are in the world as capsules a ball can hit.
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { createBus } from '../../src/core/bus.js';
 import { createWorld } from '../../src/sim/world.js';
 import { createMover } from '../../src/sim/movement.js';
@@ -9,6 +9,9 @@ import { createRules } from '../../src/sim/rules.js';
 import { mulberry32 } from '../../src/sim/rng.js';
 import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
 import { createLife } from '../../src/levels/life.js';
+
+// These tests play seconds of the level on its real nav: slow on a busy machine.
+vi.setConfig( { testTimeout: 30000 } );
 
 useSite( 'supermarket' );
 

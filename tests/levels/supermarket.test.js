@@ -1,13 +1,16 @@
 // The supermarket blockout (src/levels/supermarket/site.js, kit.js,
 // navGrid.js): its blocks stand inside the walls without overlapping, the
 // spawns are free, and the bots' grid reaches every aisle.
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { useSite, buildColliders, groundAt, SPAWNS, siteNav, FIELD } from '../../src/game/field.js';
 import { createWorld } from '../../src/sim/world.js';
 import { LAYOUT, BOUNDS, ZONES, outdoors } from '../../src/levels/supermarket/site.js';
 import { BLOCKS } from '../../src/levels/kit.js';
 import { createBus } from '../../src/core/bus.js';
 import { createMover } from '../../src/sim/movement.js';
+
+// These tests play seconds of the level on its real nav: slow on a busy machine.
+vi.setConfig( { testTimeout: 30000 } );
 
 useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );

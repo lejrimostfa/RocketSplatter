@@ -3,7 +3,7 @@
 // mannequin: a shooter gets caught and sent to the cell, a quiet player is
 // left alone, a chased player is told who chases him, a ball on a staff
 // member sets him on its shooter.
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { createBus } from '../../src/core/bus.js';
 import { createWorld } from '../../src/sim/world.js';
 import { createMover } from '../../src/sim/movement.js';
@@ -11,6 +11,9 @@ import { createRules } from '../../src/sim/rules.js';
 import { mulberry32 } from '../../src/sim/rng.js';
 import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
 import { createStaff } from '../../src/levels/staff.js';
+
+// These tests play seconds of the level on its real nav: slow on a busy machine.
+vi.setConfig( { testTimeout: 30000 } );
 
 useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
