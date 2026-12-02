@@ -11,6 +11,7 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 - No health bar. A player is out when 20 % of his body is painted. The HUD draws his body, front and back, with the painted cells.
 - One ball paints about 5 % of the body. A hit on paint already there still counts 2 %. A mask hit counts 12 %.
 - A dead player comes back at a spawn point.
+- A marker fires plain pink paint. Special balls are rare: two of each per life for now, armed with 1, 2, 3 (the same key again goes back to paint). The HUD shows the colour of the next shot by the aim dot, and the stock.
 - Water washes the shins and puts a fire out.
 
 ## Elements
@@ -32,7 +33,7 @@ Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: mark
 
 ## Not done yet in step 1
 
-- The balls are not limited: the usual hopper and pods.
+- Plain paint is not limited: the usual hopper and pods. Special balls only come back at a respawn.
 - One player against two rivals, not three against three.
 - The rivals do not avoid magma or ice. They change ball at random.
 - Frost on water gives ice to slip on, not a raised bridge.

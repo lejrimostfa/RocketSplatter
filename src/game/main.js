@@ -226,7 +226,7 @@ export async function play( mode, prepared ) {
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: level.pods !== undefined ? { pods: level.pods } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
 	// a simulated heap, the lid, the pod. The stand-in body has none.
-	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
+	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, paints: level.paints, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	run.bodies?.( players );
 	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
 

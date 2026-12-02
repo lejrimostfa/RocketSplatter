@@ -16,6 +16,11 @@ export const ELEMENTS = {
 	bounce: { key: 3, name: 'Bounce', color: 0x52e06a, ground: 'bouncePad', groundRadius: 0.8, groundLife: 25, splat: 1.7 },
 };
 
+// The plain ball: paint and nothing else. It is what a marker fires unless a special ball is armed.
+export const PLAIN = { kind: 'paint', name: 'Paint', color: 0xff3fa4 };
+// Special balls a player carries when he comes in. They are rare: each one is a choice.
+export const START_STOCK = { frost: 2, magma: 2, bounce: 2 };
+
 export const ELEMENT_KINDS = Object.keys( ELEMENTS );
 export const isElement = ( kind ) => kind in ELEMENTS;
 /** 1, 2, 3 -> 'frost', 'magma', 'bounce', else null. */

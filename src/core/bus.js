@@ -58,7 +58,8 @@
 //                     Parts: head, mask, torso, pack, armL, armR, legL, legR.
 //   statusChanged     { playerId, status: 'frozen' | 'slowed' | 'burning' | null, seconds, t }
 //   playerPushed      { playerId, velocity, byId, t }            a bounce ball throws the body
-//   elementSelected   { playerId, element }                      the ball the next shot fires
+//   elementSelected   { playerId, element, stock }               the ball the next shot fires: an element, or null
+//                     for the plain ball. stock: { frost, magma, bounce }, the special balls left
 //   groundEffectStarted { id, kind, point, radius, until, t }    a patch of ice, magma or bounce on a floor
 //   groundEffectEnded { id, reason: 'time' | 'steam' | 'covered' | 'reset' }
 //   steamRaised       { point, radius, t }                       magma met ice: both are gone

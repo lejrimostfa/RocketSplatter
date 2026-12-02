@@ -3,13 +3,15 @@
 //   bottom left    the local body, front and back, with the painted cells in
 //                  their real colours, and a bar of the painted share with a
 //                  mark at the threshold (maths in game/bodyChart.js)
-//   bottom centre  the three element balls (keys 1, 2, 3), the chosen one lit
+//   bottom centre  the balls: plain paint, then the three special ones with their key
+//                  (1, 2, 3) and how many are left. The armed one is lit
+//   by the dot     a disc of the colour the next shot fires, and its name when special
 //   centre         the status line (FROZEN 1.4) counting down, and a screen tint
 // DOM only, one container, pointer-events none. Nothing is touched at import.
 // Bus: listens to bodyChanged, statusChanged, elementSelected, playerRespawned,
 // roundReset. Emits nothing.
 
-import { ELEMENTS } from '../sim/elements.js';
+import { ELEMENTS, PLAIN } from '../sim/elements.js';
 import { chartRects, chartOutline } from './bodyChart.js';
 
 const W = 70, H = 150; // CSS px of each drawing
@@ -29,12 +31,9 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 	const element = document.createElement( 'div' );
 	element.id = 'elementHud';
 	element.style.cssText = 'position:fixed;inset:0;pointer-events:none;' + FONT;
-	const chips = Object.keys( ELEMENTS ).map( ( kind ) => {
-
-		const e = ELEMENTS[ kind ];
-		return `<div data-kind="${ kind }" style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:2px solid transparent;background:rgba(0,0,0,.4);opacity:.55;font-size:13px"><b>${ e.key }</b><span>${ e.name }</span><i style="width:10px;height:10px;border-radius:50%;background:${ hex( e.color ) }"></i></div>`;
-
-	} ).join( '' );
+	// One chip per ball: plain paint first, then the special balls with their key and how many are left.
+	const chip = ( kind, key, name, color ) => `<div data-kind="${ kind }" style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:2px solid transparent;background:rgba(0,0,0,.4);opacity:.55;font-size:13px">${ key ? `<b>${ key }</b>` : '' }<span>${ name }</span><i style="width:10px;height:10px;border-radius:50%;background:${ hex( color ) }"></i><em style="font-style:normal;font-weight:700"></em></div>`;
+	const chips = chip( 'paint', '', PLAIN.name, PLAIN.color ) + Object.keys( ELEMENTS ).map( ( kind ) => chip( kind, ELEMENTS[ kind ].key, ELEMENTS[ kind ].name, ELEMENTS[ kind ].color ) ).join( '' );
 	const canvas = `<canvas width="${ W }" height="${ H }" style="width:${ W }px;height:${ H }px"></canvas>`;
 	element.innerHTML = `
 		<div class="tint" style="position:absolute;inset:0;opacity:0;transition:opacity .2s"></div>
@@ -47,6 +46,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 			<div class="pct" style="margin-top:3px;font-size:12px;text-align:center">0 % / 20 %</div>
 		</div>
 		<div class="chips" style="position:absolute;left:0;right:0;bottom:4%;display:flex;justify-content:center;gap:10px">${ chips }</div>
+		<div class="next" style="position:absolute;left:calc(50% + 26px);top:calc(50% + 14px);display:flex;align-items:center;gap:6px;font-size:12px;text-shadow:0 1px 4px #000"><i style="width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.85)"></i><span></span></div>
 		<div class="status" style="display:none;position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:22px;font-weight:700;letter-spacing:.06em"></div>`;
 	root.appendChild( element );
 
@@ -96,16 +96,23 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 
 	}
 
-	function select( kind ) {
+	// The ball the next shot fires (null: plain paint), and the special balls left.
+	const next = q( '.next' );
+	function select( kind, stock = {} ) {
 
+		const armed = kind ?? 'paint', color = hex( ELEMENTS[ armed ]?.color ?? PLAIN.color );
 		for ( const c of element.querySelectorAll( '.chips > div' ) ) {
 
-			const on = c.dataset.kind === kind;
-			c.style.opacity = on ? '1' : '.55';
-			c.style.borderColor = on ? hex( ELEMENTS[ c.dataset.kind ].color ) : 'transparent';
+			const k = c.dataset.kind, on = k === armed, left = stock[ k ];
+			if ( k !== 'paint' ) c.lastChild.textContent = 'x' + ( left ?? 0 );
+			c.style.opacity = on ? '1' : left === 0 ? '.28' : '.6';
+			c.style.borderColor = on ? color : 'transparent';
 			c.style.background = on ? 'rgba(0,0,0,.65)' : 'rgba(0,0,0,.4)';
 
 		}
+
+		next.firstChild.style.background = color;
+		next.lastChild.textContent = kind ? `${ ELEMENTS[ kind ].name } x${ stock[ kind ] ?? 0 }` : '';
 
 	}
 
@@ -132,7 +139,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 
 	const offs = [
 		bus.on( 'bodyChanged', ( e ) => { if ( e.playerId === localId ) { last = e; drawBody(); } } ),
-		bus.on( 'elementSelected', ( e ) => { if ( e.playerId === localId ) select( e.element ); } ),
+		bus.on( 'elementSelected', ( e ) => { if ( e.playerId === localId ) select( e.element, e.stock ); } ),
 		bus.on( 'statusChanged', ( e ) => {
 
 			if ( e.playerId !== localId ) return;
@@ -152,7 +159,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 
 	// The fill is relative to the threshold, so the mark is the right end of the bar.
 	drawBody();
-	select( 'frost' );
+	select( null );
 
 	return {
 		element,
