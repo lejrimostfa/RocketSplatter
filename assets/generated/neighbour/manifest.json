@@ -1,0 +1,175 @@
+{
+ "asset": "neighbour",
+ "steps": [
+  {
+   "step": "00_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/concept.png",
+     "Character turnaround sheet of a retired woman who lives in a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, woman in her mid sixties, medium build, 1.63 m, short curly grey hair. A faded floral blouse, a dark green gardening apron tied at the waist, beige cotton trousers, green rubber garden boots, plain light gardening gloves on both hands. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--turnaround"
+    ],
+    "output": [
+     " \"model\": \"gpt-image-2.5-flare\",",
+     " \"prompt\": \"Character turnaround sheet of Character turnaround sheet of a retired woman who lives in a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, woman in her mid sixties, medium build, 1.63 m, short curly grey hair. A faded floral blouse, a dark green gardening apron tied at the waist, beige cotton trousers, green rubber garden boots, plain light gardening gloves on both hands. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. T-pose, arms straight out, fingers together. Even spacing with clear empty background between views, hands never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels. Clean stylized 3D render look, readable silhouettes.\",",
+     " \"size\": \"1536x1024\",",
+     " \"quality\": \"high\",",
+     " \"n\": 1,",
+     " \"images\": []",
+     "}",
+     "dry run: add --yes to call the API (billed per image token, see OpenAI pricing)"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:00"
+  },
+  {
+   "step": "01_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/concept.png",
+     "Character turnaround sheet of a retired woman who lives in a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, woman in her mid sixties, medium build, 1.63 m, short curly grey hair. A faded floral blouse, a dark green gardening apron tied at the waist, beige cotton trousers, green rubber garden boots, plain light gardening gloves on both hands. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--size",
+     "1536x1024",
+     "--quality",
+     "high"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:36"
+  },
+  {
+   "step": "02_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 30.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "multi-image",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/views/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/views/left.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/views/back.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/neighbour/views/right.png",
+     "--apose",
+     "--force",
+     "--pbr",
+     "--polycount",
+     "10000",
+     "--texture-refs",
+     "--remove-lighting",
+     "--name",
+     "neighbour"
+    ],
+    "output": [
+     "PASS  right.png    framing    margin 4.5%, fill 91%",
+     "FAIL  right.png    shadow     grey floor pixels 56%",
+     "PASS  all views    scale      height spread 0.0%, baseline spread 0.0%",
+     "PREFLIGHT FAIL",
+     "model: meshy-7.1 (live spec enum for /v1/multi-image-to-3d: meshy-6, meshy-7, meshy-7.1)",
+     "multi-image: {\"ai_model\": \"meshy-7.1\", \"target_polycount\": 10000, \"topology\": \"triangle\", \"should_texture\": true, \"enable_pbr\": true, \"texture_resolution\": \"2k\", \"origin_at\": \"bottom\", \"should_remesh\": true, \"pose_mode\": \"a-pose\", \"name\": \"neighbour\", \"remove_lighting\": true, \"image_urls\": \"<4 images>\", \"texture_image_urls\": \"<4 images>\"}",
+     "cost ~30 credits, balance 856",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:39:57"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a23845-73a0-724e-9f96-7d25b0e5511d",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "neighbour",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a23845-73a0-724e-9f96-7d25b0e5511d.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a23845-73a0-724e-9f96-7d25b0e5511d.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a23845-73a0-724e-9f96-7d25b0e5511d.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a23845-73a0-724e-9f96-7d25b0e5511d.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-12-02 20:43:39"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a23849-28d1-7215-8dca-2d0590c75e92",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.63,
+    "input_task_id": "01a23845-73a0-724e-9f96-7d25b0e5511d"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-12-02 20:44:35"
+  },
+  {
+   "step": "02_animate",
+   "kind": "animate",
+   "task_id": "01a23849-aaeb-7260-a3f9-4b84fb6be412",
+   "status": "SUCCEEDED",
+   "credits_estimate": 6,
+   "params": {
+    "rig_task_id": "01a23849-28d1-7215-8dca-2d0590c75e92",
+    "action_ids": [
+     274,
+     291
+    ]
+   },
+   "files": [
+    "meshy/02_animate/animation_glb_url__merged_animations.glb",
+    "meshy/02_animate/animation_fbx_url__merged_animations.fbx"
+   ],
+   "at": "2026-12-02 20:46:08"
+  }
+ ]
+}

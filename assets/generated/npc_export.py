@@ -1,0 +1,129 @@
+# Headless: one game GLB per village NPC, the mayor's recipe (mayor/build/export.py).
+#   Blender -b --factory-startup --python npc_export.py -- <name> [<name> ...]
+# Humans: the skinned body from the Meshy animate (or rig) GLB, Walk and Run
+# free with the Meshy rig, a procedural Idle built from the bind pose
+# (bp_idle, the skill's advice over UAL idles on Meshy rigs), and the Meshy
+# library clips of NPCS below, renamed. The dog: Walk and Run from its
+# quadruped rig, Idle a still stance from the walk, Call a bark (head bobs).
+# Output: <name>/export/<name>.glb, copied to public/characters by hand.
+import os, sys, glob, json, math
+import bpy
+
+os.chdir("/Users/mostfa/testingBlenderMCP")
+exec(open("tools/assetgen/blender_post.py").read())
+for mod in ("bp_weights", "bp_idle"):
+    exec(open(f"tools/assetgen/{mod}.py").read())
+exec(open(".claude/skills/blender-character-animation/scripts/retarget.py").read())
+
+G = "/Users/mostfa/RocketSplatter/assets/generated"
+# name: [(game clip, substring of the Meshy action name)], in the order of the library ids asked.
+NPCS = {
+    "neighbour": [("Garden", "Crouch_Pick"), ("Call", "Wave_for_Help")],
+    "oldman": [("Sit", "Chair_Sit"), ("Call", "Sit_Shout")],
+    "postman": [("Call", "Wave")],
+    "policeman": [("LookAround", "Idle")],
+    "kid": [("Kick", "Kick")],
+    "jogger": [],
+    "shopper": [("Pick", "Pick")],
+    "clerk": [("Pick", "Pick")],
+}
+
+
+def by_name(clips, key):
+    k = key.lower().replace("_", "")
+    for name, act in clips.items():
+        if k in name.lower().replace("_", "").replace(" ", ""):
+            return act
+    return None
+
+
+def still_from(act, name, frames=48):
+    """A clip that holds the first pose of act."""
+    new = act.copy()
+    new.name = name
+    for fc in new.fcurves:
+        v = fc.evaluate(fc.range()[0])
+        fc.keyframe_points.clear()
+        for f in (0, frames):
+            fc.keyframe_points.insert(f, v)
+    return new
+
+
+def bark_from(still, arm, name="Call", frames=36):
+    """The still stance with the head jerking up on each bark, three barks."""
+    new = still.copy()
+    new.name = name
+    head = next((b.name for b in arm.pose.bones if "head" in b.name.lower()), None)
+    neck = next((b.name for b in arm.pose.bones if "neck" in b.name.lower()), None)
+    for bone, amp in ((head, 0.35), (neck, 0.15)):
+        if not bone:
+            continue
+        path = f'pose.bones["{bone}"].rotation_quaternion'
+        for c in [fc for fc in new.fcurves if fc.data_path == path]:
+            new.fcurves.remove(c)
+        for i in range(4):
+            fc = new.fcurves.new(path, index=i)
+            for f in range(0, frames + 1, 2):
+                ph = (f % 12) / 12.0
+                ang = -amp * math.sin(math.pi * min(1, ph / 0.35)) if ph < 0.35 else 0.0
+                q = (math.cos(ang / 2), math.sin(ang / 2), 0, 0)
+                fc.keyframe_points.insert(f, q[i])
+    print("bark bones", head, neck)
+    return new
+
+
+def align_hips(act, ref):
+    """Shifts act's Hips location so its first frame sits where ref's does.
+    The old man's two seated clips put the hips 0.36 m apart: on the bench he
+    would slide from one to the other."""
+    path = 'pose.bones["Hips"].location'
+    for i in range(3):
+        a = act.fcurves.find(path, index=i)
+        r = ref.fcurves.find(path, index=i)
+        if not a or not r:
+            continue
+        d = r.evaluate(r.range()[0]) - a.evaluate(a.range()[0])
+        for k in a.keyframe_points:
+            k.co.y += d
+            k.handle_left.y += d
+            k.handle_right.y += d
+
+
+def export_one(name):
+    A = f"{G}/{name}"
+    rig = f"{A}/meshy/01_rig"
+    walk = glob.glob(f"{rig}/walking_glb_url__*withSkin.glb")[0]
+    run = glob.glob(f"{rig}/running_glb_url__*withSkin.glb")[0]
+    anim = sorted(glob.glob(f"{A}/meshy/02_animate/animation_glb_url__*.glb"))
+    m = post_import(anim[0] if anim else walk, collection=name)
+    clips = {}
+    meshy = dict(m["clips"])
+    clips["Walk"] = next(iter(load_clips(walk).values()))
+    clips["Run"] = next(iter(load_clips(run).values()))
+    if name == "dog":
+        clips["Idle"] = still_from(clips["Walk"], "dog_Idle")
+        clips["Call"] = bark_from(clips["Idle"], m["armature"])
+    else:
+        meshes = [o for o in m["objects"] if o.type == "MESH"]
+        fix_shoulder_weights(m["armature"], meshes)
+        clips["Idle"] = idle_clip(m["armature"], name=f"{name}_Idle")
+        for game, key in NPCS[name]:
+            act = by_name(meshy, key)
+            if act is None:
+                raise SystemExit(f"{name}: no Meshy clip like {key} in {list(meshy)}")
+            clips[game] = act
+        if name == "oldman":
+            align_hips(clips["Call"], clips["Sit"])
+    m["clips"] = clips
+    fix_materials(m)
+    smooth_shading(m)
+    os.makedirs(f"{A}/export", exist_ok=True)
+    info = export_glb(m, f"{A}/export/{name}.glb", clips=list(clips), image_format="WEBP")
+    print("EXPORT", name, json.dumps(info, default=str)[:600])
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(NPCS) + ["dog"]
+for n in names:
+    export_one(n)

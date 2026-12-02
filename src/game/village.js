@@ -112,6 +112,11 @@ const CAR_FLOOR = 0.5; // underside of the mayor's tall 4x4 above the road: a pr
 // `lift`: height of the underside above the ground level there (0: on it).
 // `at`: the ground level it is built on, when that is not the ground under
 // its centre (a slab over the ditch sits at street level).
+// The bench by the shed, where the old man sits (villageFolk.js): his root
+// stands at OLDMAN_POST, facing east, and his hips in the Sit clip sit 0.31 m
+// behind it and 0.2 m to his left, on the seat.
+export const OLDMAN_POST = { x: - 6.75, z: 5.0 };
+export const BENCH = { x: - 7.06, z: 4.8, w: 0.42, d: 1.5, h: 0.45 };
 const wall = ( id, x, z, d, o = {} ) => ( { id, kind: 'gardenWall', x, z, w: 0.25, h: 1.15, d, surface: 'concrete', walkable: true, vaultable: true, ...o } );
 export const VILLAGE_LAYOUT = [
 	// The mayor's side.
@@ -145,6 +150,8 @@ export const VILLAGE_LAYOUT = [
 	{ id: 'neighbour', kind: 'house', x: - 7.7, z: - 5.0, w: 2.4, h: 4.8, d: 8.0, surface: 'concrete' },
 	{ id: 'shed', kind: 'shed', x: - 7.5, z: 8.2, w: 2.2, h: 2.0, d: 2.6, surface: 'plywood', walkable: true },
 	{ id: 'crate', kind: 'crate', x: - 6.05, z: 8.2, w: 0.7, h: 0.9, d: 0.7, surface: 'plywood', walkable: true },
+	// The old man's bench: drawn as slats and iron by villageFolk.js, a plain box to bodies and balls.
+	{ id: 'bench', kind: 'bench', x: BENCH.x, z: BENCH.z, w: BENCH.w, h: BENCH.h, d: BENCH.d, surface: 'plywood', walkable: true },
 	// The street is closed at both ends and behind the gardens.
 	// The end walls go down to the floor of the ditch, so it is closed too.
 	{ id: 'endNorth', kind: 'stoneWall', x: 0, z: - 14.15, w: 18.6, h: 2.6 + DITCH.depth + 0.2, d: 0.3, at: - DITCH.depth - 0.2, surface: 'concrete' },

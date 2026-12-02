@@ -119,6 +119,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'childFound', ( e ) => { prank.escape = e.time; showPrank(); line( 'Found! The minute starts over.' ); } ),
 		bus.on( 'ballChanged', ( e ) => { if ( e.playerId === localId ) { prank.ball = e.kind; showPrank(); } } ),
 		bus.on( 'adultNoticed', ( e ) => { if ( e.type === 'said' ) line( `${ e.name ?? 'The mayor' }: "${ e.line }"` ); } ),
+		bus.on( 'folkNoticed', ( e ) => { if ( e.type === 'said' ) line( `${ e.name }: "${ e.line }"` ); } ),
 		bus.on( 'adultAwareness', ( e ) => { levels[ e.adultId ] = e.level; showEye( worstLevel() ); } ),
 		bus.on( 'childCaught', ( e ) => line( `Caught. Taken home, pods confiscated${ e.lost ? `, ${ e.lost } s lost` : '' }.` ) ),
 		bus.on( 'prankEnded', ( e ) => {

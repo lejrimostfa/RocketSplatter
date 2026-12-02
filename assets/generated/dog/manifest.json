@@ -1,0 +1,87 @@
+{
+ "asset": "dog",
+ "steps": [
+  {
+   "step": "00_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/dog/concept.png",
+     "Character turnaround sheet of a guard dog, an adult German shepherd. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic proportions, a large adult German shepherd, 0.65 m at the shoulder, classic black and tan coat, black saddle and muzzle, upright ears, a plain brown leather collar. Standing square on all four legs in every view, head up and level, tail relaxed and clear of the legs, mouth closed, legs straight and slightly apart so each one reads on its own. Realistic game animal, clean readable fur, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--size",
+     "1536x1024",
+     "--quality",
+     "high"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:33"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a23842-01a5-7688-9f1d-c33d7e2109b1",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "name": "dog",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a23842-01a5-7688-9f1d-c33d7e2109b1.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a23842-01a5-7688-9f1d-c33d7e2109b1.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a23842-01a5-7688-9f1d-c33d7e2109b1.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a23842-01a5-7688-9f1d-c33d7e2109b1.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-12-02 20:39:07"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a23845-cc75-709a-a94e-910dd0f77fab",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "quadruped",
+    "height_meters": 0.9,
+    "input_task_id": "01a23842-01a5-7688-9f1d-c33d7e2109b1"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_dog_walk_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_dog_walk_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Character_output_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_dog_run_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_dog_run_withSkin.fbx"
+   ],
+   "at": "2026-12-02 20:41:02"
+  }
+ ]
+}

@@ -6,7 +6,8 @@
 //   Idle        standing still, calm (UAL Idle_Loop retargeted)
 //   LookAround  standing still while he searches or looks round
 //   Walk, Run   moving; the clip's pace follows his speed
-// A police officer would keep the paintball body and its stance.
+// The other people of the street use the same model code with a plain body
+// that plays the clip their routine asks for (createFolkBody, ai/folk.js).
 // Event bus: listens to adultNoticed { adultId, type: 'modeChanged', mode }
 // for the mood. Emits nothing.
 
@@ -25,12 +26,12 @@ const FADE = 0.3;
 // Moods in which a still mayor looks round instead of waiting.
 const LOOKING = new Set( [ 'suspicious', 'check', 'search' ] );
 
-let cache = null;
+const cache = new Map();
 
-/** Loads the GLB once. @returns {Promise<{ scene, animations }>} */
+/** Loads a GLB once per URL. @returns {Promise<{ scene, animations }>} */
 export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/mayor.glb` ) {
 
-	cache ??= new GLTFLoader().loadAsync( url ).then( ( gltf ) => {
+	if ( ! cache.has( url ) ) cache.set( url, new GLTFLoader().loadAsync( url ).then( ( gltf ) => {
 
 		// The clips move in place: the mover moves him. Any forward drift of
 		// the hips is taken out so the feet do not run ahead of the body.
@@ -44,8 +45,53 @@ export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/may
 
 		return gltf;
 
-	} );
-	return cache;
+	} ) );
+	return cache.get( url );
+
+}
+
+/** A clone of the GLB's body, grounded, scaled to height, facing the game's -Z. */
+function buildModel( gltf, height ) {
+
+	const model = cloneSkinned( gltf.scene );
+	// Meshy ships a 2 m icosphere helper beside the body: only the skinned body is kept.
+	const extra = [];
+	let skin = null;
+	model.traverse( ( m ) => { if ( m.isSkinnedMesh ) skin = m; else if ( m.isMesh ) extra.push( m ); } );
+	for ( const m of extra ) m.removeFromParent();
+	skin.castShadow = skin.receiveShadow = true;
+	skin.frustumCulled = false;
+	// Its size is set to the stated height and its feet to the ground. The box
+	// is taken with the skin applied: the dog's bind mesh sits 0.9 m above its bones.
+	model.updateMatrixWorld( true );
+	const box = new THREE.Box3().setFromObject( model, true ), h = box.max.y - box.min.y;
+	if ( h > 0.1 ) model.scale.setScalar( height / h );
+	model.position.y = - box.min.y * model.scale.y;
+	// The model faces +Z; the game's yaw 0 faces -Z.
+	model.rotation.y = Math.PI;
+	return { model, skin };
+
+}
+
+/** Cross-fades between the GLB's clips by name. */
+function clipPlayer( model, gltf ) {
+
+	const mixer = new THREE.AnimationMixer( model );
+	const actions = {};
+	for ( const clip of gltf.animations ) actions[ clip.name ] = mixer.clipAction( clip );
+	let current = null;
+	const play = ( name ) => {
+
+		const next = actions[ name ] ?? actions.Idle;
+		if ( ! next || next === current ) return current;
+		next.reset().setEffectiveWeight( 1 ).fadeIn( FADE ).play();
+		current?.fadeOut( FADE );
+		current = next;
+		return current;
+
+	};
+
+	return { mixer, play, has: ( n ) => !! actions[ n ] };
 
 }
 
@@ -61,40 +107,15 @@ export function loadVillager( url = `${ import.meta.env.BASE_URL }characters/may
 export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, painter = null } ) {
 
 	const root = new THREE.Group();
-	const model = cloneSkinned( gltf.scene );
-	// Meshy ships a 2 m icosphere helper beside the body: only the skinned body is kept.
-	const extra = [];
-	let skin = null;
-	model.traverse( ( m ) => { if ( m.isSkinnedMesh ) skin = m; else if ( m.isMesh ) extra.push( m ); } );
-	for ( const m of extra ) m.removeFromParent();
-	skin.castShadow = skin.receiveShadow = true;
-	skin.frustumCulled = false;
-	// The export is grounded; its size is set to the stated height.
-	const box = new THREE.Box3().setFromObject( model ), h = box.max.y - box.min.y;
-	if ( h > 0.1 ) model.scale.setScalar( height / h );
-	model.position.y = - box.min.y * model.scale.y;
-	// The model faces +Z; the game's yaw 0 faces -Z.
-	model.rotation.y = Math.PI;
+	const { model, skin } = buildModel( gltf, height );
 	root.add( model );
 	// The rest surface is taken now, with the root still at the origin.
 	const paint = painter ? createVillagerPaint( { skin, painter, name: `villager_${ adultId }` } ) : null;
 	if ( paint ) skin.material = paint.material;
 	scene.add( root );
 
-	const mixer = new THREE.AnimationMixer( model );
-	const actions = {};
-	for ( const clip of gltf.animations ) actions[ clip.name ] = mixer.clipAction( clip );
-	let current = null, mood = 'patrol';
-	const play = ( name ) => {
-
-		const next = actions[ name ] ?? actions.Idle;
-		if ( ! next || next === current ) return;
-		next.reset().setEffectiveWeight( 1 ).fadeIn( FADE ).play();
-		current?.fadeOut( FADE );
-		current = next;
-
-	};
-	play( 'Idle' );
+	const { mixer, play } = clipPlayer( model, gltf );
+	let current = play( 'Idle' ), mood = 'patrol';
 
 	const off = bus.on( 'adultNoticed', ( e ) => { if ( e.adultId === adultId && e.type === 'modeChanged' ) mood = e.mode; } );
 
@@ -106,14 +127,58 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 			const speed = Math.hypot( st.vel?.x ?? 0, st.vel?.z ?? 0 );
 			root.position.set( st.pos.x, st.pos.y, st.pos.z );
 			root.rotation.y = yaw;
-			if ( speed > RUN_FROM ) { play( 'Run' ); current.timeScale = THREE.MathUtils.clamp( speed / RUN_PACE, 0.8, 2 ); }
-			else if ( speed > MOVE_FROM ) { play( 'Walk' ); current.timeScale = THREE.MathUtils.clamp( speed / WALK_PACE, 0.5, 1.6 ); }
-			else { play( LOOKING.has( mood ) ? 'LookAround' : 'Idle' ); current.timeScale = 1; }
+			if ( speed > RUN_FROM ) { current = play( 'Run' ); current.timeScale = THREE.MathUtils.clamp( speed / RUN_PACE, 0.8, 2 ); }
+			else if ( speed > MOVE_FROM ) { current = play( 'Walk' ); current.timeScale = THREE.MathUtils.clamp( speed / WALK_PACE, 0.5, 1.6 ); }
+			else { current = play( LOOKING.has( mood ) ? 'LookAround' : 'Idle' ); current.timeScale = 1; }
 			mixer.update( dt );
 
 		},
 		reset() { mood = 'patrol'; },
 		dispose() { off?.(); mixer.stopAllAction(); root.removeFromParent(); },
+	};
+
+}
+
+/**
+ * A body for one of the other people of the street (ai/folk.js): it stands
+ * where the routine puts it and plays the clip it names. Walk and Run keep
+ * pace with the speed. No paint, no hit capsules: it is not in the fight.
+ * @param {object} o
+ * @param {THREE.Scene} o.scene
+ * @param {object} o.gltf      from loadVillager( url )
+ * @param {number} o.height    standing height in metres (a dog: its length is set by its height)
+ * @param {{walk:number, run:number}} [o.pace]  m/s the Walk and Run clips are made for
+ */
+export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE, run: RUN_PACE } } ) {
+
+	const root = new THREE.Group();
+	const { model } = buildModel( gltf, height );
+	root.add( model );
+	scene.add( root );
+	const { mixer, play } = clipPlayer( model, gltf );
+	play( 'Idle' );
+	// Feet on the ground in the pose it stands in, not in the bind pose: the
+	// dog's clips hold its bones 0.45 m below where its bind mesh sits. The
+	// clip fades in, so the pose is taken once the fade is over.
+	mixer.update( FADE + 0.05 );
+	root.updateMatrixWorld( true );
+	const posed = new THREE.Box3().setFromObject( model, true );
+	model.position.y -= posed.min.y - root.position.y;
+
+	return {
+		root,
+		/** pos, yaw (0 = -Z), the clip to show and the speed in m/s. */
+		update( dt, pos, yaw, clip, speed = 0 ) {
+
+			root.position.set( pos.x, pos.y, pos.z );
+			root.rotation.y = yaw;
+			const a = play( clip );
+			if ( a ) a.timeScale = clip === 'Walk' ? THREE.MathUtils.clamp( speed / pace.walk, 0.5, 1.6 )
+				: clip === 'Run' ? THREE.MathUtils.clamp( speed / pace.run, 0.7, 1.8 ) : 1;
+			mixer.update( dt );
+
+		},
+		dispose() { mixer.stopAllAction(); root.removeFromParent(); },
 	};
 
 }

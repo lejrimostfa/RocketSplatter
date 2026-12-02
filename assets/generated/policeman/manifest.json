@@ -1,0 +1,107 @@
+{
+ "asset": "policeman",
+ "steps": [
+  {
+   "step": "00_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/policeman/concept.png",
+     "Character turnaround sheet of a municipal police officer of a small modern French town. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, man in his forties, solid build, 1.80 m, very short black hair, clean shaven, a navy blue peaked cap. A navy blue uniform shirt with epaulettes, a plain black utility belt with closed pouches and no weapon, navy blue trousers, black boots, no badge, no lettering. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--size",
+     "1536x1024",
+     "--quality",
+     "high"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:35"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a23841-db8d-7292-912a-79cacd534cb0",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "policeman",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a23841-db8d-7292-912a-79cacd534cb0.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a23841-db8d-7292-912a-79cacd534cb0.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a23841-db8d-7292-912a-79cacd534cb0.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a23841-db8d-7292-912a-79cacd534cb0.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-12-02 20:39:14"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a23845-c031-757a-ade0-7723c9b9646f",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.8,
+    "input_task_id": "01a23841-db8d-7292-912a-79cacd534cb0"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-12-02 20:40:55"
+  },
+  {
+   "step": "02_animate",
+   "kind": "animate",
+   "task_id": "01a23846-8fd3-7225-b0b3-832a868e33c3",
+   "status": "SUCCEEDED",
+   "credits_estimate": 3,
+   "params": {
+    "rig_task_id": "01a23845-c031-757a-ade0-7723c9b9646f",
+    "action_ids": [
+     0
+    ]
+   },
+   "files": [
+    "meshy/02_animate/animation_glb_url__Animation_Idle_withSkin.glb",
+    "meshy/02_animate/animation_fbx_url__Animation_Idle_withSkin.fbx"
+   ],
+   "at": "2026-12-02 20:41:31"
+  }
+ ]
+}
