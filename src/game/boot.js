@@ -15,8 +15,9 @@
 
 import { stepsFor, loadWeights, saveWeights } from './bootProgress.js';
 import { createBootTank } from './bootTank.js';
+import { MODES } from '../levels/registry.js';
 
-export const MODES = [ 'match', 'range', 'village', 'temple' ];
+export { MODES };
 
 const query = new URLSearchParams( location.search );
 

@@ -1,6 +1,6 @@
 # Living levels: plan
 
-Status: draft, 2026-12-02. Nothing built yet.
+Status: 2026-12-02. Step 0 done (`src/levels/registry.js`, runtimes in `src/levels/runtime/`). Steps 1 and on not started.
 
 ## Goal
 
@@ -140,7 +140,7 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 
 | Step | Content | Done when |
 |---|---|---|
-| 0 | Level registry, `main.js` and `field.js` on one code path | the four current modes play as before, tests pass |
+| 0 | Level registry, `main.js` and `field.js` on one code path | done 2026-12-02: the four modes give the same colliders, paint layers, bot paths and events after 6 s as before; tests pass |
 | 1 | Kit, builder, nav grid, supermarket blockout | a human and two bots fight in the aisles, bots route round shelves |
 | 2 | Score mode, respawn, cell | hits score, a jailed player cannot, HUD shows scores and the cell timer |
 | 3 | Staff on the warden, catch to cell | staff chase the shooter they saw, bots flee them |

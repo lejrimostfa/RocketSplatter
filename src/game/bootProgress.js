@@ -7,6 +7,8 @@
 // next step opens. The fraction never goes back.
 // Event bus: none. boot.js feeds it from window.bootProgress (prepare.js).
 
+import { levelFor } from '../levels/registry.js';
+
 const KEY = 'rocketsplatter.bootTimes';
 
 // Milliseconds, a first guess for a browser that never loaded the game.
@@ -31,11 +33,11 @@ export const stepKey = ( name ) => name.replace( /\s*\(.*\)\s*$/, '' );
 /** The steps of a load of this mode, in order. 'After the choice' is the wait on the title: not counted. */
 export function stepsFor( mode ) {
 
-	const build = mode === 'village' ? 'Building the street' : mode === 'temple' ? 'Building the temple' : 'Building the field';
+	const level = levelFor( mode );
 	return [
 		'Loading the page and the code', 'Starting the renderer', 'Loading the grounds and the wood', 'Loading the bodies',
-		'Compiling the shaders every mode shares', build, 'Building the players', 'Compiling shaders',
-		...( mode === 'temple' ? [ 'Lighting the temple' ] : [] ), 'First frame',
+		'Compiling the shaders every mode shares', level.building, 'Building the players', 'Compiling shaders',
+		...level.extraSteps, 'First frame',
 	];
 
 }

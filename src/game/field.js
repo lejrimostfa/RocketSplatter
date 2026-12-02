@@ -4,57 +4,78 @@
 // X runs across the field, Z along it. The player starts at +Z looking
 // down -Z, the opponents at -Z.
 
-// Two more sites share this file's exports: the village street (village.js)
-// and the temple (temple.js). useSite( name ) is called once, before
-// anything is built. Ground, grass, props and marks then read the chosen
-// site through the same functions.
+// Other sites share this file's exports: the village street (village.js),
+// the temple (temple.js) and any site a level registers (registerSite).
+// useSite( name ) is called once, before anything is built. Ground, grass,
+// props and marks then read the chosen site through the same functions.
 
 import * as village from './village.js';
 import * as temple from './temple.js';
 import { propCollider } from './propColliders.js';
 
-export const FIELD = { halfX: 9, halfZ: 14 };
-
-let site = 'field';
-const SITE_SPAWNS = { village: { home: [ village.VILLAGE_SPAWN ], away: [] }, temple: temple.TEMPLE_SPAWNS };
-/** Chooses what the exports below describe: 'field' (the default), 'village' or 'temple'. */
-export function useSite( name ) { site = name === 'village' || name === 'temple' ? name : 'field'; Object.assign( SPAWNS, SITE_SPAWNS[ site ] ?? FIELD_SPAWNS ); return site; }
-export const siteName = () => site;
-/** The bots' waypoint navigation of the site (ai/waypoints.js), or null where they walk straight. Set it as world.nav. */
-export const siteNav = ( world ) => ( site === 'temple' ? temple.createTempleNav( world ) : null );
+// The bounds of the place in use: the field's by default. A site may give
+// its own (registerSite). Ground, grass and the paint layers read it.
+const FIELD_BOUNDS = Object.freeze( { halfX: 9, halfZ: 14 } );
+export const FIELD = { ...FIELD_BOUNDS };
 
 const smooth = ( a, b, x ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 // Centre line of the muddy lane, and how much of the lane a point is in.
 export const laneCentre = ( z ) => - 1.0 + 1.1 * Math.sin( z * 0.22 );
-// On the street: where no grass grows.
-// In the temple: stone everywhere.
-export const laneAmount = ( x, z ) => ( site === 'village' ? village.bareAmount( x, z ) : site === 'temple' ? 1 : smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) ) );
+const fieldLane = ( x, z ) => smooth( 2.0, 1.25, Math.abs( x - laneCentre( z ) ) );
+const fieldHeight = ( x, z ) => 0.16 * Math.sin( x * 0.31 + 1.3 ) * Math.cos( z * 0.23 ) + 0.05 * Math.sin( x * 0.9 + z * 0.7 ) - 0.09 * fieldLane( x, z );
+function fieldSurface( x, z ) {
 
-export function groundHeight( x, z ) {
-
-	if ( site === 'village' ) return village.groundHeight( x, z );
-	if ( site === 'temple' ) return temple.groundHeight( x, z );
-	return 0.16 * Math.sin( x * 0.31 + 1.3 ) * Math.cos( z * 0.23 ) + 0.05 * Math.sin( x * 0.9 + z * 0.7 ) - 0.09 * laneAmount( x, z );
-
-}
-
-export function groundSurface( x, z ) {
-
-	if ( site === 'village' ) return village.groundSurface( x, z );
-	if ( site === 'temple' ) return temple.groundSurface( x, z );
-	const lane = laneAmount( x, z );
+	const lane = fieldLane( x, z );
 	if ( lane > 0.55 ) return 'mud';
 	if ( lane > 0.12 ) return 'wetGrass';
 	return 'grass';
 
 }
 
+// Every site, by name. A site is
+//   groundHeight( x, z ), groundSurface( x, z )   the ground
+//   groundAt?( x, z )      a full sample, when the slope of the heightfield is wrong for it (the temple's steps)
+//   laneAmount( x, z )     where no grass grows (1) and where it does (0)
+//   colliders()            its cover and walls
+//   spawns                 { home: [ ... ], away: [ ... ] }
+//   bounds?                { halfX, halfZ }, else the field's
+//   nav?( world )          the bots' waypoint navigation (ai/waypoints.js), else none: straight lines
+const SITES = {
+	field: { groundHeight: fieldHeight, groundSurface: fieldSurface, laneAmount: fieldLane, colliders: () => fieldColliders( 'match' ), spawns: null },
+	// On the street: where no grass grows.
+	village: { groundHeight: village.groundHeight, groundSurface: village.groundSurface, laneAmount: village.bareAmount, colliders: village.buildVillageColliders, spawns: { home: [ village.VILLAGE_SPAWN ], away: [] } },
+	// In the temple: stone everywhere. Its floor is flat between its steps: no slope across a step's edge.
+	temple: { groundHeight: temple.groundHeight, groundSurface: temple.groundSurface, groundAt: temple.groundAt, laneAmount: () => 1, colliders: temple.buildTempleColliders, spawns: temple.TEMPLE_SPAWNS, nav: temple.createTempleNav },
+};
+
+/** Adds a site that useSite( name ) can choose (levels/*). */
+export function registerSite( name, def ) { SITES[ name ] = def; }
+
+let site = 'field', S = SITES.field;
+/** Chooses what the exports below describe: 'field' (the default) or a registered site. An unknown name gives the field. */
+export function useSite( name ) {
+
+	site = SITES[ name ] ? name : 'field';
+	S = SITES[ site ];
+	Object.assign( SPAWNS, S.spawns ?? FIELD_SPAWNS );
+	Object.assign( FIELD, S.bounds ?? FIELD_BOUNDS );
+	return site;
+
+}
+
+export const siteName = () => site;
+/** The bots' waypoint navigation of the site (ai/waypoints.js), or null where they walk straight. Set it as world.nav. */
+export const siteNav = ( world ) => S.nav?.( world ) ?? null;
+
+export const laneAmount = ( x, z ) => S.laneAmount( x, z );
+export const groundHeight = ( x, z ) => S.groundHeight( x, z );
+export const groundSurface = ( x, z ) => S.groundSurface( x, z );
+
 const E = 0.05;
 export function groundAt( x, z ) {
 
-	// The temple's floor is flat between its steps: no slope across a step's edge.
-	if ( site === 'temple' ) return temple.groundAt( x, z );
+	if ( S.groundAt ) return S.groundAt( x, z );
 	const y = groundHeight( x, z );
 	const dx = ( groundHeight( x + E, z ) - groundHeight( x - E, z ) ) / ( 2 * E );
 	const dz = ( groundHeight( x, z + E ) - groundHeight( x, z - E ) ) / ( 2 * E );
@@ -122,17 +143,26 @@ const RANGE_LAYOUT = [
 	board( 'targetEdge', 'past the barricade', 6.2, - 2.0, { stay: true } ),
 ];
 
-/** @param {'match'|'range'|'village'|'temple'} [mode] */
+/**
+ * The cover of a mode or a site, whatever site is in use: 'match' and
+ * 'range' are the field's two layouts, any other name is that site's.
+ * @param {string} [mode]
+ */
 export function buildColliders( mode = 'match' ) {
 
-	if ( mode === 'village' ) return village.buildVillageColliders();
-	// The temple's own ground, whatever site is in use: the walls stand in, no nets.
-	if ( mode === 'temple' ) return temple.buildTempleColliders();
+	if ( mode !== 'match' && mode !== 'range' && mode !== 'field' && SITES[ mode ] ) return SITES[ mode ].colliders();
+	return fieldColliders( mode );
+
+}
+
+// The field's cover, on the field's own ground, and its safety netting.
+function fieldColliders( mode ) {
+
 	const out = [];
-	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) out.push( propCollider( o, groundHeight( o.x, o.z ) ) );
+	for ( const o of mode === 'range' ? RANGE_LAYOUT : LAYOUT ) out.push( propCollider( o, fieldHeight( o.x, o.z ) ) );
 
 	// Safety netting: four tall thin walls around the field.
-	const { halfX: X, halfZ: Z } = FIELD, H = 3.2;
+	const { halfX: X, halfZ: Z } = FIELD_BOUNDS, H = 3.2;
 	const net = ( id, x, z, hx, hz ) => out.push( { id, kind: 'net', type: 'box', center: { x, y: H / 2 - 0.3, z }, half: { x: hx, y: H / 2, z: hz }, yaw: 0, surface: 'net' } );
 	net( 'netN', 0, - Z - 0.1, X + 0.2, 0.05 ); net( 'netS', 0, Z + 0.1, X + 0.2, 0.05 );
 	net( 'netW', - X - 0.1, 0, 0.05, Z + 0.2 ); net( 'netE', X + 0.1, 0, 0.05, Z + 0.2 );
