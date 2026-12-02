@@ -1,0 +1,169 @@
+# Living levels: plan
+
+Status: draft, 2026-12-02. Nothing built yet.
+
+## Goal
+
+Six new levels for RocketSplatter. Each one is a populated place that reacts to the fight.
+
+- Players and bots shoot each other, each for himself.
+- Props break and spill under fire.
+- Civilians panic and run for the exits.
+- Staff chase the shooters. A caught shooter goes to a cell for a few seconds. In the cell he cannot score.
+
+Levels, in build order:
+
+| # | Level | Cover | Civilians | Staff | Cell | Twist |
+|---|---|---|---|---|---|---|
+| 1 | Supermarket | aisles of shelves, tills, pallets | shoppers | shop staff | stock room | products burst and fall |
+| 2 | High school | corridors, lockers, desks | students | teachers | detention room | doors, two floors |
+| 3 | LA street | parked cars, stalls, bus stop | pedestrians | police | police van | long sight lines, traffic later |
+| 4 | Football pitch, live match | dugouts, ad boards, goals | 22 players and the ball | stewards | changing room | the match goes on around the fight |
+| 5 | Private yacht | decks, loungers, bar | guests | crew | the brig | three decks, fall in the water |
+| 6 | Mountain village | houses, fountain, wood piles | villagers | gendarmes | town hall cellar | slopes, reuses SPLAT! pieces |
+
+The supermarket comes first because it needs every system: breakable props, crowd, staff, cell. The others then add one twist each.
+
+## What we already have
+
+| Need | Existing code | Gap |
+|---|---|---|
+| A site as data (ground, colliders, spawns) | `field.js` `useSite`, `village.js`, `temple.js` | the site is chosen by an `if` chain in `field.js` and about 30 `mode ===` branches in `main.js` |
+| Cover drawn and painted | `propColliders.js`, `props.js`, `geo/roundedAtlasBox.js` | only bunker, wall, panel, target kinds |
+| Bots that fight | `ai/bot.js` and its modules | no idea of staff or cells |
+| Bots that route round walls | `ai/waypoints.js` (temple) | the graph is written by hand |
+| A guard who sees, chases and catches | `ai/warden.js` (mayor, cop) | one target only, the child |
+| A catch and its penalty | `splat.js` (taken home, pods confiscated) | built for one child, SPLAT! only |
+| Hearing shots | `ai/hearing.js`, `ai/soundLog.js` | bots only |
+| Hits and eliminations | `sim/rules.js` | one hit and out, by round. No score, no respawn, no cell |
+| Paint on anything | `paint/`, `painter` | about 4 to 16 MB per paintable: hundreds of shelves cannot each have their own layer |
+
+So most of the hard parts exist. The work is plumbing, plus four new systems.
+
+## Design
+
+### 1. Levels as data, one folder each
+
+```
+src/levels/
+  registry.js           id -> level definition
+  kit.js                block kinds: shelf, counter, car, locker, desk, wall, door...
+  build.js              level definition -> colliders, props, nav, zones
+  navGrid.js            waypoint graph made from the blocks (no hand work)
+  supermarket/level.js
+  school/level.js
+  ...
+```
+
+A level definition is plain data, no three.js, so the simulation and the tests read it:
+
+```js
+export default {
+  id: 'supermarket', name: 'Supermarket',
+  bounds: { halfX: 18, halfZ: 24 }, ground: { y: 0, surface: 'tile' },
+  blocks: [ aisle( 'A1', { x: -10, z: 0, length: 16, facing: 'x' } ), till( 'T1', ... ), ... ],
+  zones: {
+    spawns: [ ... ], cell: { box: ..., door: ..., seconds: 8 },
+    exits: [ ... ], civilianSpawns: [ ... ], staffPosts: [ ... ],
+  },
+  civilians: { count: 30, kind: 'shopper' },
+  staff: { count: 4, kind: 'clerk', routes: 'auto' },
+  look: 'indoorNeon',
+};
+```
+
+Blocks are simple boxes and cylinders with a kind. The kit turns a kind into colliders and drawn pieces. Every box goes through `createRoundedAtlasBox` (the Infinitex edge rule, `tests/geo/edges.test.js`).
+
+The waypoint graph is made from the blocks: a grid of standable points, linked where `waypoints.walkable` passes, then thinned. So a new level needs no hand-written nav.
+
+### 2. One code path for every level in `main.js`
+
+`main.js` (586 lines) branches on `mode` for the village and the temple. Six more levels cannot go there. Step 0 moves the site choice to the registry. The field, the range, the village and the temple become entries too, so nothing is special-cased. `main.js` asks the level for its hooks: `build`, `update( dt )`, `dispose`. This is a refactor with a ripple effect on every mode. So it comes first, alone, with the four existing modes checked before and after.
+
+### 3. Score mode with respawn and a cell
+
+`rules.js` stays the authority. A new ruleset config, `scoring: 'points'`:
+
+- a timed match, 5 minutes;
+- a valid hit gives the shooter 1 point, the victim respawns after 3 s;
+- a jailed player cannot score: his hits do not count, and he cannot leave the cell until the timer ends;
+- a player in the cell cannot be hit.
+
+New bus events: `scoreUpdated { playerId, score }`, `playerJailed { playerId, byId, seconds }`, `playerReleased { playerId }`, `playerRespawned { playerId, point }`.
+
+### 4. Staff: the warden with several targets
+
+`warden.js` follows one child. Staff follow any shooter. The change is in what it is fed:
+
+- each frame it gets the list of combatants (players and bots), not one child;
+- the gauge fills only for a combatant seen firing, or holding a marker within 4 m;
+- alert chases the one with the fullest gauge; catch emits `playerCaught`, the level sends him to the cell (`playerJailed`).
+
+Staff are full player bodies, like the cop: 3 to 5 per level. Bots learn one thing: a staff member in alert near them makes them flee and break line, like a rival with a firing solution.
+
+### 5. Civilians: a cheap crowd
+
+A full player body costs a mannequin, IK and a paint layer. Thirty of them would not hold the frame. So civilians are a separate, light system:
+
+- `crowd.js`, pure: agents with position, speed and a state: `wander`, `panic`, `flee`, `hide`, `calm`. Steering on the level's nav graph, separation from each other, avoidance of players.
+- Panic spreads from heard shots and impacts (same ranges as `hearing.js`) and from seeing a panicked neighbour.
+- `flee` runs to the nearest exit away from the noise, `hide` crouches behind the nearest tall block. After 20 s of quiet they calm down and walk again.
+- Drawn as instanced block figures (body, head, a colour per role): one draw call for the whole crowd. Real characters can replace them later, level by level.
+- A hit civilian gets a paint mark on a shared small atlas, cries, and runs. It costs the shooter a point and fills every staff gauge for him. (To confirm, see open questions.)
+
+### 6. Breakable props: products that burst and fall
+
+Shelves are static colliders. The products on them are not colliders: they are instanced small boxes and cylinders drawn on the shelf boards.
+
+- a ball impact on a shelf finds the products within 30 cm;
+- those become debris: a simple ballistic body with spin, a bounce on the floor, then rest (`debris.js`, pure, unit tested);
+- a burst product leaves a splat of its own colour on the floor (the ground paint layer already does this);
+- a level holds at most about 300 loose debris. The oldest freeze in place.
+
+Bus: `propBroken { colliderId, point, kind, count }`. Civilians hear it as an impact.
+
+The same system serves every level: bottles at the yacht bar, books in the school, fruit on the LA stalls.
+
+### 7. Paint budget
+
+One paint layer per object does not scale to a shop. So:
+
+- repeated modules (a shelf unit, a locker) share one atlas per module type, and each instance paints its own region of it, at a coarser texel (8 to 10 mm);
+- floors and big walls keep their own layers;
+- the level states its budget, and `build.js` checks it against 128 MB.
+
+### 8. Look of the blockout
+
+Block levels first, no art. The blocks take flat colours per kind (shelves grey, products bright, staff in uniform colour), lit by the game's own light and the bodycam post. Indoor levels need an indoor light preset: ceiling panels, no sky. Art passes come later, level by level, once the play is right.
+
+## Build order
+
+| Step | Content | Done when |
+|---|---|---|
+| 0 | Level registry, `main.js` and `field.js` on one code path | the four current modes play as before, tests pass |
+| 1 | Kit, builder, nav grid, supermarket blockout | a human and two bots fight in the aisles, bots route round shelves |
+| 2 | Score mode, respawn, cell | hits score, a jailed player cannot, HUD shows scores and the cell timer |
+| 3 | Staff on the warden, catch to cell | staff chase the shooter they saw, bots flee them |
+| 4 | Crowd | 30 shoppers wander, panic on the first shot, run out or hide, calm down |
+| 5 | Breakable products | shots burst products, debris falls and rests, floor gets splats |
+| 6 | Play test by the user, tuning | numbers from a real session |
+| 7 | School, LA street, pitch, yacht, village | one level per step, each with its twist |
+
+Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one data file plus its twist.
+
+## Risks
+
+- **Step 0 touches every mode.** Mitigation: capture each mode before (screenshot, event counts), compare after.
+- **Frame time indoors.** Many blocks, a crowd, debris, and the bodycam post. Mitigation: instancing everywhere, a measured budget per step (`?stats`).
+- **Shader compile time.** New materials add to the load. Mitigation: the blockout uses few materials, warmed behind the title as today.
+- **Crowd through walls.** Agents steer on the graph. Mitigation: a cheap check against colliders per agent, unit tested.
+- **Bots and staff together** may make the bots too weak or too passive. Mitigation: tuning after the user's play test.
+
+## Decisions (user, 2026-12-02)
+
+1. Scoring: points with respawn. A timed match, 1 point per valid hit, respawn after 3 s, no points while in the cell.
+2. A hit on a civilian: the shooter loses 1 point and every staff member spots him at once.
+3. Free for all: every player and bot is on his own team.
+4. Step 0 is done in the main session (Opus), in a sibling worktree, each current mode checked before and after.
+
+Still open: multiplayer is not started. These levels are planned for one human and bots. Real multiplayer later uses the same rules, which already run from the bus alone.
