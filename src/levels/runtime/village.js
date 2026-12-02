@@ -7,6 +7,7 @@ import { createPlayer } from '../../game/players.js';
 import { mulberry32 } from '../../sim/rng.js';
 import { SOAP_COLOR, createSplat } from '../../game/splat.js';
 import { loadVillager } from '../../game/villager.js';
+import { FOLK_IDS, folkUrl } from '../../game/villageFolk.js';
 import { createVillageProps, villageGround } from '../../game/villageProps.js';
 
 export function createRuntime() {
@@ -26,14 +27,17 @@ export function createRuntime() {
 
 		},
 
-		// The outing and the mayor. He is a full-size body with no marker, outside the match's rules.
-		// He is drawn as a villager (villager.js); a failed load leaves him the paintball body.
+		// The outing, the mayor and the cop. They are full-size bodies with no marker, outside the match's rules.
+		// They are drawn as villagers (villager.js); a failed load leaves one the paintball body.
+		// The other people of the street (villageFolk.js) load beside them; one that fails is left out.
 		async players( { bus, world, you, scene, painter, marks, body, skin } ) {
 
-			const villager = await loadVillager().catch( ( e ) => { console.warn( 'Villager not loaded, the mayor keeps the paintball body.', e ); return null; } );
-			splat = createSplat( { bus, world, child: you, rng: mulberry32( 77 ), villager, scene, painter, makeAdult: ( o ) => { const a = createPlayer( { ...o, team: 'away', local: false, scene, painter, bus, world, seed: 12, body, skin } ); marks.addPlayer( a.id, a ); return a; } } );
+			const load = ( url, who ) => loadVillager( url ).catch( ( e ) => { console.warn( `${ who } not loaded.`, e ); return null; } );
+			const [ villager, cop, ...rest ] = await Promise.all( [ load( undefined, 'The mayor' ), load( folkUrl( 'policeman' ), 'The cop' ), ...FOLK_IDS.map( ( id ) => load( folkUrl( id ), id ) ) ] );
+			const folk = Object.fromEntries( FOLK_IDS.map( ( id, i ) => [ id, rest[ i ] ] ).filter( ( [ , g ] ) => g ) );
+			splat = createSplat( { bus, world, child: you, rng: mulberry32( 77 ), villager, cop, folk, scene, painter, makeAdult: ( o ) => { const a = createPlayer( { ...o, team: 'away', local: false, scene, painter, bus, world, seed: 12, body, skin } ); marks.addPlayer( a.id, a ); return a; } } );
 			// Paint on the mayor lands on the villager body he is drawn as, not on the hidden mannequin.
-			if ( splat.look?.paint ) marks.addPlayer( splat.mayor.id, { mannequin: splat.look.paint, layer: splat.look.layer, mover: splat.mayor.mover } );
+			for ( const a of splat.adults ) if ( a.look?.paint ) marks.addPlayer( a.player.id, { mannequin: a.look.paint, layer: a.look.layer, mover: a.player.mover } );
 			return { splat };
 
 		},

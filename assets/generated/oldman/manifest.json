@@ -1,0 +1,146 @@
+{
+ "asset": "oldman",
+ "steps": [
+  {
+   "step": "00_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman/concept.png",
+     "Character turnaround sheet of an old man of a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, man in his early eighties, thin, a slight stoop, 1.70 m, white hair, white moustache, a flat tweed cap. A brown wool cardigan over a checked shirt, dark brown corduroy trousers, worn black leather shoes. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--size",
+     "1536x1024",
+     "--quality",
+     "high"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:34"
+  },
+  {
+   "step": "01_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 30.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "multi-image",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman/views/front.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman/views/left.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman/views/back.png",
+     "/Users/mostfa/RocketSplatter/assets/generated/oldman/views/right.png",
+     "--apose",
+     "--pbr",
+     "--polycount",
+     "10000",
+     "--texture-refs",
+     "--remove-lighting",
+     "--name",
+     "oldman"
+    ],
+    "output": [
+     "PASS  right.png    framing    margin 4.4%, fill 91%",
+     "PASS  right.png    shadow     grey floor pixels 10%",
+     "PASS  all views    scale      height spread 0.1%, baseline spread 0.1%",
+     "PREFLIGHT PASS",
+     "model: meshy-7.1 (live spec enum for /v1/multi-image-to-3d: meshy-6, meshy-7, meshy-7.1)",
+     "multi-image: {\"ai_model\": \"meshy-7.1\", \"target_polycount\": 10000, \"topology\": \"triangle\", \"should_texture\": true, \"enable_pbr\": true, \"texture_resolution\": \"2k\", \"origin_at\": \"bottom\", \"should_remesh\": true, \"pose_mode\": \"a-pose\", \"name\": \"oldman\", \"remove_lighting\": true, \"image_urls\": \"<4 images>\", \"texture_image_urls\": \"<4 images>\"}",
+     "cost ~30 credits, balance 1036",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:35:50"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a23841-c80c-71a6-a5a3-47baafefc312",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "oldman",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a23841-c80c-71a6-a5a3-47baafefc312.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a23841-c80c-71a6-a5a3-47baafefc312.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a23841-c80c-71a6-a5a3-47baafefc312.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a23841-c80c-71a6-a5a3-47baafefc312.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-12-02 20:39:29"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a23845-b7d6-7007-8fb9-ce6e345b1949",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.7,
+    "input_task_id": "01a23841-c80c-71a6-a5a3-47baafefc312"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-12-02 20:40:51"
+  },
+  {
+   "step": "02_animate",
+   "kind": "animate",
+   "task_id": "01a23846-86be-754b-86f1-571618b80e43",
+   "status": "SUCCEEDED",
+   "credits_estimate": 6,
+   "params": {
+    "rig_task_id": "01a23845-b7d6-7007-8fb9-ce6e345b1949",
+    "action_ids": [
+     33,
+     358
+    ]
+   },
+   "files": [
+    "meshy/02_animate/animation_glb_url__merged_animations.glb",
+    "meshy/02_animate/animation_fbx_url__merged_animations.fbx"
+   ],
+   "at": "2026-12-02 20:42:26"
+  }
+ ]
+}

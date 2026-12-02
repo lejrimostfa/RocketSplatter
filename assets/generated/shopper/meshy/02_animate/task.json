@@ -1,0 +1,20 @@
+{
+ "id": "01a23846-9388-76fb-b7a3-3e2012afefc0",
+ "type": "animate",
+ "name": "",
+ "status": "SUCCEEDED",
+ "created_at": 1796240479359,
+ "progress": 100,
+ "started_at": 1796240479368,
+ "finished_at": 1796240487211,
+ "expires_at": 1796499687211,
+ "task_error": null,
+ "result": {
+  "animation_glb_url": "https://assets.meshy.ai/google-oauth2%7C117590160686012821606/tasks/01a23846-9388-76fb-b7a3-3e2012afefc0/output/Animation_Female_Stand_Pick_Fruit_Basket_withSkin.glb?Expires=1796499687&Signature=Eyas94ipWUPMvL8DIyXLMl16u3uYSMLO43Jfdr9HW8QvuJ1oXZPRsU6kNCkMdl5QruwQvW-76L-P2~TllLNiAOi3GJjPEVgSBiNCsGYQ9AMvVoxdq4PMWN7b~kYuF8gkjw~h3eYM9HqDujfi~pR5H5Kh~MJv7kXeKjmy4z3XERGQ2tQ0-~vE35Mv9sT1N4XEguFPfkmVokP~9VOqiKFRJBak0vevxauaJFht0hUHyB~~1OXHbGAA9rzWmlq~J6w3VJshElroAZ5eM1dn3ofh5PRKIiiZku~D6KiJGgXxjBL6cyYqaA7Dwv8tGHMesFOcIXSogxFkJsXUXSrjSuCjUg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "animation_fbx_url": "https://assets.meshy.ai/google-oauth2%7C117590160686012821606/tasks/01a23846-9388-76fb-b7a3-3e2012afefc0/output/Animation_Female_Stand_Pick_Fruit_Basket_withSkin.fbx?Expires=1796499687&Signature=a5lWu9U1z~yuoWBqJ8s5td2N2wHrdTBSqSIVOTC6CJMQAH~buOvHPSO4eErY7XPhkB8TSIIQCgq8tO5Ot5IhuKrYL1xpGOuCI0GbB1-U8q-z3AyAgnmLm7DhH7KeriJX-e1BOeOkjnLyrk1GzmQH2q1llFxT2AdpsULfmWAvSsia6yD31ESpaoOv5b1OT~f9OjTuwg30JA2TqoYj6NmHFlN-YbCeQpiR0QomDihXGQSzQDl5AnTvp60hfSd4iJGnX3zIIYHq36h~MwQ69D9yucIReovMx8Ir3My2hqUAEROddqHv9~I-bU9tUu32EXCoHlL6ucE9jKen0YQUt51WEg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "processed_usdz_url": "",
+  "processed_armature_fbx_url": "",
+  "processed_animation_fps_fbx_url": ""
+ },
+ "consumed_credits": 3
+}

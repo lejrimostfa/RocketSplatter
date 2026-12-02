@@ -45,6 +45,7 @@
 //   childCaught       { count, lost }
 //   prankEnded        { result: 'escaped' | 'timeout', seen, caught, left }
 //   adultNoticed      { adultId, name, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
+//   folkNoticed       { folkId, name, type, ... }    what the other people do: called, said (splat.js, ai/folk.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 
 export function createBus() {

@@ -1,0 +1,107 @@
+{
+ "asset": "kid",
+ "steps": [
+  {
+   "step": "00_spend",
+   "kind": "spend",
+   "task_id": null,
+   "status": "done",
+   "credits_estimate": 0,
+   "params": {
+    "tool": "openai",
+    "args": [
+     "gen",
+     "/Users/mostfa/RocketSplatter/assets/generated/kid/concept.png",
+     "Character turnaround sheet of a nine year old boy from a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic child proportions, boy of nine, slim, 1.30 m, messy light brown hair. A red t-shirt, a blue denim shorts with a little dust on the knees, white socks, worn white and blue trainers. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+     "--size",
+     "1536x1024",
+     "--quality",
+     "high"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-02 20:32:37"
+  },
+  {
+   "step": "00_multi-image",
+   "kind": "multi-image",
+   "task_id": "01a23845-7c1c-738b-8297-ae38cebc3d70",
+   "status": "SUCCEEDED",
+   "credits_estimate": 30,
+   "params": {
+    "ai_model": "meshy-7.1",
+    "target_polycount": 10000,
+    "topology": "triangle",
+    "should_texture": true,
+    "enable_pbr": true,
+    "texture_resolution": "2k",
+    "origin_at": "bottom",
+    "should_remesh": true,
+    "pose_mode": "a-pose",
+    "name": "kid",
+    "remove_lighting": true,
+    "image_urls": "<4 images>",
+    "texture_image_urls": "<4 images>"
+   },
+   "files": [
+    "meshy/00_multi-image/texture_image_urls_0__texture_0_01a23845-7c1c-738b-8297-ae38cebc3d70.png",
+    "meshy/00_multi-image/texture_image_urls_1__texture_1_01a23845-7c1c-738b-8297-ae38cebc3d70.png",
+    "meshy/00_multi-image/texture_image_urls_2__texture_2_01a23845-7c1c-738b-8297-ae38cebc3d70.png",
+    "meshy/00_multi-image/texture_image_urls_3__texture_3_01a23845-7c1c-738b-8297-ae38cebc3d70.png",
+    "meshy/00_multi-image/model_url__model.glb",
+    "meshy/00_multi-image/fbx__model.fbx",
+    "meshy/00_multi-image/usdz__model.usdz",
+    "meshy/00_multi-image/obj__model.obj",
+    "meshy/00_multi-image/mtl__model.mtl",
+    "meshy/00_multi-image/stl__model.stl",
+    "meshy/00_multi-image/thumbnail_url__preview.png",
+    "meshy/00_multi-image/base_color__texture_0.png",
+    "meshy/00_multi-image/metallic__texture_0_metallic.png",
+    "meshy/00_multi-image/roughness__texture_0_roughness.png",
+    "meshy/00_multi-image/normal__texture_0_normal.png"
+   ],
+   "at": "2026-12-02 20:43:17"
+  },
+  {
+   "step": "01_rig",
+   "kind": "rig",
+   "task_id": "01a23849-2cf1-76e2-8296-e5606d3afa6f",
+   "status": "SUCCEEDED",
+   "credits_estimate": 5,
+   "params": {
+    "animation_type": "biped",
+    "height_meters": 1.3,
+    "input_task_id": "01a23845-7c1c-738b-8297-ae38cebc3d70"
+   },
+   "files": [
+    "meshy/01_rig/rigged_character_fbx_url__Character_output.fbx",
+    "meshy/01_rig/rigged_character_glb_url__Character_output.glb",
+    "meshy/01_rig/walking_glb_url__Animation_Walking_withSkin.glb",
+    "meshy/01_rig/walking_fbx_url__Animation_Walking_withSkin.fbx",
+    "meshy/01_rig/walking_armature_glb_url__Animation_Walking_withSkin_armature.glb",
+    "meshy/01_rig/running_glb_url__Animation_Running_withSkin.glb",
+    "meshy/01_rig/running_fbx_url__Animation_Running_withSkin.fbx",
+    "meshy/01_rig/running_armature_glb_url__Animation_Running_withSkin_armature.glb"
+   ],
+   "at": "2026-12-02 20:44:40"
+  },
+  {
+   "step": "02_animate",
+   "kind": "animate",
+   "task_id": "01a23849-aed4-73b6-97b0-77e0b3413029",
+   "status": "SUCCEEDED",
+   "credits_estimate": 3,
+   "params": {
+    "rig_task_id": "01a23849-2cf1-76e2-8296-e5606d3afa6f",
+    "action_ids": [
+     410
+    ]
+   },
+   "files": [
+    "meshy/02_animate/animation_glb_url__Animation_Kick_a_Soccer_Ball_withSkin.glb",
+    "meshy/02_animate/animation_fbx_url__Animation_Kick_a_Soccer_Ball_withSkin.fbx"
+   ],
+   "at": "2026-12-02 20:44:50"
+  }
+ ]
+}
