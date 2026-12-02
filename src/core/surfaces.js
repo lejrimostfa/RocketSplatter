@@ -31,6 +31,12 @@ export const SURFACES = {
 	visor: { grip: 0.5, slideMu: 0.25, breakSpeed: 28, breakSpread: 7, restitution: 0.4, absorb: 0, drip: 0.8, soft: 0, mudSource: 0, mudHold: 0.6, sound: 'visor' },
 	// Soapy ground (SPLAT!): a patch a soapy ball left. Hard to start, to turn and to stop on.
 	soap: { grip: 0.16, slideMu: 0.05, breakSpeed: 30, breakSpread: 8, restitution: 0.3, absorb: 0.1, drip: 0.5, soft: 0, mudSource: 0, mudHold: 0.1, sound: 'concrete' },
+	// Elements mode: the patch a frost ball leaves. Very slippery.
+	ice: { grip: 0.1, slideMu: 0.03, breakSpeed: 30, breakSpread: 8, restitution: 0.3, absorb: 0, drip: 0.3, soft: 0, mudSource: 0, mudHold: 0.1, sound: 'concrete' },
+	// Elements mode: the patch a magma ball leaves. Scorched crust, it burns who stands on it.
+	magma: { grip: 0.6, slideMu: 0.35, breakSpeed: 40, breakSpread: 10, restitution: 0.1, absorb: 0.2, drip: 0, soft: 0, mudSource: 0, mudHold: 0.2, sound: 'mud' },
+	// Elements mode: the patch a bounce ball leaves. Springy rubber, it throws who steps on it.
+	bouncePad: { grip: 0.7, slideMu: 0.4, breakSpeed: 45, breakSpread: 10, restitution: 0.6, absorb: 0.05, drip: 0.2, soft: 0, mudSource: 0, mudHold: 0.5, sound: 'bunker' },
 	// The temple (temple.js). Polished marble, basalt and sandstone: hard, a little slippery, a ball breaks on it
 	// at a lower speed than on concrete, the paint sits on top and runs on a wall.
 	stone: { grip: 0.72, slideMu: 0.4, breakSpeed: 20, breakSpread: 5, restitution: 0.4, absorb: 0.1, drip: 0.55, soft: 0, mudSource: 0, mudHold: 1, sound: 'concrete' },

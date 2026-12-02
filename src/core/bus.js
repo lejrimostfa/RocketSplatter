@@ -47,6 +47,23 @@
 //   adultNoticed      { adultId, name, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
 //   folkNoticed       { folkId, name, type, ... }    what the other people do: called, said (splat.js, ai/folk.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
+//
+// Elements mode (sim/elements.js, sim/rulesPaint.js, sim/groundEffects.js). A ball's `kind` is an element there,
+// and paintballImpact on a player also carries segment (the bone of the hit capsule), along (0..1 from its
+// first end to its second) and around (radians, 0 = the body's front, PI = its back, positive = its left).
+//   bodyChanged       { playerId, fraction, threshold, parts }   the painted share of a body, 0..1. parts:
+//                     { [part]: { nU, nV, colors: Uint32Array( nU * nV ) } }, a live view, read only.
+//                     Cell ( u, v ) is colors[ v * nU + u ]: 0 clean, else the hex colour. u goes round the
+//                     part: around = ( u + 0.5 ) / nU * 2 PI - PI. v goes up it: along = ( v + 0.5 ) / nV.
+//                     Parts: head, mask, torso, pack, armL, armR, legL, legR.
+//   statusChanged     { playerId, status: 'frozen' | 'slowed' | 'burning' | null, seconds, t }
+//   playerPushed      { playerId, velocity, byId, t }            a bounce ball throws the body
+//   elementSelected   { playerId, element }                      the ball the next shot fires
+//   groundEffectStarted { id, kind, point, radius, until, t }    a patch of ice, magma or bounce on a floor
+//   groundEffectEnded { id, reason: 'time' | 'steam' | 'covered' | 'reset' }
+//   steamRaised       { point, radius, t }                       magma met ice: both are gone
+//   groundBurn        { playerId, seconds }                      time just spent standing in magma
+//   bouncePad         { playerId, point, speed }                 a body stepped on a bounce patch: up at speed m/s
 
 export function createBus() {
 

@@ -5,7 +5,7 @@
 // Event bus: none here. The mover emits its own events.
 
 import * as THREE from 'three/webgpu';
-import { uv, uniform, vec2, vec3, float, attribute, texture, mix, max, min, dot, smoothstep, normalMap } from 'three/tsl';
+import { uv, uniform, vec2, vec3, float, attribute, texture, mix, max, min, dot, smoothstep, normalMap, sin, time } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { createMover } from '../sim/movement.js';
 import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
@@ -112,7 +112,11 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 	// before the paint goes on: a splat on a grey body keeps its own colour.
 	const tone = uniform( 0 );
 	const base = ix.material.colorNode, lum = dot( base, vec3( 0.2126, 0.7152, 0.0722 ) );
-	ix.material.colorNode = mix( base, vec3( lum.mul( 0.8 ).add( 0.07 ) ), tone.mul( 0.9 ) );
+	// The elements mode: pale blue under ice (chill), an orange flicker on fire (heat). 0 elsewhere.
+	const chill = uniform( 0 ), heat = uniform( 0 );
+	const toned = mix( base, vec3( lum.mul( 0.8 ).add( 0.07 ) ), tone.mul( 0.9 ) );
+	const flicker = sin( time.mul( 23 ) ).mul( sin( time.mul( 7.3 ) ) ).mul( 0.25 ).add( 0.75 );
+	ix.material.colorNode = mix( toned, vec3( 0.5, 0.8, 1 ).mul( lum.mul( 0.4 ).add( 0.6 ) ), chill.mul( 0.9 ) ).add( vec3( 1.4, 0.38, 0.05 ).mul( heat ).mul( flicker ) );
 	applyPaint( ix, layer, { coords: coords(), profile: 'fabric', mud: true, mudColor: '#4a3826' } );
 	mannequin.setMaterial( ix.material );
 	scene.add( mannequin.root );
@@ -129,7 +133,7 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 
 	const player = {
 		id, team, name, local, mover, mannequin, layer, spawn,
-		tone, aim: { yaw: spawn.yaw, pitch: 0 }, alive: true, cooldown: 0, nearMisses: 0,
+		tone, chill, heat, aim: { yaw: spawn.yaw, pitch: 0 }, alive: true, cooldown: 0, nearMisses: 0,
 		eye: new THREE.Vector3(), muzzle: new THREE.Vector3(), muzzleDir: new THREE.Vector3(),
 		respawn() {
 

@@ -1,0 +1,168 @@
+// The HUD of the elements mode. There is no health bar: a player is out when
+// a share of his body (the threshold) is covered in paint. It shows:
+//   bottom left    the local body, front and back, with the painted cells in
+//                  their real colours, and a bar of the painted share with a
+//                  mark at the threshold (maths in game/bodyChart.js)
+//   bottom centre  the three element balls (keys 1, 2, 3), the chosen one lit
+//   centre         the status line (FROZEN 1.4) counting down, and a screen tint
+// DOM only, one container, pointer-events none. Nothing is touched at import.
+// Bus: listens to bodyChanged, statusChanged, elementSelected, playerRespawned,
+// roundReset. Emits nothing.
+
+import { ELEMENTS } from '../sim/elements.js';
+import { chartRects, chartOutline } from './bodyChart.js';
+
+const W = 70, H = 150; // CSS px of each drawing
+const FONT = 'font-family:system-ui,sans-serif;text-shadow:0 1px 4px #000;color:#f4e8c8';
+const NAMES = { frozen: 'FROZEN', slowed: 'SLOWED', burning: 'BURNING' };
+const TINT = {
+	frozen: 'radial-gradient(ellipse at center, rgba(120,200,255,0) 35%, rgba(120,200,255,.5) 100%)',
+	slowed: 'radial-gradient(ellipse at center, rgba(120,200,255,0) 45%, rgba(120,200,255,.2) 100%)',
+	burning: 'radial-gradient(ellipse at center, rgba(255,120,30,0) 35%, rgba(255,110,20,.42) 100%)',
+};
+const hex = ( n ) => '#' + ( n & 0xffffff ).toString( 16 ).padStart( 6, '0' );
+// White at 0, red at 1.
+const fillColor = ( t ) => { const g = Math.round( 255 * ( 1 - t ) ); return `rgb(255,${ g },${ g })`; };
+
+export function createElementHud( { bus, localId, root = document.body } ) {
+
+	const element = document.createElement( 'div' );
+	element.id = 'elementHud';
+	element.style.cssText = 'position:fixed;inset:0;pointer-events:none;' + FONT;
+	const chips = Object.keys( ELEMENTS ).map( ( kind ) => {
+
+		const e = ELEMENTS[ kind ];
+		return `<div data-kind="${ kind }" style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:2px solid transparent;background:rgba(0,0,0,.4);opacity:.55;font-size:13px"><b>${ e.key }</b><span>${ e.name }</span><i style="width:10px;height:10px;border-radius:50%;background:${ hex( e.color ) }"></i></div>`;
+
+	} ).join( '' );
+	const canvas = `<canvas width="${ W }" height="${ H }" style="width:${ W }px;height:${ H }px"></canvas>`;
+	element.innerHTML = `
+		<div class="tint" style="position:absolute;inset:0;opacity:0;transition:opacity .2s"></div>
+		<div class="body" style="position:absolute;left:2.5%;bottom:24%;padding:8px;border-radius:6px;background:rgba(0,0,0,.45)">
+			<div style="display:flex;gap:8px">${ canvas }${ canvas }</div>
+			<div style="margin-top:6px;height:10px;border-radius:3px;background:rgba(255,255,255,.15);position:relative;overflow:hidden">
+				<div class="fill" style="height:100%;width:0"></div>
+				<div class="mark" style="position:absolute;top:0;bottom:0;width:2px;background:#fff;right:0"></div>
+			</div>
+			<div class="pct" style="margin-top:3px;font-size:12px;text-align:center">0 % / 20 %</div>
+		</div>
+		<div class="chips" style="position:absolute;left:0;right:0;bottom:4%;display:flex;justify-content:center;gap:10px">${ chips }</div>
+		<div class="status" style="display:none;position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:22px;font-weight:700;letter-spacing:.06em"></div>`;
+	root.appendChild( element );
+
+	const q = ( c ) => element.querySelector( c );
+	const [ cFront, cBack ] = element.querySelectorAll( 'canvas' );
+	const fill = q( '.fill' ), mark = q( '.mark' ), pct = q( '.pct' ), tint = q( '.tint' ), statusEl = q( '.status' );
+	const dpr = Math.max( 1, globalThis.devicePixelRatio || 1 );
+	for ( const c of [ cFront, cBack ] ) { c.width = Math.round( W * dpr ); c.height = Math.round( H * dpr ); }
+
+	let last = null; // the last bodyChanged of the local player
+
+	function drawView( canvasEl, view, parts ) {
+
+		const g = canvasEl.getContext( '2d' );
+		if ( ! g ) return;
+		g.setTransform( canvasEl.width / W, 0, 0, canvasEl.height / H, 0, 0 );
+		g.clearRect( 0, 0, W, H );
+		g.fillStyle = 'rgba(210,210,210,.28)';
+		g.strokeStyle = 'rgba(230,230,230,.55)';
+		g.lineWidth = 1;
+		for ( const r of chartOutline( view ) ) {
+
+			g.fillRect( r.x * W, r.y * H, r.w * W, r.h * H );
+			g.strokeRect( r.x * W, r.y * H, r.w * W, r.h * H );
+
+		}
+
+		if ( ! parts ) return;
+		for ( const r of chartRects( parts, view ) ) {
+
+			g.fillStyle = hex( r.color );
+			g.fillRect( r.x * W, r.y * H, Math.max( r.w * W, 1 ), Math.max( r.h * H, 1 ) );
+
+		}
+
+	}
+
+	function drawBody() {
+
+		const fraction = last?.fraction ?? 0, threshold = last?.threshold || 0.2;
+		drawView( cFront, 'front', last?.parts );
+		drawView( cBack, 'back', last?.parts );
+		const t = Math.min( 1, fraction / threshold );
+		fill.style.width = ( t * 100 ) + '%';
+		fill.style.background = fillColor( t );
+		pct.textContent = `${ Math.round( fraction * 100 ) } % / ${ Math.round( threshold * 100 ) } %`;
+
+	}
+
+	function select( kind ) {
+
+		for ( const c of element.querySelectorAll( '.chips > div' ) ) {
+
+			const on = c.dataset.kind === kind;
+			c.style.opacity = on ? '1' : '.55';
+			c.style.borderColor = on ? hex( ELEMENTS[ c.dataset.kind ].color ) : 'transparent';
+			c.style.background = on ? 'rgba(0,0,0,.65)' : 'rgba(0,0,0,.4)';
+
+		}
+
+	}
+
+	// Status: counts down from `seconds` on the animation frame clock.
+	let status = null, endAt = 0, raf = 0;
+	function showStatus() {
+
+		const left = ( endAt - performance.now() ) / 1000;
+		if ( ! status || left <= 0 ) { clearStatus(); return; }
+		statusEl.textContent = `${ NAMES[ status ] ?? status.toUpperCase() } ${ left.toFixed( 1 ) }`;
+		raf = requestAnimationFrame( showStatus );
+
+	}
+
+	function clearStatus() {
+
+		status = null;
+		if ( raf ) cancelAnimationFrame( raf );
+		raf = 0;
+		statusEl.style.display = 'none';
+		tint.style.opacity = '0';
+
+	}
+
+	const offs = [
+		bus.on( 'bodyChanged', ( e ) => { if ( e.playerId === localId ) { last = e; drawBody(); } } ),
+		bus.on( 'elementSelected', ( e ) => { if ( e.playerId === localId ) select( e.element ); } ),
+		bus.on( 'statusChanged', ( e ) => {
+
+			if ( e.playerId !== localId ) return;
+			clearStatus();
+			if ( ! e.status || ! ( e.seconds > 0 ) ) return;
+			status = e.status;
+			endAt = performance.now() + e.seconds * 1000;
+			statusEl.style.display = 'block';
+			tint.style.background = TINT[ status ] ?? TINT.slowed;
+			tint.style.opacity = '1';
+			showStatus();
+
+		} ),
+		bus.on( 'playerRespawned', ( e ) => { if ( e.playerId === localId ) clearStatus(); } ),
+		bus.on( 'roundReset', () => clearStatus() ),
+	];
+
+	// The fill is relative to the threshold, so the mark is the right end of the bar.
+	drawBody();
+	select( 'frost' );
+
+	return {
+		element,
+		dispose() {
+
+			for ( const off of offs ) if ( typeof off === 'function' ) off();
+			clearStatus();
+			element.remove();
+
+		},
+	};
+
+}

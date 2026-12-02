@@ -6,11 +6,15 @@
 // scoring 'elimination' (the default): one hit and out until the round ends.
 // scoring 'points': a hit scores, the victim comes back, and a cell
 // (rulesPoints.js, which emits its own events).
+// damage 'paint' (the elements mode): a valid hit paints the body, and a
+// player is out when a share of it is covered (rulesPaint.js).
 
 import { createPoints } from './rulesPoints.js';
+import { createPaint } from './rulesPaint.js';
 
 export const RULES_DEFAULTS = {
 	scoring: 'elimination', // or 'points' (rulesPoints.js)
+	damage: 'hit', // or 'paint' (rulesPaint.js): out when a share of the body is painted
 	countdown: 3, // s before the round goes live
 	roundTime: 180, // s of live play
 	friendlyFire: false,
@@ -33,6 +37,7 @@ export function createRules( { bus, config = {} } ) {
 	let eliminations = [];
 	let state = 'idle', time = 0, countdownLeft = 0, winner = null, endReason = null;
 	const points = cfg.scoring === 'points' ? createPoints( { bus, cfg, players } ) : null;
+	const paint = cfg.damage === 'paint' ? createPaint( { bus, cfg: cfg.paint, players, out: ( victim, byId, bodyPart ) => out( victim, byId, bodyPart ) } ) : null;
 
 	function revive() {
 
@@ -44,6 +49,7 @@ export function createRules( { bus, config = {} } ) {
 
 		shots.clear(); eliminations = []; winner = null; endReason = null;
 		points?.reset();
+		paint?.reset();
 
 	}
 
@@ -127,10 +133,18 @@ export function createRules( { bus, config = {} } ) {
 			projId: e.projId, shooterId: e.shooterId, victimId: e.playerId, bodyPart: e.bodyPart, valid, reason, t: e.t,
 		} );
 		if ( ! valid ) return;
-		victim.alive = false; victim.eliminatedAt = e.t; victim.byId = e.shooterId;
-		eliminations.push( { playerId: victim.id, byId: e.shooterId, bodyPart: e.bodyPart, t: e.t } );
-		bus.emit( 'playerEliminated', { playerId: victim.id, byId: e.shooterId, bodyPart: e.bodyPart, t: e.t } );
-		if ( points ) points.scored( victim, e.shooterId, time );
+		if ( paint ) paint.hit( victim, e ); // out only once enough of the body is painted
+		else out( victim, e.shooterId, e.bodyPart, e.t );
+
+	}
+
+	function out( victim, byId, bodyPart, t = time ) {
+
+		if ( state !== 'live' || ! victim.alive ) return;
+		victim.alive = false; victim.eliminatedAt = t; victim.byId = byId;
+		eliminations.push( { playerId: victim.id, byId, bodyPart, t } );
+		bus.emit( 'playerEliminated', { playerId: victim.id, byId, bodyPart, t } );
+		if ( points ) points.scored( victim, byId, time );
 		else checkElimination();
 
 	}
@@ -164,6 +178,9 @@ export function createRules( { bus, config = {} } ) {
 		isJailed: ( id ) => points?.isJailed( id ) ?? false,
 		jail: ( id, seconds, byId ) => ( state === 'live' ? points?.jail( id, time, seconds, byId ) ?? false : false ),
 		scores: () => points?.scores() ?? {},
+		// Paint damage: the status a player is under ('frozen', 'slowed', 'burning' or null) and the painted share of his body.
+		status: ( id ) => paint?.status( id ) ?? null,
+		bodyFraction: ( id ) => paint?.fraction( id ) ?? 0,
 		penalize: ( id, n = 1 ) => { if ( state === 'live' ) points?.penalty( id, n ); },
 		startRound() {
 
@@ -193,6 +210,7 @@ export function createRules( { bus, config = {} } ) {
 			} else if ( state === 'live' ) {
 
 				time += dt;
+				paint?.update( time );
 				points?.update( time, cfg.roundTime );
 				if ( time >= cfg.roundTime ) { time = cfg.roundTime; endByTime(); }
 
@@ -215,6 +233,7 @@ export function createRules( { bus, config = {} } ) {
 		dispose() {
 
 			for ( const off of offs ) off();
+			paint?.dispose();
 
 		},
 	};
