@@ -2,7 +2,10 @@
 // A marker fires plain paint. Each player also carries a few special balls
 // that carry an element (sim/elements.js): keys 1, 2, 3 arm frost, magma or
 // bounce for the next shots, the same key again goes back to paint, and the
-// HUD shows the ball the next shot fires and the stock. A body is out when a share of it is painted (sim/rulesPaint.js),
+// HUD shows the ball the next shot fires and the stock. Key 4 is the gravity
+// ball: a body it hits falls to the ceiling for a while and walks there head
+// down, and on a floor it leaves a column in which gravity is inverted.
+// The ceiling is the temple's where it is low, else a level 8 m up. A body is out when a share of it is painted (sim/rulesPaint.js),
 // and a ball that breaks on a floor leaves a patch that acts
 // (sim/groundEffects.js): ice to slip on, magma that paints the legs, a pad
 // that throws a body up. The place itself is the temple's runtime.
@@ -16,15 +19,29 @@ import { mulberry32 } from '../../sim/rng.js';
 import { createElementGround } from '../../game/elementGround.js';
 import { createElementHud } from '../../game/elementHud.js';
 import { createElementBursts } from '../../game/elementBursts.js';
+import { createMirrorWorld } from '../../sim/mirrorWorld.js';
+import { templeZone, toGallery, VESTIBULE, STUB } from '../../game/templeFrame.js';
 
 const SPLASH = 1.7; // the marks are this many times a plain ball's
 const SLOWED = 0.5; // share of the pace a slowed body keeps
+const CEILING = 8, LOW = 4.2; // m: where an inverted body stands in the halls, and under the corridor's vault
+// The ceiling an inverted body falls to. The halls are 22 to 44 m high: there it stops at CEILING.
+function ceilingAt( x, z ) {
+
+	if ( templeZone( x, z ) === 'corridor' ) return LOW;
+	const g = toGallery( x, z );
+	if ( Math.abs( g.x ) < STUB.half + 0.5 && g.z > STUB.from - 0.5 && g.z < STUB.to + 0.5 ) return LOW;
+	if ( Math.abs( x ) < VESTIBULE.half + 0.5 && z > VESTIBULE.from - 0.5 && z < VESTIBULE.to + 0.5 ) return Math.min( CEILING, VESTIBULE.height - 0.3 );
+	return CEILING;
+
+}
+
 const BOT_SPECIAL = 1 / 8; // share of a rival's shots that are a special ball, while it has some
 
 export function createRuntime( o ) {
 
 	const base = createTemple( o );
-	let fx = null, view = null, bursts = null, all = [], bus = null, ember = 0;
+	let fx = null, view = null, bursts = null, all = [], bus = null, ember = 0, rules = null, mirror = null, roll = 0;
 	const rng = mulberry32( 311 ), status = new Map();
 
 	const tell = ( p ) => { if ( p.local ) bus.emit( 'elementSelected', { playerId: p.id, element: p.element, stock: { ...p.stock } } ); };
@@ -40,7 +57,8 @@ export function createRuntime( o ) {
 
 		async players( ctx ) {
 
-			( { bus } = ctx );
+			( { bus, rules } = ctx );
+			mirror = createMirrorWorld( ctx.world, ceilingAt );
 			all = ctx.players;
 			const byId = Object.fromEntries( all.map( ( p ) => [ p.id, p ] ) );
 			fx = createGroundEffects( { bus } );
@@ -54,7 +72,7 @@ export function createRuntime( o ) {
 			bus.on( 'bouncePad', ( e ) => byId[ e.playerId ]?.mover.push( { x: 0, y: e.speed, z: 0 } ) );
 			// The body shows its status: pale blue on ice, a flicker of orange on fire (players.js chill, heat).
 			bus.on( 'statusChanged', ( e ) => { status.set( e.playerId, e.status ); } );
-			return { groundEffects: fx, elementGround: view };
+			return { groundEffects: fx, elementGround: view, mirrorWorld: mirror };
 
 		},
 
@@ -95,10 +113,31 @@ export function createRuntime( o ) {
 		},
 		holdFire: ( p ) => status.get( p.id ) === 'frozen',
 
+		// On a ceiling the view rolls over with the body.
+		view( camera, dt ) {
+
+			const you = all.find( ( p ) => p.local );
+			roll += ( ( you?.mover.state.inverted ? Math.PI : 0 ) - roll ) * Math.min( 1, dt * 10 );
+			if ( roll < 0.002 ) return;
+			camera.rotateZ( roll );
+			camera.updateMatrixWorld();
+
+		},
+
 		update( dt, live, t ) {
 
 			base.update?.( dt, live, t );
-			if ( live ) fx.update( dt, t, all.map( ( p ) => ( { id: p.id, pos: p.mover.state.pos, grounded: p.mover.state.mode === 'ground', alive: p.alive } ) ) );
+			if ( live ) fx.update( dt, t, all.map( ( p ) => ( { id: p.id, pos: p.mover.state.pos, grounded: p.mover.state.mode === 'ground' && ! p.mover.state.inverted, alive: p.alive } ) ) );
+			// Gravity: inverted while a gravity ball's time runs (rulesPaint.js), or inside the column over a gravity patch.
+			const columns = fx.patches().filter( ( q ) => q.kind === 'gravity' );
+			for ( const p of all ) {
+
+				const at = p.mover.state.pos;
+				const want = p.alive && ( rules.flipped( p.id ) || columns.some( ( q ) => at.y > q.y - 0.5 && Math.hypot( at.x - q.x, at.z - q.z ) < q.r ) );
+				if ( want !== !! p.mover.state.inverted ) p.mover.invert( want, mirror );
+
+			}
+
 			view.update( t );
 			bursts.update( dt );
 			// A burning body sheds embers.
@@ -110,6 +149,7 @@ export function createRuntime( o ) {
 				const s = status.get( p.id ), k = Math.min( 1, dt * 6 );
 				if ( p.chill ) p.chill.value += ( ( s === 'frozen' ? 1 : s === 'slowed' ? 0.45 : 0 ) - p.chill.value ) * k;
 				if ( p.heat ) p.heat.value += ( ( s === 'burning' ? 1 : 0 ) - p.heat.value ) * k;
+				if ( shed && p.mover.state.inverted ) { const at = p.mover.state.pos; bursts.burst( 'gravity', { x: at.x, y: at.y - 0.3, z: at.z }, undefined, 2, 0.3 ); }
 				if ( shed && s === 'burning' ) { const at = p.mover.state.pos; bursts.burst( 'magma', { x: at.x, y: at.y + 1, z: at.z }, undefined, 3, 0.25 ); }
 
 			}

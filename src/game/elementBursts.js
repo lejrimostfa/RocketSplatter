@@ -15,6 +15,7 @@ const LOOK = {
 	frost: { n: 14, speed: 4.5, up: 0.7, g: 9.8, life: 0.7, size: 0.035, color: 0xcfeaff, glow: 0.4, alpha: 0.9 },
 	magma: { n: 12, speed: 1.6, up: 1, g: - 1.2, life: 1.3, size: 0.03, color: 0xff7a1c, glow: 0.8, alpha: 0.9 },
 	bounce: { n: 14, speed: 5.5, up: 1, g: 9.8, life: 0.9, size: 0.04, color: ELEMENTS.bounce.color, glow: 0.5, alpha: 0.9 },
+	gravity: { n: 12, speed: 1.6, up: 1, g: - 7, life: 0.8, size: 0.03, color: ELEMENTS.gravity.color, glow: 0.7, alpha: 0.9 },
 	steam: { n: 18, speed: 1.1, up: 1, g: - 1.6, life: 2.2, size: 0.12, color: 0xdfe6ea, glow: 0.12, alpha: 0.14 },
 };
 

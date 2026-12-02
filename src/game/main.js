@@ -233,7 +233,7 @@ export async function play( mode, prepared ) {
 	let time = 0;
 	const soundLog = createSoundLog( bus, () => time ); // bus: shotFired, footstep; the bots hear them
 	let started = false, demo = null, stepped = false, frames = 0, fpsT = 0, fps = 0, spectate = null;
-	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3(), axis = new THREE.Vector3();
+	const tmp = new THREE.Vector3(), sunNdc = new THREE.Vector3(), fwd = new THREE.Vector3(), axis = new THREE.Vector3(), flipQ = new THREE.Quaternion();
 	const neutral = ( p ) => ( { moveX: 0, moveZ: 0, yaw: p.aim.yaw, pitch: p.aim.pitch, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
 
 	function newRound() {
@@ -350,6 +350,9 @@ export async function play( mode, prepared ) {
 
 		} else you.bodyYaw = you.aim.yaw;
 
+		// Head down on a ceiling (movement.js invert): the view is rolled over, so left and right swap for the keys and the mouse.
+		input.state.flip = !! you.mover.state.inverted;
+		if ( input.state.flip ) move = { ...move, moveX: - move.moveX, lean: - move.lean };
 		// Sighting: a careful walk, no sprint, a slower hand.
 		const aiming = !! edges.aim && you.alive;
 		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
@@ -425,7 +428,18 @@ export async function play( mode, prepared ) {
 			const reload = p.hopper?.before( dt );
 			// The elbows bend round cover (markerClearance.js createReachTest).
 			p.reachTest ??= createReachTest( world, p.id );
-			p.mannequin.pose( p.mover.state, dt, { aimYaw: p.aim.yaw, aimPitch: p.aim.pitch, bodyYaw: p.local ? p.bodyYaw : undefined, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
+			// Gravity inverted: the body is posed upright with its feet at the anchor, then turned over about the
+			// way it faces. So the pose gets the aim it must have before that turn: the pitch and the hips mirrored.
+			const ms = p.mover.state, inv = !! ms.inverted;
+			const posed = inv ? Object.assign( p.upright ??= {}, ms, { eyeHeight: - ms.eyeHeight } ) : ms;
+			p.mannequin.pose( posed, dt, { aimYaw: p.aim.yaw, aimPitch: inv ? - p.aim.pitch : p.aim.pitch, bodyYaw: ! p.local ? undefined : inv ? 2 * p.aim.yaw - p.bodyYaw : p.bodyYaw, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
+			if ( inv ) {
+
+				const root = p.mannequin.root;
+				root.quaternion.premultiply( flipQ.setFromAxisAngle( axis.set( - Math.sin( p.aim.yaw ), 0, - Math.cos( p.aim.yaw ) ), Math.PI ) );
+				root.updateMatrixWorld( true );
+
+			}
 			p.tone.value = p.mannequin.dead ?? 0; // the outfit greys as the marker goes up (players.js)
 			p.hopper?.after( dt );
 			p.mannequin.eyeWorld( p.eye );
@@ -478,6 +492,7 @@ export async function play( mode, prepared ) {
 		balls.update( camera, dt );
 		visor.update( dt, you.mover.state );
 		bodycam.update( dt, you.mover.state, you.aim.yaw, you.aim.pitch, you.eye );
+		run.view?.( camera, dt ); // a level may turn the view (the elements mode: rolled over on a ceiling)
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
 		if ( spectate ) { camera.position.fromArray( spectate.pos ); camera.lookAt( ...spectate.target ); camera.updateMatrixWorld(); }
 		air?.update( dt, camera ); // after the camera has moved: the motes' box follows it

@@ -33,7 +33,7 @@ export function createMover( { id, bus, world, params, start } ) {
 		pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
 		posture: 'stand', mode: 'ground', lean: 0, leanOff: { x: 0, z: 0 }, eyeHeight: p.eye.stand,
 		speed: 0, exertion: 0, stride: 0, surface: 'soil', grounded: true,
-		support: null, headroom: Infinity, postureBlocked: null, ladder: null, hidden: null, jumped: false,
+		support: null, headroom: Infinity, postureBlocked: null, ladder: null, hidden: null, jumped: false, inverted: false,
 		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0 },
 		vault: { active: false, kind: null, t: 0, colliderId: null, from: null, to: null, top: 0, handPoint: null },
 		contact: { colliderId: null, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, pressure: 0 },
@@ -44,7 +44,19 @@ export function createMover( { id, bus, world, params, start } ) {
 		clock: 0, jumpAt: 0, ladderAt: 0, ladder: null, drag: 1, rustleAt: 0 };
 	const ctx = {
 		id, world, p, state, mem,
-		emit: ( type, payload ) => bus?.emit( type, payload ),
+		// Inverted, the step runs in the mirrored world: what it says of heights is turned back.
+		emit( type, payload ) {
+
+			if ( state.inverted && payload ) {
+
+				payload.inverted = true;
+				for ( const k of [ 'point', 'from', 'to' ] ) if ( payload[ k ] && Number.isFinite( payload[ k ].y ) ) payload[ k ] = { ...payload[ k ], y: - payload[ k ].y };
+
+			}
+
+			bus?.emit( type, payload );
+
+		},
 		setPosture( posture ) {
 
 			if ( state.posture === posture ) return;
@@ -186,6 +198,13 @@ export function createMover( { id, bus, world, params, start } ) {
 
 	}
 
+	// In and out of the mirrored world: heights and vertical speeds change sign.
+	function mirror() {
+
+		state.pos.y = - state.pos.y; state.vel.y = - state.vel.y; state.eyeHeight = - state.eyeHeight; mem.airPeak = - mem.airPeak;
+
+	}
+
 	const mover = {
 		id,
 		state,
@@ -194,12 +213,36 @@ export function createMover( { id, bus, world, params, start } ) {
 		step( dt, input ) {
 
 			if ( ! ( dt > 0 ) ) return;
+			if ( state.inverted ) mirror(); // into the mirrored world, and back out below
 			const n = Math.max( 1, Math.ceil( dt / p.substep - 1e-6 ) );
 			const h = dt / n;
 			for ( let i = 0; i < n; i ++ ) substep( h, input || {}, i === 0 );
 			const g = underFeet( ctx );
 			state.surface = g.surface;
 			state.support = state.grounded ? g.colliderId : null;
+			if ( state.inverted ) mirror();
+
+		},
+		/**
+		 * Gravity inverted or not. Inverted, the body falls to the ceiling of `mirrorWorld` (mirrorWorld.js)
+		 * and stands on it head down: state.pos is then where the feet are, on the ceiling, and
+		 * state.eyeHeight is negative, so pos.y + eyeHeight is still the eye. The body turns over
+		 * about its middle and falls from there. Not during a vault or on a ladder: returns false.
+		 */
+		invert( on, mirrorWorld ) {
+
+			if ( on === !! state.inverted ) return true;
+			if ( state.mode === 'vault' || state.mode === 'ladder' || ( on && ! mirrorWorld ) ) return false;
+			if ( state.posture === 'prone' ) ctx.setPosture( 'crouch' );
+			const h = p.height[ state.posture ] ?? p.height.stand;
+			state.pos.y += on ? h : - h;
+			state.inverted = on; ctx.world = on ? mirrorWorld : world;
+			state.eyeHeight = ( on ? - 1 : 1 ) * Math.abs( state.eyeHeight );
+			state.vel.y = 0; state.mode = 'air'; state.grounded = false; state.support = null; state.jumped = false;
+			state.slide.active = false; state.leanOff.x = state.leanOff.z = 0;
+			mem.airPeak = on ? - state.pos.y : state.pos.y;
+			clearContact( state );
+			return true;
 
 		},
 		/** A velocity added from outside (a bounce ball, a bounce pad). Upward, it takes the body off the ground. */
@@ -209,6 +252,7 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.vel.x += v.x || 0; state.vel.z += v.z || 0;
 			if ( ! ( v.y > 0 ) ) return true;
 			state.vel.y = Math.max( 0, state.vel.y ) + v.y;
+			if ( state.inverted ) state.vel.y = - state.vel.y; // real coordinates here: up is away from the floor, toward the ceiling it stands on
 			state.slide.active = false;
 			if ( state.posture === 'prone' ) ctx.setPosture( 'crouch' );
 			state.mode = 'air'; state.grounded = false; state.support = null; state.jumped = true;
@@ -218,6 +262,7 @@ export function createMover( { id, bus, world, params, start } ) {
 		},
 		teleport( pos, yaw = state.yaw ) {
 
+			state.inverted = false; ctx.world = world; state.eyeHeight = Math.abs( state.eyeHeight );
 			// Without a height, the top support. With one, the support at or just above it.
 			const g = supportAt( world, pos.x, pos.z, Number.isFinite( pos.y ) ? pos.y + p.stepUp : Infinity );
 			const y = Number.isFinite( pos.y ) ? pos.y : g.y;

@@ -115,7 +115,7 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 		bus.on( 'footstep', ( e ) => {
 
 			const P = players.get( e.playerId ), S = SURFACES[ e.surface ] ?? SURFACES.soil;
-			if ( ! P || e.kind === 'crawl' ) return;
+			if ( ! P || e.kind === 'crawl' || e.inverted ) return; // inverted: the feet are on the ceiling (movement.js invert)
 			const c = P.carry;
 			const heavy = e.kind === 'sprint' || e.kind === 'land' ? 1.3 : 1;
 			const press = S.soft > 0 ? Math.min( 1, S.soft / PRESS_DEPTH * heavy ) : 0;
@@ -135,6 +135,7 @@ export function createMarks( { bus, painter, paintables, groundLayer } ) {
 
 		bus.on( 'slideMoved', ( e ) => {
 
+			if ( e.inverted ) return;
 			const P = players.get( e.playerId ), S = SURFACES[ e.surface ] ?? SURFACES.soil;
 			if ( ! P ) return;
 			a.set( e.from.x, 0, e.from.z ); b.set( e.to.x, 0, e.to.z );

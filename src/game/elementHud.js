@@ -8,8 +8,8 @@
 //   by the dot     a disc of the colour the next shot fires, and its name when special
 //   centre         the status line (FROZEN 1.4) counting down, and a screen tint
 // DOM only, one container, pointer-events none. Nothing is touched at import.
-// Bus: listens to bodyChanged, statusChanged, elementSelected, playerRespawned,
-// roundReset. Emits nothing.
+// Bus: listens to bodyChanged, statusChanged, gravityChanged, elementSelected,
+// playerRespawned, roundReset. Emits nothing.
 
 import { ELEMENTS, PLAIN } from '../sim/elements.js';
 import { chartRects, chartOutline } from './bodyChart.js';
@@ -47,6 +47,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 		</div>
 		<div class="chips" style="position:absolute;left:0;right:0;bottom:4%;display:flex;justify-content:center;gap:10px">${ chips }</div>
 		<div class="next" style="position:absolute;left:calc(50% + 26px);top:calc(50% + 14px);display:flex;align-items:center;gap:6px;font-size:12px;text-shadow:0 1px 4px #000"><i style="width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.85)"></i><span></span></div>
+		<div class="grav" style="display:none;position:absolute;left:50%;top:64%;transform:translateX(-50%);font-size:18px;font-weight:700;letter-spacing:.06em;color:#c9a8ff"></div>
 		<div class="status" style="display:none;position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:22px;font-weight:700;letter-spacing:.06em"></div>`;
 	root.appendChild( element );
 
@@ -137,7 +138,30 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 
 	}
 
+	// Gravity inverted by a ball: its own line, counted down the same way.
+	const gravEl = q( '.grav' );
+	let gravEnd = 0, gravRaf = 0;
+	function showGrav() {
+
+		const left = ( gravEnd - performance.now() ) / 1000;
+		gravRaf = 0;
+		if ( left <= 0 ) { gravEl.style.display = 'none'; return; }
+		gravEl.style.display = 'block';
+		gravEl.textContent = `GRAVITY INVERTED ${ left.toFixed( 1 ) }`;
+		gravRaf = requestAnimationFrame( showGrav );
+
+	}
+
+	function setGrav( seconds ) {
+
+		if ( gravRaf ) cancelAnimationFrame( gravRaf );
+		gravEnd = performance.now() + Math.max( 0, seconds ) * 1000;
+		showGrav();
+
+	}
+
 	const offs = [
+		bus.on( 'gravityChanged', ( e ) => { if ( e.playerId === localId ) setGrav( e.inverted ? e.seconds : 0 ); } ),
 		bus.on( 'bodyChanged', ( e ) => { if ( e.playerId === localId ) { last = e; drawBody(); } } ),
 		bus.on( 'elementSelected', ( e ) => { if ( e.playerId === localId ) select( e.element, e.stock ); } ),
 		bus.on( 'statusChanged', ( e ) => {
@@ -166,7 +190,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 		dispose() {
 
 			for ( const off of offs ) if ( typeof off === 'function' ) off();
-			clearStatus();
+			clearStatus(); setGrav( 0 );
 			element.remove();
 
 		},

@@ -178,3 +178,28 @@ describe( 'paint damage in the rules', () => {
 	} );
 
 } );
+
+describe( 'gravity ball in the rules', () => {
+
+	it( 'inverts for six seconds, and a second ball turns it back at once', () => {
+
+		const bus = createBus(), log = [];
+		bus.on( 'gravityChanged', ( e ) => log.push( e.inverted ) );
+		const rules = createRules( { bus, config: { countdown: 0, scoring: 'points', damage: 'paint' } } );
+		rules.addPlayer( { id: 'a', team: 'home' } ); rules.addPlayer( { id: 'b', team: 'away' } );
+		rules.startRound();
+		const hit = () => bus.emit( 'paintballImpact', { projId: 1, shooterId: 'a', playerId: 'b', bodyPart: 'marker', outcome: 'break', kind: 'gravity', color: 1, velocity: { x: 0, y: 0, z: - 1 }, t: 0 } );
+		hit();
+		expect( rules.flipped( 'b' ) ).toBe( true );
+		hit();
+		expect( rules.flipped( 'b' ) ).toBe( false );
+		hit();
+		rules.update( 5.9 );
+		expect( rules.flipped( 'b' ) ).toBe( true );
+		rules.update( 0.2 );
+		expect( rules.flipped( 'b' ) ).toBe( false );
+		expect( log ).toEqual( [ true, false, true, false ] );
+
+	} );
+
+} );
