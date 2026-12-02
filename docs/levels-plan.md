@@ -1,6 +1,6 @@
 # Living levels: plan
 
-Status: 2026-12-02. Steps 0 to 4 done: the level registry, the block kit, the nav grid, the supermarket blockout (`?supermarket`, key 5), its points mode with respawn and cell, its staff who catch shooters, and its shoppers who panic. Steps 5 and on not started.
+Status: 2026-12-02. Steps 0 to 5 done: the level registry, the block kit, the nav grid, the supermarket blockout (`?supermarket`, key 5), its points mode with respawn and cell, its staff who catch shooters, its shoppers who panic, and goods that fall off the shelves. Step 6 (the user's play test) is next.
 
 ## Goal
 
@@ -145,7 +145,7 @@ Block levels first, no art. The blocks take flat colours per kind (shelves grey,
 | 2 | Score mode, respawn, cell | done 2026-12-02: in 60 s headless a rival scored 2, both victims came back; a player sent to the cell stood in it, could not fire, came out by its door after 5 s |
 | 3 | Staff on the warden, catch to cell | done 2026-12-02: in 90 s headless the staff caught bots and sent them to the cell, a chased bot ran; a player firing in front of the guard was caught in 3 s |
 | 4 | Crowd | done 2026-12-02: 30 shoppers wander; 3.5 s after shots into a shelf 17 flee and 10 hide; in 15 s most are out; a shopper hit costs a point and sets the three staff on the shooter |
-| 5 | Breakable products | shots burst products, debris falls and rests, floor gets splats |
+| 5 | Breakable products | done 2026-12-02: a ball on a shelf knocks off the packs within 24 cm on its side; they fly out, bounce, lie flat in the aisle; about a third leave a splat of their colour |
 | 6 | Play test by the user, tuning | numbers from a real session |
 | 7 | School, LA street, pitch, yacht, village | one level per step, each with its twist |
 
@@ -184,6 +184,15 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - `src/levels/life.js`: staff and crowd from the site's zones, one call from `main.js`. Each civilian is one hit capsule in the world. A ball that breaks on one: `civilianHit`, a point off (`rules.penalize`), and every staff member searches for the shooter (`staff.alarm`).
 - The supermarket: 30 shoppers, the front door and an emergency exit at the back, east.
 - Not done: no sound for the crowd (screams), no paint layer on a civilian.
+
+### Step 5 as built
+
+- `src/levels/products.js`, pure: 4859 packs on the 14 shelves, seeded widths, heights and colours, standing 1 cm proud of each long face. `burst()` knocks off the packs within 24 cm of a ball that broke on a shelf, on its side only, pushed out of the face with spin. `step()` flies, bounces and lays them flat on the floor; at most 300 move at once. A new round puts them all back.
+- `src/levels/productsView.js`: one instanced box per pack, one draw call, a paler label band. Only the packs that fell are moved each frame.
+- The shelves' shader now draws only the dark back and the boards (`levels/blocks.js`).
+- A spill is a splat stamped straight into the floor's paint layer (`marks.stampImpact`), not a bus event, so it scores nothing and frightens nobody. The ball itself already frightens the shoppers.
+- The supermarket's runtime wires it: no change to `main.js`. Bus: `propBroken { colliderId, point, kind: 'products', count }`.
+- Not done: fallen packs are not colliders (a body walks through them) and do not take paint; no sound of falling goods.
 
 ## Risks
 

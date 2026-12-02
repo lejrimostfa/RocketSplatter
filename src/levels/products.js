@@ -1,0 +1,150 @@
+// The goods on a level's shelves, as data, and what a ball does to them.
+// No three.js: levels/productsView.js draws them, the runtime wires them.
+//
+// Every block of kind `shelf` (kit.js) carries packs on its two long faces:
+// a kick plate, four shelves, packs of seeded widths, heights and colours,
+// standing 1 cm proud of the face. A pack is `shelf`, `loose` or `rest`.
+//   burst( colliderId, point, normal, rng )  a ball broke on a shelf: the packs
+//            within `reach` of the point fall off, pushed out of the face
+//   step( dt )  loose packs fly, spin, bounce on the floor and come to rest.
+//            At most `maxLoose` move at once: the oldest is laid on the floor.
+// A pack that lands for the first time may spill: step() returns those
+// landings, and the runtime stamps a splat of the pack's colour there.
+// Event bus: none.
+
+export const PRODUCTS_DEFAULTS = {
+	kick: 0.12, pitch: 0.42, rows: 4, board: 0.03, depth: 0.22, proud: 0.01,
+	width: [ 0.12, 0.26 ], tall: [ 0.5, 0.85 ], // pack width (m) and height (share of a row)
+	reach: 0.24, // m from the impact: the packs that fall
+	push: [ 0.8, 2.4 ], lift: [ 0.3, 1.6 ], scatter: 0.9, spin: 9, // m/s out of the face and up, along it, rad/s
+	gravity: 9.81, restitution: 0.3, friction: 0.6, settle: 0.25, // m/s under which a pack on the floor stops
+	spill: 0.35, // share of packs that leave a splat where they land
+	maxLoose: 300,
+};
+
+const lerp = ( [ a, b ], t ) => a + ( b - a ) * t;
+
+/** A pack's colour, 0..1 per channel, from its hue: darker than full. The view and the spills share it. */
+export function packRGB( k ) {
+
+	const h = k.hue * Math.PI * 2, f = ( a ) => ( 0.5 + 0.5 * Math.cos( h - a ) ) * 0.55 + 0.03;
+	return [ f( 0 ), f( 2.09 ), f( 4.19 ) ];
+
+}
+
+/** The packs on every shelf of `colliders`. rng: seeded, so a level always has the same goods. */
+export function createProducts( { colliders, rng, params = {} } ) {
+
+	const P = { ...PRODUCTS_DEFAULTS, ...params };
+	const packs = [], byShelf = new Map();
+	for ( const c of colliders ) {
+
+		if ( c.block !== 'shelf' ) continue;
+		const list = [];
+		const cos = Math.cos( c.yaw ), sin = Math.sin( c.yaw ), floor = c.center.y - c.half.y;
+		// Local (x across, z along) to world.
+		const world = ( lx, lz ) => ( { x: c.center.x + lx * cos + lz * sin, z: c.center.z - lx * sin + lz * cos } );
+		for ( const side of [ - 1, 1 ] ) for ( let row = 0; row < P.rows; row ++ ) {
+
+			const width = lerp( P.width, rng() ), base = floor + P.kick + row * P.pitch + P.board;
+			for ( let z = - c.half.z + 0.05; z + width < c.half.z - 0.05; z += width ) {
+
+				const h = ( P.pitch - P.board ) * lerp( P.tall, rng() ), w = width * 0.88;
+				const lx = side * ( c.half.x - P.depth / 2 + P.proud ), at = world( lx, z + width / 2 );
+				const pack = {
+					id: packs.length, shelf: c.id, side, x: at.x, y: base + h / 2, z: at.z, yaw: c.yaw,
+					size: [ P.depth, h, w ], hue: rng(), label: rng() < 0.5, state: 'shelf',
+					vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, since: 0, landed: false,
+					normal: { x: side * cos, z: - side * sin },
+				};
+				pack.home = { x: pack.x, y: pack.y, z: pack.z, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, state: 'shelf', landed: false };
+				packs.push( pack ); list.push( pack );
+
+			}
+
+		}
+
+		byShelf.set( c.id, list );
+
+	}
+
+	const loose = [];
+	let time = 0;
+
+	// At rest, flat on a face: a tall pack lies on its side (a quarter turn about its depth), a low one stands.
+	// The view turns a pack by its yaw, then rx about its own depth (Euler YXZ), so rx swaps height and width.
+	function layDown( p ) {
+
+		p.state = 'rest'; p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0;
+		const lie = p.size[ 1 ] > p.size[ 2 ];
+		p.rx = lie ? Math.PI / 2 : 0; p.rz = 0;
+		p.y = ( lie ? p.size[ 2 ] : p.size[ 1 ] ) / 2;
+
+	}
+
+	return {
+
+		packs, params: P,
+		get loose() { return loose.length; },
+
+		/** A ball broke at `point` on shelf `colliderId`: the packs near it fall. Returns them. */
+		burst( colliderId, point, rng ) {
+
+			const list = byShelf.get( colliderId );
+			if ( ! list ) return [];
+			const out = [];
+			for ( const p of list ) {
+
+				if ( p.state !== 'shelf' || Math.hypot( p.x - point.x, p.y - point.y, p.z - point.z ) > P.reach + Math.max( ...p.size ) / 2 ) continue;
+				// Only the face the ball came to: a pack on the far side stays.
+				if ( ( point.x - p.x ) * p.normal.x + ( point.z - p.z ) * p.normal.z < - 0.05 ) continue;
+				const push = lerp( P.push, rng() ), along = ( rng() - 0.5 ) * 2 * P.scatter;
+				p.vx = p.normal.x * push + p.normal.z * along; p.vz = p.normal.z * push - p.normal.x * along; p.vy = lerp( P.lift, rng() );
+				p.wx = ( rng() - 0.5 ) * 2 * P.spin; p.wy = ( rng() - 0.5 ) * P.spin; p.wz = ( rng() - 0.5 ) * 2 * P.spin;
+				p.state = 'loose'; p.since = time;
+				loose.push( p ); out.push( p );
+
+			}
+
+			while ( loose.length > P.maxLoose ) layDown( loose.shift() );
+			return out;
+
+		},
+
+		/** One frame. Returns the packs that just touched the floor for the first time and spill. */
+		step( dt, rng ) {
+
+			time += dt;
+			const spills = [];
+			for ( let i = loose.length - 1; i >= 0; i -- ) {
+
+				const p = loose[ i ], low = Math.min( ...p.size ) / 2;
+				p.vy -= P.gravity * dt;
+				p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+				p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+				if ( p.y > low ) continue;
+				// The floor: a bounce, friction, the spin dies.
+				p.y = low;
+				if ( ! p.landed ) { p.landed = true; if ( rng() < P.spill ) spills.push( p ); }
+				p.vy = - p.vy * P.restitution;
+				p.vx *= 1 - P.friction; p.vz *= 1 - P.friction;
+				p.wx *= 0.5; p.wy *= 0.5; p.wz *= 0.5;
+				if ( Math.abs( p.vy ) < P.settle && Math.hypot( p.vx, p.vz ) < P.settle ) { layDown( p ); loose.splice( i, 1 ); }
+
+			}
+
+			return spills;
+
+		},
+
+		/** A new round: every pack back on its shelf. */
+		reset() {
+
+			for ( const p of packs ) if ( p.state !== 'shelf' ) Object.assign( p, p.home );
+			loose.length = 0;
+
+		},
+
+	};
+
+}
