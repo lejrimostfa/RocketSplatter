@@ -65,6 +65,10 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 
 			followLayers();
 			ix.update( focus ); // the AO radius follows the distance looked at
+			// The frame goes to the canvas. The pipeline draws its last quad into the renderer's current
+			// target, and a room's reflection probe (infinitex thermes/probe.js) can leave its cube target
+			// current at load. Then every frame went into the cube and the canvas kept one old picture.
+			renderer.setRenderTarget( null );
 			ix.render();
 
 		},
