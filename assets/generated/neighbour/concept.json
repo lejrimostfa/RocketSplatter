@@ -1,0 +1,21 @@
+{
+ "model": "gpt-image-2.5-flare",
+ "prompt": "Character turnaround sheet of a retired woman who lives in a small modern French village. Exactly four full-body views in one row, left to right: front, left side, back, right side. Same character, same scale, same height, feet on one baseline. Realistic adult proportions, woman in her mid sixties, medium build, 1.63 m, short curly grey hair. A faded floral blouse, a dark green gardening apron tied at the waist, beige cotton trousers, green rubber garden boots, plain light gardening gloves on both hands. A-pose in every view: arms straight, about 40 degrees out from the body, well clear of the torso, legs slightly apart, feet parallel and flat. In the side views the arms hang in that same A-pose and never point at the camera. EMPTY HANDS: nothing held, no bag, no phone. Bare hands, relaxed, fingers together, thumb apart. Realistic game character, clean readable matte fabric, flat even colours with no painted shadows, no dirt, no logos, no text or lettering anywhere on the clothes. Even spacing with clear empty background between the views, never touching the next view. Plain flat light grey background, soft even studio lighting, no cast shadows, no floor, no text, no labels, no borders, no extra panels.",
+ "size": "1536x1024",
+ "quality": "high",
+ "n": 1,
+ "images": [],
+ "usage": {
+  "input_tokens": 275,
+  "input_tokens_details": {
+   "image_tokens": 0,
+   "text_tokens": 275
+  },
+  "output_tokens": 1372,
+  "output_tokens_details": {
+   "image_tokens": 1372,
+   "text_tokens": 0
+  },
+  "total_tokens": 1647
+ }
+}
