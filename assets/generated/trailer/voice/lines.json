@@ -1,0 +1,15 @@
+{"langue": "en", "debutS": 0.2, "ecartS": 0.6,
+ "voix": {
+  "M": {"nom": "Mayor", "eleven": "JBFqnCBsd6RMkjVDRZzb", "kokoro": "bm_george", "stabilite": 0.4},
+  "C": {"nom": "Cop", "eleven": "onwK4e9ZLuTAKqWW03F9", "kokoro": "bm_daniel", "stabilite": 0.4},
+  "T": {"nom": "Teammate", "eleven": "TX3LPaxmHKxFdv7VOQHJ", "kokoro": "am_liam", "stabilite": 0.4},
+  "R": {"nom": "Rival", "eleven": "N2lVS1w4EtoT3dr4eOWO", "kokoro": "am_michael", "stabilite": 0.4}
+ },
+ "lignes": [
+  {"qui": "T", "texte": "[whispers] Two on the left. On me... go!"},
+  {"qui": "R", "texte": "[shouting] Got you!"},
+  {"qui": "M", "texte": "[shouting] Hey! You there!"},
+  {"qui": "C", "texte": "[shouting] Stop right there, young one!"},
+  {"qui": "M", "texte": "[distraught] My car! My lovely car!"},
+  {"qui": "M", "texte": "[sighs] Oh, not the car. Not again."}
+ ]}
