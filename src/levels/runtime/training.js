@@ -2,7 +2,8 @@
 // its blocks (levels/blocks.js), and the course itself
 // (levels/training/course.js), which decides when a stand is done. Here its
 // decisions are shown: a gate that opens and a board that is hit sink into
-// the floor. The stands are data: levels/training/stands.js.
+// the floor. The cutouts of the stand of who to shoot get their pictures
+// (levels/training/cutouts.js). The stands are data: levels/training/stands.js.
 // Hooks: see levels/registry.js. The skip key (K) comes in through `edges`.
 // Bus: the course listens and emits (course.js). This file emits nothing.
 
@@ -11,6 +12,7 @@ import { float, vec3, mix, step } from 'three/tsl';
 import { COURSE, STRIPS } from '../training/site.js';
 import { createCourse } from '../training/course.js';
 import { createBlocks } from '../blocks.js';
+import { dressCutouts } from '../training/cutouts.js';
 
 const FLOOR = { family: 'stone', mode: 'concrete', intent: 'smooth grey concrete of a training yard', color: '#a9a7a1', color2: '#989690', color3: '#b8b6b0', color4: '#8c8a85', bubbles: 0.1, aggregate: 0.3, formwork: 0, polish: 0.2, roughness: 0.7 };
 const SINK = 9; // m/s a gate or a board goes down, and comes back
@@ -40,6 +42,7 @@ export function createRuntime() {
 			const blocks = createBlocks( { scene, painter, colliders } );
 			Object.assign( props.paintables, blocks.paintables );
 			// The gates and the boards: each mesh follows its collider, which the course moves.
+			dressCutouts( { cutouts: COURSE.stands.flatMap( ( s ) => s.cutouts ), colliders, meshOf: ( id ) => blocks.group.getObjectByName( id ) } );
 			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets ] ) );
 			moving = colliders.filter( ( c ) => ids.has( c.id ) ).map( ( c ) => ( { c, mesh: blocks.group.getObjectByName( c.id ) } ) );
 

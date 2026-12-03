@@ -54,12 +54,13 @@ describe( 'training course', () => {
 
 	it( 'is done from start to end by the stands\' own demo', () => {
 
-		const o = setup(), run = createDemoRun( COURSE.stands ), shoot = COURSE.stands.find( ( s ) => s.id === 'shoot' );
+		const o = setup(), run = createDemoRun( COURSE.stands );
 		let t = 0;
 		for ( ; t < 240 && ! o.course.finished; t += 1 / 60 ) {
 
 			// The shots are not played here: a ball is said to break on each board.
-			if ( run.step?.aim && o.course.index === shoot.index && ! o.course.done ) for ( const id of shoot.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } );
+			const shoot = COURSE.stands[ o.course.index ];
+			if ( run.step?.aim && run.step.stand === shoot.index && ! o.course.done ) for ( const id of shoot.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } );
 			const input = run.input( o.mover.state );
 			if ( ! input ) break;
 			o.mover.step( 1 / 60, input );
@@ -97,6 +98,26 @@ describe( 'training course', () => {
 			expect( o.mover.state.pos.x, s.id ).toBeLessThan( s.x0 + s.length );
 
 		}
+
+	} );
+
+	it( 'starts the stand again when a civilian is hit', () => {
+
+		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'friendOrFoe' );
+		expect( s.targets ).toHaveLength( 4 );
+		expect( s.spares ).toHaveLength( 3 );
+		o.course.update( o.mover.state, 0 );
+		for ( let k = 0; k < s.index; k ++ ) { o.course.skip(); o.mover.teleport( { x: COURSE.stands[ k + 1 ].x0 + 1, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, k + 1 ); }
+		expect( o.course.index ).toBe( s.index );
+		o.mover.teleport( { x: s.x0 + 6, y: 0, z: 0 }, 0 );
+		o.bus.emit( 'paintballImpact', { colliderId: s.targets[ 0 ], outcome: 'break' } );
+		expect( o.course.isDown( s.targets[ 0 ] ) ).toBe( true );
+		o.bus.emit( 'paintballImpact', { colliderId: s.spares[ 2 ], outcome: 'break' } );
+		expect( o.events.at( - 1 ) ).toMatchObject( { n: 'standFailed' } );
+		expect( o.events.at( - 1 ).text ).toMatch( /civilian/ );
+		expect( o.course.isDown( s.targets[ 0 ] ) ).toBe( false ); // the boards stand again
+		expect( o.mover.state.pos.x ).toBeCloseTo( s.x0 + 1.2, 3 );
+		expect( o.course.done ).toBe( false );
 
 	} );
 

@@ -2,6 +2,7 @@
 // done, when it must be done again. No three.js: the runtime
 // (levels/runtime/training.js) draws what this decides, and the tests run it
 // with a bare mover.
+// In a stand of boards, a ball on a cutout to spare (a civilian) is a stand done wrong.
 // A stand is done when the body reaches its line, 2 m before its gate, by
 // its rule (levels/training/stands.js). Then its gate opens: the gate's
 // collider drops under the floor, and the next stand starts when the body
@@ -67,7 +68,9 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		bus.on( 'paintballImpact', ( e ) => {
 
 			const s = cur();
-			if ( done || ! s.rule?.targets || ! s.targets.includes( e.colliderId ) || sunk.has( e.colliderId ) ) return;
+			if ( done || ! s.rule?.targets ) return;
+			if ( s.spares.includes( e.colliderId ) ) return fail( 'You hit a civilian. Armed and masked: fire. Empty hands: hold.' );
+			if ( ! s.targets.includes( e.colliderId ) || sunk.has( e.colliderId ) ) return;
 			sink( e.colliderId, true );
 			const left = s.targets.filter( ( id ) => ! sunk.has( id ) ).length;
 			bus.emit( 'targetDown', { index: k, targetId: e.colliderId, left } );

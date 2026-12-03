@@ -315,9 +315,11 @@ The rule of the level: **a new feature of the game adds a stand.** A stand is on
 
 The course is also a test. `tests/levels/training.test.js` walks a real mover through every stand from the demo steps, and checks that a body walking straight on is stopped at every obstacle. So a change that breaks a move, or that lets an obstacle be walked through, fails a test.
 
-Stands built (8): run (30 m in 6.5 s), crouch (a low roof), crawl (under a car), slide (under a bar, on turf), vault and climb (a window, a platform), ladder and duct (up, crawl, drop through a grille), trench (eyes under the banks), shoot (five boards).
+Stands built (9): run (30 m in 6.5 s), crouch (a low roof), crawl (under a car), slide (under a bar, on turf), vault and climb (a window, a platform), ladder and duct (up, crawl, drop through a grille), trench (eyes under the banks), shoot (five boards), who to shoot.
 
-Headless, in the real game: the demo does the whole course in 65 s, with real shots at the boards, 0 errors. 84 paint layers, 121 MB.
+Who to shoot (asked by the user, 2026-12-03): seven cardboard cutouts with a picture drawn by the game (`levels/training/cutouts.js`, a canvas, no paid image). Four are armed and masked: targets. Two adults with raised open hands and a child with a balloon must be spared: a ball on one starts the stand again. The figures differ by shape, not by colour alone. Later, if wanted: real bodies in place of the cardboard, cutouts that rise by surprise, generated pictures (paid, to ask first).
+
+Headless, in the real game: the demo does the whole course in 75 s, with real shots at the boards and the cutouts, 0 errors. 97 paint layers, 128 MB.
 
 Found on the way: a slide on concrete carries under 2 m in play, so the slide stand has a strip of turf. A ladder needs a wall behind it (`sim/moveLadderFrame.js`).
 
