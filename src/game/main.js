@@ -106,6 +106,8 @@ export async function play( mode, prepared ) {
 
 	// Persistence and picture.
 	await step( level.building );
+	// The temple bakes its light on the GPU device: it has no WebGL2 path. Say so, instead of a stack trace.
+	if ( level.site === 'temple' && stage.backend !== 'WebGPU' ) throw new Error( 'This level needs WebGPU, and this browser did not give it (it fell back to WebGL2). Close the browser fully and open it again, or use a recent Chrome. Check chrome://gpu: WebGPU must read "Hardware accelerated".' );
 	const contact = outdoor ? contactTexture( colliders ) : null;
 	// A level may draw through its own post, light and floors (the temple: templeView.js).
 	const pic = ( await run.picture?.( { renderer, scene, camera, painter, colliders, query, bus, daylight, prepared } ) ) ?? {};
