@@ -604,11 +604,11 @@ export async function play( mode, prepared ) {
 
 	} );
 
-	// Compile every shader before the first frame, with the page still
-	// saying what it is doing. Then draw one frame and lift the curtain.
-	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
+	// Every shader is compiled before the curtain lifts, by real frames: the level's own warm-up, then one
+	// frame with the frustum culling off. renderer.compileAsync is not used: it builds pipelines without
+	// the post's outputs, which no frame uses, and the first real frame then waited behind them (30 s of
+	// a 40 s load, on every level).
 	await step( `Compiling shaders (${ stage.backend })` );
-	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
 	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
 	// The real frame, drawn with the frustum culling off: what is beside or behind the body is built and
