@@ -178,9 +178,14 @@ function prone( s, x ) {
 	s[ O.chest + 1 ] = 0.08 * sn;
 	for ( const side of [ - 1, 1 ] ) {
 
-		const draw = Math.max( 0, side < 0 ? sn : - sn );
-		put( s, sideKey( 'foot', side ), side * ( 0.13 + 0.22 * draw ), 0.1, 0.905 - 0.4 * draw );
-		put( s, sideKey( 'pole', side ), side * draw * 2, - 1 + 0.8 * draw, 0 );
+		// The draw of a knee starts and ends slowly, and the leg at rest keeps a slight bend:
+		// a leg that reaches full stretch snaps its knee straight in one frame.
+		const d = Math.max( 0, side < 0 ? sn : - sn ), draw = d * d * ( 3 - 2 * d );
+		put( s, sideKey( 'foot', side ), side * ( 0.13 + 0.22 * draw ), 0.1, 0.875 - 0.37 * draw );
+		// The knee always falls a little outward. With a pole straight down, the knee of a
+		// leg that lies on the ground could go to either side of it (mannequinIK.js floorMid),
+		// and it jumped from one to the other each time the leg began or ended its draw.
+		put( s, sideKey( 'pole', side ), side * ( 0.35 + draw * 2 ), - 1 + 0.8 * draw, 0 );
 		put( s, sideKey( 'footRot', side ), - 2.8, 0, side * 0.3 * draw );
 		put( s, sideKey( 'armPole', side ), side * 0.7, - 1, ( side < 0 ? 0.4 : - 0.4 ) * sn );
 

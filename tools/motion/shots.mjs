@@ -8,6 +8,7 @@
 // M3 player seen from outside: sprint and vault the low wall.
 // M4 village: the mayor walks, stops, turns round, walks back.
 // M5 player seen from outside: the moves of M1.
+// M6 bot: goes prone and crawls.
 import { HELPERS as H1 } from '../trailer/shots.mjs';
 
 const EXTRA = ( F ) => {
@@ -112,5 +113,14 @@ export const shots = [
 		} );
 
 	}, frame( S ) { F.side( game.you.mover.state.pos ); } },
+
+	{ id: 'M6', url: 'match', dur: 5, setup( S ) {
+
+		F.reset(); F.idle( 1 );
+		F.place( game.you, 9, - 2, 0 ); F.still();
+		F.place( game.bots[ 0 ].player, - 7, 7.5, - Math.PI / 2 );
+		F.puppetBot( 0, ( p, dt, inp ) => { inp.yaw = - Math.PI / 2; inp.prone = film.t > 0.3; if ( film.t > 1.2 ) inp.moveZ = 1; } );
+
+	}, frame( S ) { const p = game.bots[ 0 ].player.mover.state.pos; F.cam( [ p.x + 0.6, 1.5, p.z + 2.6 ], [ p.x, 0.2, p.z ] ); } },
 
 ];

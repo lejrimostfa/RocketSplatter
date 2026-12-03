@@ -7,6 +7,8 @@ import { damp } from '../../src/game/mannequinIK.js';
 import { createFootPlanter, FEET } from '../../src/game/mannequinFeet.js';
 import { trailHips, BODY_TURN } from '../../src/game/aimModel.js';
 import { createMannequin } from '../../src/game/mannequin.js';
+import * as THREE from 'three';
+import { setup, input, run } from '../sim/movementWorld.js';
 
 const DT = 1 / 60;
 const standing = ( o = {} ) => ( { mode: 'ground', posture: 'stand', pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, speed: 0, yaw: 0, eyeHeight: 1.68, stride: 0, lean: 0, ...o } );
@@ -95,6 +97,34 @@ describe( 'feet that stay where they stand', () => {
 		expect( stepped ).toBe( true );
 		const r = f.update( DT, { ...o( 1, 3 ), hold: false } );
 		for ( const k of [ 'L', 'R' ] ) for ( const a of [ 'x', 'y', 'z', 'yaw' ] ) expect( Math.abs( r[ k ][ a ] ) ).toBeLessThan( 1e-9 );
+
+	} );
+
+} );
+
+describe( 'a crawl', () => {
+
+	it( 'never throws a knee from one side to the other between two frames', () => {
+
+		const t = setup( {} ), m = createMannequin(), last = {}, v = new THREE.Vector3();
+		let i = 0, jump = 0;
+		run( t.mover, 6, ( k ) => input( { moveZ: k > 120 ? 1 : 0, prone: true } ), DT, ( s ) => {
+
+			m.pose( s, DT, { aimYaw: s.yaw } );
+			for ( const b of [ 'shinL', 'shinR' ] ) {
+
+				m.bones[ b ].getWorldPosition( v ).sub( s.pos );
+				if ( last[ b ] && i > 150 ) jump = Math.max( jump, v.distanceTo( last[ b ] ) );
+				( last[ b ] ??= new THREE.Vector3() ).copy( v );
+
+			}
+
+			i ++;
+			return false;
+
+		} );
+		// 31 cm in one frame before: the knee of the leg at rest had no side of its own.
+		expect( jump ).toBeLessThan( 0.07 );
 
 	} );
 
