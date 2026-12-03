@@ -1,0 +1,86 @@
+// The training course's runtime (levels/registry.js): its concrete floor,
+// its blocks (levels/blocks.js), and the course itself
+// (levels/training/course.js), which decides when a stand is done. Here its
+// decisions are shown: a gate that opens and a board that is hit sink into
+// the floor. The stands are data: levels/training/stands.js.
+// Hooks: see levels/registry.js. The skip key (K) comes in through `edges`.
+// Bus: the course listens and emits (course.js). This file emits nothing.
+
+import * as THREE from 'three/webgpu';
+import { float, vec3, mix, step } from 'three/tsl';
+import { COURSE, STRIPS } from '../training/site.js';
+import { createCourse } from '../training/course.js';
+import { createBlocks } from '../blocks.js';
+
+const FLOOR = { family: 'stone', mode: 'concrete', intent: 'smooth grey concrete of a training yard', color: '#a9a7a1', color2: '#989690', color3: '#b8b6b0', color4: '#8c8a85', bubbles: 0.1, aggregate: 0.3, formwork: 0, polish: 0.2, roughness: 0.7 };
+const SINK = 9; // m/s a gate or a board goes down, and comes back
+
+export function createRuntime() {
+
+	let course = null, you = null, moving = [];
+	return {
+
+		picture() { return { groundSite: { matter: FLOOR, profile: 'concrete', dense: [ 0, 0 ], mask: () => float( 1 ),
+			// A stand's strip of another ground, in its colour. p is world ( x, z ).
+			finish( m, p ) {
+
+				for ( const g of STRIPS ) {
+
+					const c = new THREE.Color( g.color ), on = step( g.x0, p.x ).mul( step( p.x, g.x1 ) );
+					m.colorNode = mix( m.colorNode, vec3( c.r, c.g, c.b ), on );
+					m.roughnessNode = mix( m.roughnessNode, float( 0.95 ), on );
+
+				}
+
+			},
+		} }; },
+
+		props( { scene, painter, colliders, props } ) {
+
+			const blocks = createBlocks( { scene, painter, colliders } );
+			Object.assign( props.paintables, blocks.paintables );
+			// The gates and the boards: each mesh follows its collider, which the course moves.
+			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets ] ) );
+			moving = colliders.filter( ( c ) => ids.has( c.id ) ).map( ( c ) => ( { c, mesh: blocks.group.getObjectByName( c.id ) } ) );
+
+		},
+
+		players( { bus, you: y, colliders } ) {
+
+			you = y;
+			course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: you.id, send: ( pos ) => you.mover.teleport( pos, you.mover.state.yaw ) } );
+			return { course };
+
+		},
+
+		edges( e ) { if ( e.skip ) course.skip(); },
+
+		newRound() { course.reset(); },
+
+		update( dt, live, t ) {
+
+			if ( live && you.alive ) course.update( you.mover.state, t );
+			for ( const { c, mesh } of moving ) {
+
+				const d = c.center.y - mesh.position.y;
+				if ( d ) mesh.position.y += Math.sign( d ) * Math.min( Math.abs( d ), SINK * dt );
+
+			}
+
+		},
+
+		// As the supermarket: one frame with nothing culled, so no block freezes the picture when first seen.
+		async warm( camera, { step, scene, post } ) {
+
+			await step( 'Warming the course' );
+			const culled = [];
+			scene.traverse( ( o ) => { if ( o.isMesh && o.frustumCulled ) { o.frustumCulled = false; culled.push( o ); } } );
+			post.render( 0 );
+			post.render( 0 );
+			for ( const o of culled ) o.frustumCulled = true;
+
+		},
+
+	};
+
+}

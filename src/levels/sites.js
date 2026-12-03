@@ -3,5 +3,6 @@
 // Event bus: none.
 
 import { SITE as supermarket } from './supermarket/site.js';
+import { SITE as training } from './training/site.js';
 
-export const LEVEL_SITES = { supermarket };
+export const LEVEL_SITES = { supermarket, training };

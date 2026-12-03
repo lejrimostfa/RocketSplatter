@@ -297,3 +297,28 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 4. Step 0 is done in the main session (Opus), in a sibling worktree, each current mode checked before and after.
 
 Still open: multiplayer is not started. These levels are planned for one human and bots. Real multiplayer later uses the same rules, which already run from the bus alone.
+
+## Training course (`?training`, key 7)
+
+Added 2026-12-03. A straight lane 8 m wide and 162 m long, cut in stands. Each stand teaches one thing and ends at a wall with a red gate. The gate opens when the stand is done. A stand done wrong sends the player back to its start. K skips a stand, N starts the course again.
+
+The rule of the level: **a new feature of the game adds a stand.** A stand is one entry in `src/levels/training/stands.js`: a title, the text of the panel, its blocks (kit pieces), its rule, and its demo steps.
+
+| File | What it holds |
+|---|---|
+| `levels/training/stands.js` | the stands as data, and `layoutCourse()` that lays them end to end |
+| `levels/training/course.js` | the rules: current stand, done, failed, skip, reset. No three.js. Emits `standChanged`, `standCleared`, `standFailed`, `targetDown`, `courseFinished` |
+| `levels/training/demo.js` | plays the course from the stands' demo steps |
+| `levels/training/site.js` | the site: flat concrete, strips of another ground (turf under the slide) |
+| `levels/runtime/training.js` | draws the blocks, sinks a gate or a board the course moved |
+| `game/hud.js` | the panel, top left, from the course's events |
+
+The course is also a test. `tests/levels/training.test.js` walks a real mover through every stand from the demo steps, and checks that a body walking straight on is stopped at every obstacle. So a change that breaks a move, or that lets an obstacle be walked through, fails a test.
+
+Stands built (8): run (30 m in 6.5 s), crouch (a low roof), crawl (under a car), slide (under a bar, on turf), vault and climb (a window, a platform), ladder and duct (up, crawl, drop through a grille), trench (eyes under the banks), shoot (five boards).
+
+Headless, in the real game: the demo does the whole course in 65 s, with real shots at the boards, 0 errors. 84 paint layers, 121 MB.
+
+Found on the way: a slide on concrete carries under 2 m in play, so the slide stand has a strip of turf. A ladder needs a wall behind it (`sim/moveLadderFrame.js`).
+
+Next stands, not built: ballistics (far boards, a lob over a wall), lean and fire from a corner, reload and wipe the visor, crawl through a full shelf, a guard to pass unseen, a fixed shooter over the trench, a timed run of the lot.

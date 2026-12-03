@@ -195,7 +195,7 @@ export function createInput( { element, sensitivity = 0.0022, onFreeMouse = null
 		if ( sprint && ( move.moveX || move.moveZ ) ) toggles.run();
 		move.crouch = tg.crouch; move.prone = tg.prone;
 		// B: the other kind of ball (SPLAT!).
-		const edges = { ball: hit( 'KeyB' ), wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), element: elementEdge( hit ), settings: hit( 'Tab' ), fire: s.fire, aim: tg.aim };
+		const edges = { ball: hit( 'KeyB' ), wipe: hit( 'KeyV' ), reload: hit( 'KeyR' ), restart: hit( 'KeyN' ), element: elementEdge( hit ), settings: hit( 'Tab' ), skip: hit( 'KeyK' ), fire: s.fire, aim: tg.aim };
 		pressed.clear();
 		return { move, edges };
 
