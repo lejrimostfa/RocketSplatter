@@ -331,7 +331,7 @@ Added the same day, after the user's first play:
 
 Rules a stand can use (`course.js`): the line (default), `time`, `slide`, `head`, `targets` (with `lean`), `notes`, `guard`. A hint that restarts nothing is `standHint`. A new hook, `life( life )`, hands a runtime the level's staff.
 
-Headless, in the real game: the demo does the 14 stands in 2 min 19 s, with real shots, a real reload and the real guard, 0 errors. 139 paint layers, 190 MB.
+Headless, in the real game: the demo does the 15 stands in 2 min 37 s, with real shots from behind the lines, a real reload and the two real guards, 0 errors, no stand done twice.
 
 Found on the way: a slide on concrete carries under 2 m in play, so the slide stand has a strip of turf. A ladder needs a wall behind it (`sim/moveLadderFrame.js`).
 
