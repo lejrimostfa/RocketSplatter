@@ -13,7 +13,7 @@ export const PAINTBALL_DEFAULTS = {
 	speedSigma: 1.2, // m/s, shot to shot
 	dispersionSigma: 0.0035, // rad, per axis
 	wind: { x: 0, y: 0, z: 0 }, // m/s
-	maxLife: 6, // s
+	maxLife: 8, // s, long enough for a vertical shot to come back down (7.6 s)
 	maxBounces: 2,
 	substep: 1 / 240, // s
 	nearMissRadius: 2.0, // m
