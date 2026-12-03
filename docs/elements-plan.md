@@ -8,7 +8,7 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 
 ## Rules decided
 
-- No health bar. A player is out when 20 % of his body is painted. The HUD draws his body, front and back, with the painted cells.
+- No health bar. A player is out when 20 % of his body is painted. The HUD draws his body with the painted cells: one figure in outline, arms out, in a circle and a square. It shows for 3 s after each hit, not all the time.
 - One ball paints about 5 % of the body. A hit on paint already there still counts 2 %. A mask hit counts 12 %.
 - A dead player comes back at a spawn point.
 - A marker fires plain pink paint. Special balls are rare: two of each per life for now, armed with 1, 2, 3 (the same key again goes back to paint). The HUD shows the colour of the next shot by the aim dot, and the stock.
