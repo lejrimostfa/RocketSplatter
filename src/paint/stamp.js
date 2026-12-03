@@ -40,10 +40,11 @@ export const JITTER_COUNT = JITTER.length;
 // K/S = (1 - R)^2 / 2R, the two are averaged with weight t, and the result
 // turned back into a reflectance. Light is taken away twice, so yellow and
 // blue give green, not the grey an average of the colours gives.
-// Share of the new paint where a splat lands on older paint. Fresh paint
-// covers most of what is under it, so the new splat reads as on top; the
-// rest still tints it (yellow on blue stays a little green).
-export const NEW_PAINT_SHARE = 0.8;
+// How much a new splat covers older paint. The two pigments first mix in
+// equal amounts (kmMix), then the new colour covers that mix by this share.
+// Weighting kmMix alone is not enough: the darker pigment always wins there,
+// and the old splat showed through as if it lay on top.
+export const NEW_PAINT_COVER = 0.75;
 
 export function kmMix( a, b, t ) {
 
@@ -89,8 +90,8 @@ export function createStamp() {
 		texel: uniform( new THREE.Vector2() ), // one texel in clip units
 		drops: uniformArray( Array.from( { length: MAX_DROPS }, () => new THREE.Vector4() ) ), // x, y in the frame, radius
 		jitter: uniformArray( JITTER.map( ( j ) => new THREE.Vector2( j[ 0 ], j[ 1 ] ) ) ),
-		// 1: a new splat mixes with the paint under it (kmMix, the new paint
-		// weighs NEW_PAINT_SHARE); 0: it covers it (drip steps).
+		// 1: a new splat mixes with the paint under it, then covers the mix
+		// by NEW_PAINT_COVER; 0: it covers it fully (drip steps).
 		blend: uniform( 0 ),
 	};
 	// The layer's colour as it was before this stamp: the Painter copies the
@@ -180,7 +181,7 @@ export function createStamp() {
 
 		const mask = smoothstep( 0.06, 0.28, coverage() ).mul( u.paint );
 		const old = under.sample( uv().mul( u.underScale ) ).level( 0 );
-		const rgb = mix( u.color, kmMix( old.rgb, u.color, NEW_PAINT_SHARE ), old.a.mul( u.blend ) );
+		const rgb = mix( u.color, mix( kmMix( old.rgb, u.color, 0.5 ), u.color, NEW_PAINT_COVER ), old.a.mul( u.blend ) );
 		return vec4( rgb, mask );
 
 	} )();
