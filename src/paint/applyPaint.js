@@ -35,21 +35,24 @@ export const paintClock = { now: uniform( 0 ), drySpeed: uniform( 1 ) };
 // How paint looks on a kind of surface. Lengths in metres, times in seconds.
 export const PAINT_PROFILES = {
 	// Sits on top, glossy while wet, runs, dries to a film that crazes.
-	vinyl: { absorb: 0.05, edgeAmp: 0.16, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0011, dry: 70, relief: 0.5e-3, crackle: 1, halo: 0 },
+	vinyl: { absorb: 0.05, edgeAmp: 0.16, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0011, dry: 70, relief: 1.0e-3, crackle: 1, halo: 0 },
 	// Half soaks in, the outline follows the wood grain.
-	plywood: { absorb: 0.45, edgeAmp: 0.3, grain: [ 1 / 0.03, 1 / 0.0022 ], fine: 1 / 0.0009, dry: 35, relief: 0.2e-3, crackle: 0, halo: 0.5 },
+	plywood: { absorb: 0.45, edgeAmp: 0.3, grain: [ 1 / 0.03, 1 / 0.0022 ], fine: 1 / 0.0009, dry: 35, relief: 0.7e-3, crackle: 0, halo: 0.5 },
 	// Fir bark (treePaint.js): soaks in more than wood, a ragged outline along the furrows, which run up the trunk.
 	bark: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.004, 1 / 0.02 ], fine: 1 / 0.0012, dry: 30, relief: 0, crackle: 0, halo: 0.4 },
 	// Soaks along the threads, no film, a damp halo, never glossy.
 	fabric: { absorb: 0.92, edgeAmp: 0.42, grain: [ 1 / 0.0007, 1 / 0.006 ], fine: 1 / 0.0006, dry: 16, relief: 0, crackle: 0, halo: 1 },
-	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 0.45e-3, crackle: 0.6, halo: 0 },
+	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 0.9e-3, crackle: 0.6, halo: 0 },
 	// Glass: nothing soaks in, the film stays wet and glossy a long time, no crazing.
-	glass: { absorb: 0, edgeAmp: 0.12, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0012, dry: 160, relief: 0.4e-3, crackle: 0, halo: 0 },
-	concrete: { absorb: 0.35, edgeAmp: 0.34, grain: [ 1 / 0.004, 1 / 0.004 ], fine: 1 / 0.0008, dry: 40, relief: 0.15e-3, crackle: 0, halo: 0.4 },
+	glass: { absorb: 0, edgeAmp: 0.12, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0012, dry: 160, relief: 0.9e-3, crackle: 0, halo: 0 },
+	concrete: { absorb: 0.35, edgeAmp: 0.34, grain: [ 1 / 0.004, 1 / 0.004 ], fine: 1 / 0.0008, dry: 40, relief: 0.5e-3, crackle: 0, halo: 0.4 },
 	// Wet ground: the pigment mixes with the mud and stays dull.
 	mud: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.012, 1 / 0.012 ], fine: 1 / 0.002, dry: 200, relief: 0, crackle: 0, halo: 0.3, soil: 0.45 },
 	grass: { absorb: 0.75, edgeAmp: 0.5, grain: [ 1 / 0.004, 1 / 0.02 ], fine: 1 / 0.0015, dry: 60, relief: 0, crackle: 0, halo: 0.2, soil: 0.25 },
 };
+
+// Share of the wet shine that dry paint keeps.
+const DRY_SHINE = 0.4;
 
 // B-spline reconstruction of the alpha channel at mip 0, from four linear
 // taps (the weights fold sixteen texels into four lookups).
@@ -134,7 +137,8 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 	const gloss = wet.mul( wet );
 
 	// Body of the deposit: thin at the rim, full in the heart.
-	const body = smoothstep( 0.5, 0.95, a ).mul( 1 - absorb );
+	const heart = smoothstep( 0.5, 0.95, a );
+	const body = heart.mul( 1 - absorb );
 
 	const base = m.colorNode;
 	const lum = dot( pigment, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -143,7 +147,9 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 	let paint = mix( dryCol, pigment.mul( 0.9 ), wet );
 	// On an absorbent surface the pigment dyes the matter instead of hiding it.
 	const dyed = base.mul( paint ).mul( 2.4 ).add( paint.mul( 0.3 ) );
-	paint = mix( paint, dyed, absorb * 0.45 );
+	// Only the thin rim dyes the matter. The heart is an opaque skin, like
+	// plastic: the surface under it does not show through.
+	paint = mix( paint, dyed, heart.oneMinus().mul( absorb * 0.45 ) );
 	// On soil the paint picks up the ground's own colour.
 	if ( P.soil ) paint = mix( paint, base.mul( 1.4 ).add( paint.mul( 0.25 ) ), P.soil );
 
@@ -160,10 +166,13 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 
 	// A damp halo around the deposit while it is wet (wood, cloth).
 	const halo = smoothstep( 0.2, 0.5, a ).mul( cov.oneMinus() ).mul( wet ).mul( P.halo );
-	m.colorNode = mix( base.mul( mix( float( 1 ), float( 0.6 ), halo ) ), paint, cov );
+	// A thick film shades the surface along its outline, as a thin contact
+	// shadow. It reads as thickness even where no light glances off the bead.
+	const shade = P.relief > 0 ? smoothstep( 0.3, 0.5, a ).mul( cov.oneMinus() ).mul( 0.3 * ( 1 - absorb ) ) : float( 0 );
+	m.colorNode = mix( base.mul( mix( float( 1 ), float( 0.6 ), halo ) ).mul( float( 1 ).sub( shade ) ), paint, cov );
 
 	const baseRough = m.roughnessNode ?? float( 0.6 );
-	const wetRough = 0.05 + 0.3 * absorb, dryRough = 0.4 + 0.42 * absorb;
+	const wetRough = 0.04 + 0.16 * absorb, dryRough = 0.26 + 0.45 * absorb;
 	const paintRough = mix( float( dryRough ), float( wetRough ), gloss ).add( crack.mul( 0.25 ) );
 	m.roughnessNode = mix( mix( baseRough, baseRough.mul( 0.72 ), halo ), paintRough, cov );
 
@@ -171,21 +180,34 @@ export function applyPaint( ix, layer, { coords, profile = 'plywood', mud = fals
 	if ( m.sheenNode ) m.sheenNode = m.sheenNode.mul( mix( float( 1 ), float( absorb ), cov ) );
 
 	// A wet film on a surface that does not drink it: a clear coat.
+	let coated = false;
 	if ( absorb < 0.6 ) {
 
-		const film = cov.mul( gloss ).mul( 1 - absorb ).mul( 0.9 );
+		// Dry paint keeps part of its shine: a paintball's fill dries to a
+		// satin skin, not to chalk.
+		const film = cov.mul( gloss.mul( 1 - DRY_SHINE ).add( DRY_SHINE ) ).mul( 1 - absorb * 0.5 );
+		const coatRough = mix( float( 0.24 ), float( 0.06 ), gloss );
 		m.clearcoatNode = m.clearcoatNode ? max( m.clearcoatNode, film ) : film;
-		m.clearcoatRoughnessNode = m.clearcoatRoughnessNode ? mix( m.clearcoatRoughnessNode, float( 0.04 ), cov ) : float( 0.04 );
+		m.clearcoatRoughnessNode = m.clearcoatRoughnessNode ? mix( m.clearcoatRoughnessNode, coatRough, cov ) : coatRough;
+		coated = true;
 
 	}
 
 	// Relief: the film buries the matter's grain and has a raised rim.
 	const baseNormal = m.normalNode ?? normalView;
-	const buried = mix( baseNormal, normalView, cov.mul( body ).mul( 0.75 ) ).normalize();
+	const buried = mix( baseNormal, normalView, cov.mul( heart.mul( 0.5 ).add( 0.5 ) ) ).normalize();
 	if ( P.relief > 0 ) {
 
-		const h = smoothstep( 0.42, 0.66, a ).mul( P.relief ).add( crack.mul( - 0.15e-3 ) );
+		// Section of the deposit, outline to heart: a steep rise, a bead where
+		// the paint piled up against its own edge (the meniscus), then a
+		// shallow dome. Heights are fractions of the film's thickness.
+		const rise = smoothstep( 0.42, 0.6, a );
+		const bead = rise.mul( smoothstep( 1.0, 0.6, a ) ).mul( 0.9 );
+		const dome = smoothstep( 0.6, 1.0, a ).mul( 0.2 );
+		const h = rise.mul( 0.7 ).add( bead ).add( dome ).mul( P.relief ).add( crack.mul( - 0.15e-3 ) );
 		m.normalNode = perturbNormal( buried, surfaceGradient( h, p ).mul( cov.add( 0.25 ).min( 1 ) ), tangentView, bitangentView );
+		// The clear coat follows the same relief, so the bead catches the light.
+		if ( coated ) m.clearcoatNormalNode = m.normalNode;
 
 	} else m.normalNode = buried;
 
