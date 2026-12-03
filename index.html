@@ -58,6 +58,7 @@
 		<a class="mode" data-mode="temple" style="--c:#c9a0ff" href="?temple"><kbd>4</kbd><b>Temple</b><span>You against two rivals in a temple of marble: the round baths, a curved corridor, the gallery.</span><small>The baths and the gallery of infinitex: the aquarium and its whale, the statues, the stained glass. Cover round the pool and the basin. The rivals start in the gallery.</small><em>Enter the temple</em></a>
 		<a class="mode" data-mode="supermarket" style="--c:#3cc7ff" href="?supermarket"><kbd>5</kbd><b>Supermarket</b><span>You against two rivals in the aisles of a supermarket. A blockout: simple blocks, no shoppers yet.</span><small>Seven aisles of shelves, freezers, tills, the deli counter at the back. The rivals start behind the shelves and route round them.</small><em>Go shopping</em></a>
 		<a class="mode" data-mode="elements" style="--c:#52e06a" href="?elements"><kbd>6</kbd><b>Elements</b><span>The temple, three against three. Hold its five points until the clock ends. Balls carry an element. Out when 20 % of your body is painted.</span><small>No reload: reservoirs of balls glow in the temple, walk over one to take it. The last one taken is fired first. Pink: paint. Blue frost: freezes, and ice on the floor. Red magma: burns, and a glowing pool. Green bounce: throws a body, and a pad that sends you up. Violet gravity: a body falls to the ceiling, and a column where up is down. Water washes the legs.</small><em>Play with the elements</em></a>
+		<a class="mode" data-mode="training" style="--c:#ffb347" href="?training"><kbd>7</kbd><b>Training</b><span>A course of fourteen stands, one per move: run, crouch, crawl, slide, vault, climb, shoot, spare the civilians, lean, reload, pass a guard.</span><small>Do what the panel says and the gate opens. K skips a stand. It grows with every new feature of the game.</small><em>Start the course</em></a>
 	</div>
 	<footer>Press 1 to 6, or click a mode. What every mode shares is prepared while you read this.<br>Chrome or Edge with WebGPU is the tested path.</footer>
 </div>
@@ -76,7 +77,7 @@
 	// No mode in the address: the title screen. A mode keeps the other
 	// options of the address (?stub, ?sky=off) when it is chosen.
 	{
-		const query = new URLSearchParams( location.search ), MODES = [ 'match', 'range', 'village', 'temple', 'supermarket', 'elements' ]; // as levels/registry.js
+		const query = new URLSearchParams( location.search ), MODES = [ 'match', 'range', 'village', 'temple', 'supermarket', 'elements', 'training' ]; // as levels/registry.js
 		if ( ! MODES.some( ( m ) => query.has( m ) ) ) {
 
 			document.getElementById( 'boot' ).style.display = 'none';

@@ -149,6 +149,21 @@ export const ZONES = {
 	},
 };
 
+// The hidden routes, for the bots (ai/hiddenRoutes.js): every crawl bay, the four windows, under each car,
+// and the duct from each ladder to the first grille on its way (a body falls there, so no bot crawls past it).
+const across = ( act, x, z, half, more = {} ) => ( { act, a: { x: x - half, z }, b: { x: x + half, z }, ...more } );
+const ductWay = ( s, g ) => [
+	{ act: 'ladder', a: { x: 19 * s, z: 0.2 }, b: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, oneWay: true },
+	{ act: 'prone', a: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, b: { x: g + 0.15 * s, z: TRUNK.z }, oneWay: true, ease: 0.35 },
+];
+export const HIDDEN = [
+	...LAYOUT.filter( ( o ) => o.kind === 'shelfTop' ).map( ( o ) => across( 'prone', o.x, o.z, 1.5 ) ),
+	across( 'vault', - SHOP.halfX, 5.1, 1.5 ), across( 'vault', SHOP.halfX, - 3.4, 1.5 ),
+	across( 'vault', - BUILDING.halfX + 0.15, - 8, 1.65 ), across( 'vault', BUILDING.halfX - 0.15, - 1.8, 1.65 ),
+	...LAYOUT.filter( ( o ) => o.kind === 'car' ).map( ( o ) => across( 'prone', o.x, o.z, PARK.pitch / 2, { ease: 1 } ) ),
+	...ductWay( - 1, TRUNK.grilles[ 0 ] ), ...ductWay( 1, TRUNK.grilles[ 2 ] ),
+];
+
 const UP = { x: 0, y: 1, z: 0 };
 /** True outside the building: asphalt, the sky, a coarser nav grid. */
 export const outdoors = ( x, z ) => Math.abs( x ) > BUILDING.halfX || Math.abs( z ) > BUILDING.halfZ;
@@ -163,6 +178,6 @@ export const SITE = {
 	spawns: SPAWNS,
 	zones: ZONES,
 	// Outdoors one grid point in two; a node in each door to the outside, which stands between two rows.
-	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 }, coarse: outdoors,
+	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 }, coarse: outdoors, hidden: HIDDEN,
 		portals: [ { x: OUT.entrance, z: OUT.wallZ }, { x: OUT.corridor, z: - OUT.wallZ }, { x: OUT.storage, z: - OUT.wallZ } ] } ),
 };

@@ -12,19 +12,19 @@
 // He hears every shot and every ball that breaks. A ball on him fills his
 // gauge for the shooter at once. A catch sends the caught player to the
 // cell (rules.jail: sim/rulesPoints.js).
-// threatFor( id ) tells the bots who is chasing them; flee() is the input
-// that runs away from him along the level's nav (game/main.js).
+// threatFor( id ) tells the bots who is chasing them; flee() is the input that runs away from him (game/main.js).
 // Bus: listens to shotFired and paintballImpact. Emits adultAwareness
 // { adultId, level } (the "?" and "!" over a head, game/awareness.js) and
 // staffNoticed { staffId, name, type, targetId, ... } for every event of a brain.
 
 import { createWarden } from '../ai/warden.js';
 import { toBodyFrame } from '../ai/botMove.js';
+import { linkInput } from '../ai/botRoutes.js';
 import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
 
 export const STAFF_DEFAULTS = {
-	wantedFor: 8, // s a shot makes its shooter wanted
-	closeRange: 3, // m: a marker this close is noticed even without a shot
+	wantedFor: 8, closeRange: 3, // s a shot makes its shooter wanted; m: a marker this close is noticed even without a new shot
+	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
@@ -62,8 +62,8 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 	const wanted = ( p, m ) => {
 
 		const last = lastShot.get( p.id );
-		if ( ! inFight( p ) || last === undefined ) return false;
-		return time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
+		if ( ! inFight( p ) || ( last === undefined && ! P.watchAll ) ) return false;
+		return P.watchAll || time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
 
 	};
 	function pick( m ) {
@@ -147,14 +147,15 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 		},
 
 		/**
-		 * What a bot does while chased: sprints away, to the spot farthest from
-		 * the chaser, round the shelves by the level's nav. It does not fire.
+		 * A chased bot sprints to the spot farthest from the chaser, by the level's nav. It does not fire.
 		 */
 		flee( p, from, spots ) {
 
 			const pos = p.mover.state.pos;
 			const goal = spots.reduce( ( a, b ) => ( flat( b, from ) > flat( a, from ) ? b : a ) );
-			const to = world.nav?.route( pos, goal, `flee:${ p.id }` ) ?? goal;
+			// By the hidden routes: the staff take none. The bot's own key, so a crawl begun is finished.
+			const to = world.nav?.route( pos, goal, p.id, { sneak: true } ) ?? goal;
+			if ( to.act ) return { input: linkInput( p.mover.state, to ), fire: null, sight: false };
 			const dx = to.x - pos.x, dz = to.z - pos.z, l = Math.hypot( dx, dz ) || 1;
 			const yaw = Math.atan2( - dx, - dz ); // yaw 0 looks down -Z
 			const body = toBodyFrame( { x: dx / l, y: 0, z: dz / l }, yaw, 1 );

@@ -61,6 +61,7 @@ export const BOT_DEFAULTS = Object.freeze( {
 	aggression: 0.35, // chance to move up after a hold
 	sprintDistance: 1.5, // sprint while the goal is farther than this
 	slideChance: 0.6,
+	sneakChance: 0.5, // share of the runs that take the level's hidden routes (hiddenRoutes.js)
 	slideDistance: 2.5,
 	slideMinSpeed: 4.5,
 	vaultLookAhead: 1.2,

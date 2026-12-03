@@ -33,6 +33,7 @@
 //   players( ctx )            after the bodies are built. May return objects for window.game
 //   bots( bots )              the bots and their brains, once made (the elements mode: a point to go for)
 //   spawn( p )                where a body comes back in points mode: { x, z, yaw }, or nothing for the farthest spawn
+//   life( life )              the level's staff and crowd (levels/life.js), once made
 //   bodies( players )         after markers and hoppers are on the bodies
 //   ball( p, you )            { kind, color } of a shot, or null for paint of the hopper's colour
 //   edges( edges )            the local player's key presses of the frame
@@ -54,6 +55,8 @@ export const LEVELS = [
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
 	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, teams: 'ffa', rules: { scoring: 'points', roundTime: 300 }, extraSteps: [ 'Warming the shop' ], runtime: () => import( './runtime/supermarket.js' ) },
 	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, allies: 2, rivals: 3, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], pods: 0, rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, runtime: () => import( './runtime/elements.js' ) },
+	// The training course: one stand per thing a player can do (levels/training/stands.js). A new feature adds a stand.
+	{ id: 'training', site: 'training', building: 'Building the course', beyond: null, outdoor: false, nets: false, rivals: 0, pods: Infinity, extraSteps: [ 'Warming the course' ], keys: [ [ 'K', 'skip this stand' ] ], runtime: () => import( './runtime/training.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };
