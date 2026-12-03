@@ -1,19 +1,32 @@
 // The elements mode's runtime (levels/registry.js): the temple, with balls
-// A marker fires plain paint. Each player also carries a few special balls
-// that carry an element (sim/elements.js): keys 1, 2, 3 arm frost, magma or
-// bounce for the next shots, the same key again goes back to paint, and the
-// HUD shows the ball the next shot fires and the stock. Key 4 is the gravity
-// ball: a body it hits falls to the ceiling for a while and walks there head
-// down, and on a floor it leaves a column in which gravity is inverted.
+// that carry an element (sim/elements.js). Nobody chooses his balls and
+// nobody reloads: reservoirs of balls appear at fixed spots of the level
+// (sim/reservoirs.js, game/templeSpots.js) and a body that walks over one
+// takes it. Reservoirs stack on the body (sim/ballStack.js): the last one
+// taken is fired first, and the one under it comes back when it is empty.
+// A body comes in with one small reservoir of plain paint. An empty rival
+// walks to the nearest reservoir. A body that is out lets go of his
+// reservoirs: they lie where he fell for 30 s.
+// Two teams of three fight for five points of the temple until the clock
+// ends (runtime/elementsCapture.js): the points, the map, the score.
+// A gravity ball: a body it hits falls to the ceiling for a while and walks
+// there head down, and on a floor it leaves a column in which gravity is inverted.
 // The ceiling is the temple's where it is low, else a level 8 m up. A body is out when a share of it is painted (sim/rulesPaint.js),
 // and a ball that breaks on a floor leaves a patch that acts
 // (sim/groundEffects.js): ice to slip on, magma that paints the legs, a pad
 // that throws a body up. The place itself is the temple's runtime.
-// Bus: emits elementSelected. Listens to statusChanged, playerPushed and
-// bouncePad to move and tint the bodies.
+// Bus: emits ballsChanged. Listens to reservoirTaken, statusChanged,
+// playerPushed and bouncePad.
 
 import { createRuntime as createTemple } from './temple.js';
-import { ELEMENTS, ELEMENT_KINDS, PLAIN, START_STOCK, elementOfKey } from '../../sim/elements.js';
+import { PLAIN, ballColor } from '../../sim/elements.js';
+import { createBallStack } from '../../sim/ballStack.js';
+import { createReservoirs } from '../../sim/reservoirs.js';
+import { createReservoirView } from '../../game/reservoirView.js';
+import { TEMPLE_SPOTS } from '../../game/templeSpots.js';
+import { ELEMENTS_SPAWNS } from '../../game/templePoints.js';
+import { createElementsCapture } from './elementsCapture.js';
+import { toBodyFrame } from '../../ai/botMove.js';
 import { createGroundEffects } from '../../sim/groundEffects.js';
 import { mulberry32 } from '../../sim/rng.js';
 import { createElementGround } from '../../game/elementGround.js';
@@ -23,6 +36,8 @@ import { createMirrorWorld } from '../../sim/mirrorWorld.js';
 import { templeZone, toGallery, VESTIBULE, STUB } from '../../game/templeFrame.js';
 
 const SPLASH = 1.7; // the marks are this many times a plain ball's
+const RARE = { paint: 10, frost: 1, magma: 1, bounce: 1, gravity: 1 }; // seven reservoirs in ten are plain paint
+const DROP_RING = 0.7; // m, a fallen body's reservoirs lie this far from him
 const SLOWED = 0.5; // share of the pace a slowed body keeps
 const CEILING = 8, LOW = 4.2; // m: where an inverted body stands in the halls, and under the corridor's vault
 // The ceiling an inverted body falls to. The halls are 22 to 44 m high: there it stops at CEILING.
@@ -36,21 +51,38 @@ function ceilingAt( x, z ) {
 
 }
 
-const BOT_SPECIAL = 1 / 8; // share of a rival's shots that are a special ball, while it has some
 
 export function createRuntime( o ) {
 
 	const base = createTemple( o );
 	let fx = null, view = null, bursts = null, all = [], bus = null, ember = 0, rules = null, mirror = null, roll = 0;
-	const rng = mulberry32( 311 ), status = new Map();
+	let reservoirs = null, tanks = null, world = null, now = 0, territory = null;
+	const status = new Map(), stacks = new Map(), glows = new Map(), shown = new Map();
 
-	const tell = ( p ) => { if ( p.local ) bus.emit( 'elementSelected', { playerId: p.id, element: p.element, stock: { ...p.stock } } ); };
-	// A body comes in with plain paint armed and the few special balls of the start.
-	const restock = ( p ) => { p.element = null; p.stock = { ...START_STOCK }; tell( p ); };
+	// The balls a body carries changed: the hopper holds them all, in the colour of the next one.
+	const tell = ( p ) => {
+
+		if ( ! p.ammo ) return; // before main.js has made the hoppers: update() tells on its first frame
+		const stack = stacks.get( p.id ), next = stack.next();
+		const refill = p.ammo.state.hopper !== stack.total();
+		if ( refill ) p.ammo.set( stack.total() ); // the heap is made again, in mixed paint
+		if ( next && ( refill || next !== shown.get( p.id ) ) ) p.hopper?.recolor( ballColor( next ) );
+		shown.set( p.id, next );
+		glows.get( p.id )?.( next ? ballColor( next ) : null );
+		bus.emit( 'ballsChanged', { playerId: p.id, next, total: stack.total(), stack: stack.list() } );
+
+	};
+	// A body comes in with one small reservoir of plain paint.
+	const restock = ( p ) => { stacks.get( p.id ).reset(); tell( p ); };
 
 	return {
 
 		...base,
+
+		// Three spawns a team, in place of the temple's own.
+		spawns: ELEMENTS_SPAWNS,
+		bots( bots ) { territory?.bots( bots ); },
+		spawn: ( p ) => territory?.spawn( p ),
 
 		// A patch changes the floor under it: ice, magma, a bounce pad.
 		ground( g, x, z ) { const s = fx?.surfaceAt( x, z ); return s ? { ...g, surface: s } : g; },
@@ -66,46 +98,67 @@ export function createRuntime( o ) {
 			bursts = createElementBursts( { scene: ctx.scene, bus, rng: mulberry32( 77 ) } );
 			createElementHud( { bus, localId: ctx.you.id } );
 			ctx.marks.settings.size = SPLASH;
-			for ( const p of all ) restock( p );
+			world = ctx.world;
+			reservoirs = createReservoirs( { bus, spots: TEMPLE_SPOTS, rng: mulberry32( 912 ), params: { weights: RARE } } );
+			tanks = createReservoirView( { scene: ctx.scene, bus, spots: TEMPLE_SPOTS, first: reservoirs.list() } );
+			for ( const p of all ) {
+
+				stacks.set( p.id, createBallStack() );
+				const hopper = p.mannequin?.markerModel?.hopperModel?.group;
+				if ( hopper ) glows.set( p.id, tanks.glowOn( hopper ) );
+				restock( p );
+
+			}
+
+			bus.on( 'reservoirTaken', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; stacks.get( p.id ).push( { kind: e.kind, balls: e.balls } ); tell( p ); } );
+			// A fallen body lets go of his reservoirs: they lie in a ring round him, for whoever comes.
+			bus.on( 'playerEliminated', ( e ) => {
+
+				const p = byId[ e.playerId ];
+				if ( ! p ) return;
+				const stack = stacks.get( p.id ), held = stack.list(), at = p.mover.state.pos;
+				const y = p.mover.state.inverted ? ctx.world.groundAt( at.x, at.z ).y : at.y; // from a ceiling they fall to the floor
+				held.forEach( ( r, i ) => { const a = i / held.length * 2 * Math.PI, d = held.length > 1 ? DROP_RING : 0; reservoirs.drop( { x: at.x + Math.sin( a ) * d, y, z: at.z + Math.cos( a ) * d }, r, now ); } );
+				while ( stack.take() );
+				tell( p );
+
+			} );
 			bus.on( 'playerRespawned', ( e ) => { if ( byId[ e.playerId ] ) restock( byId[ e.playerId ] ); } );
 			bus.on( 'playerPushed', ( e ) => byId[ e.playerId ]?.mover.push( e.velocity ) );
 			bus.on( 'bouncePad', ( e ) => byId[ e.playerId ]?.mover.push( { x: 0, y: e.speed, z: 0 } ) );
 			// The body shows its status: pale blue on ice, a flicker of orange on fire (players.js chill, heat).
 			bus.on( 'statusChanged', ( e ) => { status.set( e.playerId, e.status ); } );
-			return { groundEffects: fx, elementGround: view, mirrorWorld: mirror };
+			territory = createElementsCapture( { bus, scene: ctx.scene, world, rules, players: all, you: ctx.you } );
+			return { groundEffects: fx, elementGround: view, mirrorWorld: mirror, reservoirs, ballStacks: stacks, capture: territory.capture };
 
 		},
 
-		// Plain paint, unless a special ball is armed and left. A rival fires one now and then.
+		// A shot takes the next ball of the body's reservoirs.
 		ball( p ) {
 
-			let el = p.element;
-			if ( ! p.local && rng() < BOT_SPECIAL ) { const have = ELEMENT_KINDS.filter( ( k ) => p.stock[ k ] > 0 ); el = have[ Math.floor( rng() * have.length ) ] ?? null; }
-			if ( ! el || ! ( p.stock[ el ] > 0 ) ) return PLAIN;
-			p.stock[ el ] --;
-			if ( p.stock[ el ] === 0 && p.element === el ) p.element = null; // the last one: back to paint
+			const kind = stacks.get( p.id )?.take();
+			if ( ! kind ) return PLAIN;
 			tell( p );
-			return { kind: el, color: ELEMENTS[ el ].color };
+			return kind === 'paint' ? PLAIN : { kind, color: ballColor( kind ) };
 
 		},
 
-		// 1, 2, 3 arm a special ball while there is one. The same key again: back to paint.
-		edges( edges ) {
-
-			const you = all.find( ( p ) => p.local ), el = elementOfKey( edges.element );
-			if ( ! you || ! el ) return;
-			if ( you.element === el ) you.element = null;
-			else if ( you.stock[ el ] > 0 ) you.element = el;
-			tell( you );
-
-		},
-
-		newRound() { base.newRound?.(); for ( const p of all ) restock( p ); },
+		newRound() { base.newRound?.(); territory?.newRound(); reservoirs?.reset( now ); for ( const p of all ) restock( p ); },
 
 		// Frozen: the legs do not answer. Slowed: half the pace, no sprint, no slide.
 		move( p, input ) {
 
 			const s = status.get( p.id );
+			// A rival with nothing left walks to the nearest reservoir.
+			if ( ! p.local && reservoirs && stacks.get( p.id )?.total() === 0 ) {
+
+				const at = p.mover.state.pos, goal = reservoirs.nearest( at )?.pos;
+				const to = goal && world?.nav ? world.nav.route( at, goal, p.id ) : goal;
+				const d = to ? Math.hypot( to.x - at.x, to.z - at.z ) : 0;
+				if ( d > 0.05 ) input = { ...input, ...toBodyFrame( { x: ( to.x - at.x ) / d, z: ( to.z - at.z ) / d }, input.yaw ), sprint: false, slide: false };
+
+			} else if ( ! p.local ) input = territory?.move( p, input ) ?? input; // a bot that sees nobody goes for a point
+
 			if ( s === 'frozen' ) return { ...input, moveX: 0, moveZ: 0, sprint: false, slide: false, vault: false, lean: 0 };
 			if ( s === 'slowed' ) return { ...input, moveX: ( input.moveX || 0 ) * SLOWED, moveZ: ( input.moveZ || 0 ) * SLOWED, sprint: false, slide: false };
 			return input;
@@ -127,6 +180,12 @@ export function createRuntime( o ) {
 		update( dt, live, t ) {
 
 			base.update?.( dt, live, t );
+			now = t;
+			if ( live ) reservoirs.update( t, all.map( ( p ) => ( { id: p.id, pos: p.mover.state.pos, alive: p.alive && ! p.mover.state.inverted } ) ) );
+			// A round or a respawn fills the hopper (main.js): it holds the reservoirs' balls, no more.
+			for ( const p of all ) if ( p.ammo.state.hopper !== stacks.get( p.id ).total() ) tell( p );
+			tanks.update( t );
+			territory.update( t, live );
 			if ( live ) fx.update( dt, t, all.map( ( p ) => ( { id: p.id, pos: p.mover.state.pos, grounded: p.mover.state.mode === 'ground' && ! p.mover.state.inverted, alive: p.alive } ) ) );
 			// Gravity: inverted while a gravity ball's time runs (rulesPaint.js), or inside the column over a gravity patch.
 			const columns = fx.patches().filter( ( q ) => q.kind === 'gravity' );

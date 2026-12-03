@@ -91,6 +91,7 @@ export async function play( mode, prepared ) {
 	// Simulation.
 	const solo = level.rivals === 0;
 	useSite( level.site );
+	if ( run.spawns ) Object.assign( SPAWNS, run.spawns ); // a level may place the teams itself (the elements mode: three a team)
 	// The ground beyond and its ferns, built for both places behind the title: this place's stays.
 	const { outer, understory } = chooseBeyond( level.beyond );
 	const colliders = buildColliders( level.layout ?? level.site );
@@ -141,7 +142,8 @@ export async function play( mode, prepared ) {
 	const mk = ( id, team, name, spawn, local, seed ) => Object.assign( createPlayer( { id, team, name, local, hideHead: local && ! query.has( 'head' ), spawn, scene, painter, bus, world, seed, body, skin, stature: level.stature === 'child' ? CHILD : 1 } ), { side: level.teams === 'ffa' ? id : team } );
 	const you = mk( LOCAL_ID, 'home', 'You', SPAWNS.home[ 0 ], true, 2 );
 	const rivals = SPAWNS.away.slice( 0, level.rivals ).map( ( spawn, i ) => mk( `bot${ i + 1 }`, 'away', `Rival ${ i + 1 }`, spawn, false, 5 + 3 * i ) );
-	const players = [ you, ...rivals ];
+	const allies = SPAWNS.home.slice( 1, 1 + ( level.allies ?? 0 ) ).map( ( spawn, i ) => mk( `ally${ i + 1 }`, 'home', `Ally ${ i + 1 }`, spawn, false, 11 + 3 * i ) );
+	const players = [ you, ...allies, ...rivals ];
 	const byId = Object.fromEntries( players.map( ( p ) => [ p.id, p ] ) );
 	// The level's own people and things (SPLAT!'s adults, the range's boards).
 	Object.assign( exposed, await run.players?.( { bus, world, rules, you, players, scene, painter, marks, body, skin, colliders, props } ) );
@@ -161,6 +163,7 @@ export async function play( mode, prepared ) {
 	} } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
 	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.side, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
+	run.bots?.( bots ); // a level may give the bots a goal (the elements mode: a point to take)
 	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: level.ballLook === 'temple' ? TEMPLE : BODYCAM } );
 
 	// Grip to muzzle, the arm of the marker when it is lowered away from
@@ -169,7 +172,7 @@ export async function play( mode, prepared ) {
 	const stockLength = ( p ) => p.mannequin.markerModel?.butt?.position.z ?? 0.35;
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
-	const hud = createHud( { bus, localId: you.id, names: { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names }, mode } );
+	const hud = createHud( { bus, localId: you.id, names: { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names, ...( level.allies ? { home: 'Your team', away: 'The rival team' } : {} ) }, mode } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
 
@@ -211,7 +214,7 @@ export async function play( mode, prepared ) {
 
 	};
 	const cell = siteZones().cell, inCell = new Set();
-	bus.on( 'playerRespawned', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; p.alive = true; p.ammo.refill(); place( p, farthestSpawn( p ) ); } );
+	bus.on( 'playerRespawned', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; p.alive = true; p.ammo.refill(); place( p, run.spawn?.( p ) ?? farthestSpawn( p ) ); } );
 	bus.on( 'playerJailed', ( e ) => {
 
 		const p = byId[ e.playerId ];

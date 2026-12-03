@@ -104,6 +104,8 @@ export function createHopper( { bus, playerId, model, capacity, ballColor, scene
 
 	return {
 		sim, anim, paint,
+		/** Every ball takes this colour, and the heap is drawn again. */
+		recolor( color ) { paint.recolor( color ); drawn = - 1; },
 		/** Colour of the ball the last shot took from the neck. */
 		get shotColor() { return paint.last; },
 		/** Before the body is posed: the reload's gestures, for the pose. */

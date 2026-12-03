@@ -156,6 +156,15 @@ export function createAmmo( { bus, playerId, params = {} } ) {
 			changed( 'confiscated' );
 
 		},
+		/** The hopper holds exactly n balls, with no pod (the elements mode: the balls come from reservoirs). */
+		set( n ) {
+
+			const was = s.reloading;
+			s.hopper = Math.max( 0, Math.min( s.capacity, Math.round( n ) ) ); s.spare = 0;
+			if ( was ) stop( false );
+			changed( 'refill' );
+
+		},
 		/** A new round: a full hopper and all the pods. */
 		refill() {
 
