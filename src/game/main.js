@@ -63,7 +63,7 @@ import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
 import { chooseLeanReach } from './leanReach.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
-import { primePass, compileInParallel } from './parallelCompile.js';
+import { primePass, compileInParallel, watchShadows, compileShadows } from './parallelCompile.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
@@ -630,7 +630,11 @@ export async function play( mode, prepared ) {
 	if ( ! pic.post && post.light?.scenePass && stage.backend === 'WebGPU' && ! query.has( 'serial' ) ) {
 
 		await primePass( { scene, post, renderer } );
+		const shadows = watchShadows( renderer );
 		await compileInParallel( { renderer, scene, camera, pass: post.light.scenePass } );
+		shadows.stop();
+		// The shadow maps too: three leaves them out of a compile (parallelCompile.js). ?serialshadows: as before.
+		if ( ! query.has( 'serialshadows' ) ) await compileShadows( { renderer, scene, camera, nodes: shadows.nodes } );
 
 	}
 
