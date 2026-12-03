@@ -166,7 +166,10 @@ def export_one(name):
         if name == "oldman":
             align_hips(clips["Call"], clips["Sit"])
         ual = import_model(UAL1)
-        clips["Crouch"] = retarget(ual, CROUCH, m, name=f"{name}_Crouch")
+        # max_offset 120: these arms rest 64 to 71 degrees from the library's, past the default 60, where
+        # retarget adds the source's swing to the rest pose instead of copying its direction. The arms, which
+        # hang in the crouch, then went 150 degrees round, behind the back.
+        clips["Crouch"] = retarget(ual, CROUCH, m, name=f"{name}_Crouch", max_offset=120)
         m["clips"] = clips
         print("DEFORM", name, json.dumps({k: [round(float(x), 3) for x in v] for k, v in deformation_report(m, ["Walk", "Crouch"]).items()}))
         for o in ual["objects"]:
