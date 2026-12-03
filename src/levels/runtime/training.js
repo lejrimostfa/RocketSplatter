@@ -11,7 +11,7 @@
 
 import * as THREE from 'three/webgpu';
 import { float, vec3, mix, step } from 'three/tsl';
-import { COURSE, STRIPS } from '../training/site.js';
+import { COURSE, STRIPS, LINES } from '../training/site.js';
 import { createCourse } from '../training/course.js';
 import { createBlocks } from '../blocks.js';
 import { dressCutouts } from '../training/cutouts.js';
@@ -29,10 +29,10 @@ export function createRuntime() {
 	return {
 
 		picture() { return { groundSite: { matter: FLOOR, profile: 'concrete', dense: [ 0, 0 ], mask: () => float( 1 ),
-			// A stand's strip of another ground, in its colour. p is world ( x, z ).
+			// A stand's strip of another ground, in its colour, and the firing lines. p is world ( x, z ).
 			finish( m, p ) {
 
-				for ( const g of STRIPS ) {
+				for ( const g of [ ...STRIPS, ...LINES ] ) {
 
 					const c = new THREE.Color( g.color ), on = step( g.x0, p.x ).mul( step( p.x, g.x1 ) );
 					m.colorNode = mix( m.colorNode, vec3( c.r, c.g, c.b ), on );

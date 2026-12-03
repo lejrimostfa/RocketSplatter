@@ -11,6 +11,8 @@ export const BOUNDS = { halfX: COURSE.total / 2 + 1, halfZ: LANE.half + 1 };
 const UP = { x: 0, y: 1, z: 0 }, EAST = - Math.PI / 2;
 // The strips of another ground (a stand's `ground`): turf where a slide must carry.
 export const STRIPS = COURSE.stands.map( ( s ) => s.ground ).filter( Boolean );
+// The firing lines of the shooting stands, painted across the lane.
+export const LINES = COURSE.stands.filter( ( s ) => s.lineX !== null ).map( ( s ) => ( { x0: s.lineX, x1: s.lineX + 0.15, color: '#e2c21a' } ) );
 const surfaceAt = ( x ) => STRIPS.find( ( g ) => x >= g.x0 && x <= g.x1 )?.surface ?? 'concrete';
 
 export const SITE = {

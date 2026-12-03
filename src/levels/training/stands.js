@@ -9,6 +9,7 @@
 //   id, title   its name
 //   text        what to do, with the key. Shown while the stand is the current one.
 //   length      metres, the gate wall at its end
+//   line        a firing line across the lane, u metres from the start: a board counts only for a ball fired from behind it
 //   ground      a strip of another ground across the lane: { from, to, surface, color } (core/surfaces.js)
 //   blocks( b ) its obstacles, as kit layout entries (levels/kit.js). b: the helpers below.
 //   rule        how it is done (course.js). Default: the body reaches the line, 2 m before the gate.
@@ -103,14 +104,14 @@ export const STANDS = [
 		demo: [ { to: [ 2, 0 ] }, { to: [ 15.8, 0 ], crouch: true }, { to: [ 17, 0 ] } ],
 	},
 	{
-		id: 'shoot', title: 'Shoot', length: 24, rule: { targets: true },
-		text: 'Left mouse fires. Right mouse or G sights along the marker. Knock down the five boards. R reloads.',
+		id: 'shoot', title: 'Shoot', length: 24, rule: { targets: true }, line: 5,
+		text: 'Left mouse fires. Right mouse or G sights along the marker. Knock down the five boards from behind the yellow line. R reloads.',
 		blocks: () => [ board( 't0', 12, - 2.5 ), board( 't1', 14, 2.5 ), board( 't2', 16, - 1 ), board( 't3', 18, 1.5 ), board( 't4', 20, 0 ) ],
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 23, 0 ] } ],
 	},
 	{
-		id: 'friendOrFoe', title: 'Who to shoot', length: 24, rule: { targets: true },
-		text: 'Four cutouts are armed and masked: knock them down. Three are civilians, one a child, with empty hands: a ball on one of them and you start again. Look before you fire.',
+		id: 'friendOrFoe', title: 'Who to shoot', length: 24, rule: { targets: true }, line: 5,
+		text: 'Four cutouts are armed and masked: knock them down. Three are civilians, one a child, with empty hands: a ball on one of them and you start again. Look before you fire, and fire from behind the yellow line.',
 		blocks: () => [
 			cutout( 'f0', 'foe', 10, - 2.6 ), cutout( 'c0', 'adult', 11.5, 2.4 ), cutout( 'f1', 'foe', 13, 1.2 ), cutout( 'c1', 'adult', 15, - 2.8 ),
 			cutout( 'f2', 'foe', 16, - 0.6 ), cutout( 'c2', 'child', 17.5, 0.9 ), cutout( 'f3', 'foe', 19, 3.0 ),
@@ -118,13 +119,13 @@ export const STANDS = [
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 23, 0 ] } ],
 	},
 	{
-		id: 'ballistics', title: 'The ball drops', length: 56, rule: { targets: true },
-		text: 'A ball falls as it flies. From here the boards are 14, 30 and 46 m away. Aim at the first, a hand above the second, well above the third. Watch where your ball lands and correct.',
+		id: 'ballistics', title: 'The ball drops', length: 56, rule: { targets: true }, line: 4,
+		text: 'A ball falls as it flies. From the yellow line the boards are 14, 30 and 46 m away. Aim at the first, a hand above the second, well above the third. Watch where your ball lands and correct.',
 		blocks: () => [ board( 'far0', 18, - 2, 0.6 ), board( 'far1', 34, 2, 0.7 ), board( 'far2', 50, 0, 0.8 ) ],
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 55, 0 ] } ],
 	},
 	{
-		id: 'lean', title: 'Lean out', length: 20, rule: { targets: true, lean: true },
+		id: 'lean', title: 'Lean out', length: 20, rule: { targets: true, lean: true }, line: 8.3,
 		text: 'Stand behind the corner of the wall. Hold E (or Q) to lean out, and fire while you lean: only your head and marker show. A ball fired standing straight does not count.',
 		blocks: () => [ { id: 'corner', kind: 'wall', u: 8, z: - 1.9, w: 0.3, d: 4.2 }, board( 'l0', 15, 1.6 ), board( 'l1', 17, 3 ) ],
 		demo: [ { to: [ 7, 0.55 ], aim: true, lean: 1 }, { to: [ 19, 1 ] } ],
@@ -173,7 +174,7 @@ export function layoutCourse( stands = STANDS ) {
 		out.push( ...blocks, ...wall( 'end', s.length, [ { at: 0, width: LANE.gate, kind: 'door' } ] ).map( world ), gate );
 		// The lane's walls, a piece per stand: each keeps a fine paint layer.
 		for ( const side of [ - 1, 1 ] ) out.push( { id: `${ s.id }_side${ side }`, kind: 'wall', x: at + s.length / 2, z: side * ( LANE.half + LANE.wall / 2 ), w: s.length, d: LANE.wall } );
-		placed.push( { ...s, index: k, x0: at, ground: s.ground ? { ...s.ground, x0: at + s.ground.from, x1: at + s.ground.to } : null,
+		placed.push( { ...s, index: k, x0: at, lineX: s.line ? at + s.line : null, ground: s.ground ? { ...s.ground, x0: at + s.ground.from, x1: at + s.ground.to } : null,
 			guard: s.guard ? { ...s.guard, id: `${ s.id }Guard`, route: s.guard.route.map( ( [ u, z, wait, face ] ) => ( { x: at + u, z, wait, face } ) ) } : null, gate: gate.id, targets: blocks.filter( ( o ) => o.target ).map( ( o ) => o.id ),
 			spares: blocks.filter( ( o ) => o.spare ).map( ( o ) => o.id ), cutouts: blocks.filter( ( o ) => o.who ).map( ( o ) => ( { id: o.id, who: o.who } ) ) } );
 		x0 += s.length;

@@ -151,6 +151,45 @@ describe( 'training course', () => {
 
 	} );
 
+	it( 'slides flat under the open shelf from a run, ends lying down under it, and crawls out', () => {
+
+		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'shelf' ), keys = { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, sprint: true, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+		o.mover.teleport( { x: s.x0 + 0.5, y: 0, z: 0 }, - Math.PI / 2 );
+		const st = o.mover.state;
+		for ( let n = 0; n < 600 && st.pos.x < s.x0 + 4.4; n ++ ) o.mover.step( 1 / 60, keys ); // a run at the shelf (5.4 to 6.6 m)
+		o.mover.step( 1 / 60, { ...keys, slide: true } );
+		expect( st.mode ).toBe( 'slide' );
+		let flat = false, last = st.pos.x;
+		for ( let t = 0; t < 3 && st.mode === 'slide'; t += 1 / 60 ) { o.mover.step( 1 / 60, { ...keys, sprint: false, crouch: true } ); flat ||= st.slide.flat; expect( st.pos.x ).toBeGreaterThan( last - 0.02 ); last = st.pos.x; }
+		expect( flat ).toBe( true );
+		expect( st.pos.x ).toBeGreaterThan( s.x0 + 5.4 );
+		if ( st.pos.x < s.x0 + 6.6 ) expect( st.posture ).toBe( 'prone' );
+		// Keys let go but forward: the body stays down under the shelf, comes out and stands.
+		for ( let t = 0; t < 8; t += 1 / 60 ) { o.mover.step( 1 / 60, { ...keys, sprint: false } ); expect( st.pos.x ).toBeGreaterThan( last - 0.02 ); last = st.pos.x; }
+		expect( st.pos.x ).toBeGreaterThan( s.x0 + 7.5 );
+		expect( st.posture ).toBe( 'stand' );
+
+	} );
+
+	it( 'counts a board only for a ball fired from behind the firing line', () => {
+
+		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'shoot' );
+		expect( COURSE.stands.filter( ( x ) => x.rule?.targets ).every( ( x ) => x.line > 0 ) ).toBe( true );
+		o.course.update( o.mover.state, 0 );
+		for ( let k = 0; k < s.index; k ++ ) { o.course.skip(); o.mover.teleport( { x: COURSE.stands[ k + 1 ].x0 + 1, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, k + 1 ); }
+		const hints = []; o.bus.on( 'standHint', ( e ) => hints.push( e ) );
+		o.mover.teleport( { x: s.x0 + s.line + 3, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, 50 );
+		o.bus.emit( 'shotFired', { shooterId: 'you' } );
+		o.bus.emit( 'paintballImpact', { colliderId: s.targets[ 0 ], outcome: 'break' } );
+		expect( o.course.isDown( s.targets[ 0 ] ) ).toBe( false );
+		expect( hints ).toHaveLength( 1 );
+		o.mover.teleport( { x: s.x0 + s.line - 0.5, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, 51 );
+		o.bus.emit( 'shotFired', { shooterId: 'you' } );
+		for ( const id of s.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } );
+		expect( o.course.done ).toBe( true );
+
+	} );
+
 	it( 'starts the stand again when a civilian is hit', () => {
 
 		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'friendOrFoe' );

@@ -3,6 +3,7 @@
 // (levels/runtime/training.js) draws what this decides, and the tests run it
 // with a bare mover.
 // In a stand of boards, a ball on a cutout to spare (a civilian) is a stand done wrong.
+// A stand with a firing line (`line`, metres from its start) counts a board only for a ball fired from behind it.
 // A stand is done when the body reaches its line, 2 m before its gate, by
 // its rule (levels/training/stands.js). Then its gate opens: the gate's
 // collider drops under the floor, and the next stand starts when the body
@@ -34,14 +35,14 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 	const sunk = new Set();
 	const sink = ( id, down ) => { byId.get( id ).center.y = home.get( id ) - ( down ? DOWN : 0 ); if ( down ) sunk.add( id ); else sunk.delete( id ); };
 	let k = 0, done = false, since = 0, runFrom = null, slid = false, t = 0, began = null, finished = false;
-	let lean = 0, shotLeaning = false, hinted = false;
+	let lean = 0, shotLeaning = false, hinted = false, at = 0, shotBehind = true, hintedLine = false;
 	const noted = new Set();
 	const cur = () => stands[ k ];
 	const startOf = ( s ) => ( { x: s.x0 + 1.2, y: 0, z: 0 } );
 
 	function begin( index ) {
 
-		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; noted.clear();
+		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; hintedLine = false; noted.clear();
 		const s = cur();
 		bus.emit( 'standChanged', { index: k, total: stands.length, title: s.title, text: s.text } );
 
@@ -80,15 +81,16 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 	const offs = [
 		bus.on( 'slideStarted', ( e ) => { if ( e.playerId === playerId ) slid = true; } ),
-		bus.on( 'shotFired', ( e ) => { if ( e.shooterId === playerId ) shotLeaning = Math.abs( lean ) > 0.3; } ),
+		bus.on( 'shotFired', ( e ) => { if ( e.shooterId === playerId ) { shotLeaning = Math.abs( lean ) > 0.3; shotBehind = ! cur().line || at <= cur().line + 0.25; } } ),
 		bus.on( 'reloadEnded', ( e ) => { if ( e.playerId === playerId && e.done ) note( 'reload' ); } ),
-		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === playerId && cur().rule?.guard && ! done && began !== null ) fail( 'The guard saw you. Wait behind a crate while he looks, move while he walks.' ); } ),
+		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === playerId && cur().rule?.guard && ( ! e.staffId || e.staffId === cur().guard?.id ) && ! done && began !== null ) fail( cur().caught ?? 'The guard saw you. Wait behind a crate while he looks, move while he walks.' ); } ),
 		bus.on( 'paintballImpact', ( e ) => {
 
 			const s = cur();
 			if ( done || ! s.rule?.targets ) return;
 			if ( s.spares.includes( e.colliderId ) ) return fail( 'You hit a civilian. Armed and masked: fire. Empty hands: hold.' );
 			if ( ! s.targets.includes( e.colliderId ) || sunk.has( e.colliderId ) ) return;
+			if ( ! shotBehind ) { if ( ! hintedLine ) bus.emit( 'standHint', { index: k, text: 'That ball was fired past the yellow line. Go back behind it: a board only counts from there.' } ); hintedLine = true; return; }
 			if ( s.rule.lean && ! shotLeaning ) { if ( ! hinted ) bus.emit( 'standHint', { index: k, text: 'That ball was fired standing straight. Hold E or Q, then fire.' } ); hinted = true; return; }
 			sink( e.colliderId, true );
 			const left = s.targets.filter( ( id ) => ! sunk.has( id ) ).length;
@@ -113,6 +115,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 			t = now; lean = body.lean ?? 0;
 			if ( began === null ) { began = t; begin( 0 ); }
 			const s = cur(), u = body.pos.x - s.x0, r = s.rule ?? {};
+			at = u;
 			if ( done ) {
 
 				if ( k + 1 < stands.length ) { if ( u > s.length + 0.6 ) begin( k + 1 ); } else if ( ! finished && u > s.length + 1.5 ) { finished = true; bus.emit( 'courseFinished', { seconds: t - began } ); }
