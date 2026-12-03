@@ -129,6 +129,28 @@ describe( 'training course', () => {
 
 	} );
 
+	it( 'keeps a body crouched under the low roof when the crouch is let go for a run, and never throws it back', () => {
+
+		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'crouch' ), keys = { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: true, prone: false, lean: 0, slide: false, vault: false };
+		o.mover.teleport( { x: s.x0 + 3, y: 0, z: 0 }, - Math.PI / 2 );
+		while ( o.mover.state.pos.x < s.x0 + 5 ) o.mover.step( 1 / 60, keys ); // under the roof, crouched
+		let last = o.mover.state.pos.x, under = true;
+		for ( let t = 0; t < 6; t += 1 / 60 ) {
+
+			o.mover.step( 1 / 60, { ...keys, crouch: false, sprint: true } );
+			const x = o.mover.state.pos.x;
+			expect( x ).toBeGreaterThan( last - 0.02 );
+			if ( x < s.x0 + 7.5 ) expect( o.mover.state.posture ).toBe( 'crouch' ); else under = false;
+			last = x;
+
+		}
+
+		expect( under ).toBe( false );
+		expect( o.mover.state.posture ).toBe( 'stand' );
+		expect( last ).toBeGreaterThan( s.x0 + 9 );
+
+	} );
+
 	it( 'starts the stand again when a civilian is hit', () => {
 
 		const o = setup(), s = COURSE.stands.find( ( x ) => x.id === 'friendOrFoe' );
