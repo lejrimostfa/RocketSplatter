@@ -12,14 +12,14 @@
 // He hears every shot and every ball that breaks. A ball on him fills his
 // gauge for the shooter at once. A catch sends the caught player to the
 // cell (rules.jail: sim/rulesPoints.js).
-// threatFor( id ) tells the bots who is chasing them; flee() is the input
-// that runs away from him along the level's nav (game/main.js).
+// threatFor( id ) tells the bots who is chasing them; flee() is the input that runs away from him (game/main.js).
 // Bus: listens to shotFired and paintballImpact. Emits adultAwareness
 // { adultId, level } (the "?" and "!" over a head, game/awareness.js) and
 // staffNoticed { staffId, name, type, targetId, ... } for every event of a brain.
 
 import { createWarden } from '../ai/warden.js';
 import { toBodyFrame } from '../ai/botMove.js';
+import { linkInput } from '../ai/botRoutes.js';
 import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
 
 export const STAFF_DEFAULTS = {
@@ -147,14 +147,15 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 		},
 
 		/**
-		 * What a bot does while chased: sprints away, to the spot farthest from
-		 * the chaser, round the shelves by the level's nav. It does not fire.
+		 * A chased bot sprints to the spot farthest from the chaser, by the level's nav. It does not fire.
 		 */
 		flee( p, from, spots ) {
 
 			const pos = p.mover.state.pos;
 			const goal = spots.reduce( ( a, b ) => ( flat( b, from ) > flat( a, from ) ? b : a ) );
-			const to = world.nav?.route( pos, goal, `flee:${ p.id }` ) ?? goal;
+			// By the hidden routes: the staff take none. The bot's own key, so a crawl begun is finished.
+			const to = world.nav?.route( pos, goal, p.id, { sneak: true } ) ?? goal;
+			if ( to.act ) return { input: linkInput( p.mover.state, to ), fire: null, sight: false };
 			const dx = to.x - pos.x, dz = to.z - pos.z, l = Math.hypot( dx, dz ) || 1;
 			const yaw = Math.atan2( - dx, - dz ); // yaw 0 looks down -Z
 			const body = toBodyFrame( { x: dx / l, y: 0, z: dz / l }, yaw, 1 );

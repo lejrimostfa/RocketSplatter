@@ -200,9 +200,9 @@ Every level must offer several ways between two points, of different kinds. Buil
 
 Built:
 - The roof (`kit.js` `roof`, `at`: a block's underside above the floor): four slabs at 3.5 m, three skylights 1.6 m wide over the 2nd, 4th and 6th aisles. No paint layer, no cover for the bots. Under it: a glowing strip over each other aisle and one ambient fill (`runtime/supermarket.js`). No real light per strip.
-- Crawl bays (`kit.js` `shelfRun`): each of the 14 runs of shelves is two shelves and a `shelfTop`, a walkable layer that leaves 0.54 m free (the runs are 2.2 m tall, above a standing eye, with five shelves). A prone body crosses the run there; a crouched one, the bots, the staff and the shoppers do not. They alternate north and south of the runs' middle. One in two is full: packs stand on the floor in both mouths, and a crawling body pushes them out of its way (`products.shove`). The HUD's own hint ("Hold C: lie down to crawl under") shows in front of one.
+- Crawl bays (`kit.js` `shelfRun`): each of the 14 runs of shelves is two shelves and a `shelfTop`, a walkable layer that leaves 0.54 m free (the runs are 2.2 m tall, above a standing eye, with five shelves). A prone body crosses the run there; a crouched one, the staff and the shoppers do not. A sneaking bot crawls through. They alternate north and south of the runs' middle. One in two is full: packs stand on the floor in both mouths, and a crawling body pushes them out of its way (`products.shove`). The HUD's own hint ("Hold C: lie down to crawl under") shows in front of one.
 - The staff cannot see or catch a player lying in a bay: the top of the bay hides him.
-- Walls with openings (`kit.js` `wallAlong`): a door is a gap under a lintel, a window adds a sill 1 m high that a body vaults with Space, both ways. The nav refuses a window, so the bots, the staff and the shoppers never go through one.
+- Walls with openings (`kit.js` `wallAlong`): a door is a gap under a lintel, a window adds a sill 1 m high that a body vaults with Space, both ways. The plain nav refuses a window, so the staff and the shoppers never go through one. A sneaking bot vaults it (Routes, hidden links).
 - Two ways round the shop, behind its side walls. The level is now 40 x 44 m. West: the staff corridor, three doors and a window. East: the front office, the toilets with five stalls, and the storage, in a row with a door from one to the next, three doors and a window to the shop. Doors stand on rows of the nav grid: routes, staff rounds and shoppers go through them (462 nodes, graph built in 0.8 s).
 - The outside, inside a fence 48 x 76 m. South, the car park: 23 cars in two rows, each 0.5 m off the ground on four wheels, so a prone body passes under (`kit.js` `car`). The entrance is a door in the glass front. North, the delivery yard: a truck a crouched body passes under, two containers, pallets, and two back doors (the staff corridor's, the storage's). An alley on each side joins the car park to the yard, with a window on each (the corridor's, the toilets'). Asphalt outdoors, tiles indoors.
 - Nav for the bigger level (`navGrid.js`): outdoors one grid point in two, with longer links; a node in each outer door, which stands between two rows. 603 nodes. The all-pairs table of `ai/waypoints.js` is now flat typed arrays with the same sums.
@@ -268,6 +268,8 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 
 - The grid stays for the ground floor, over the larger bounds. About 1100 nodes at the current step is too many for the all-pairs table (`ai/waypoints.js`): use a 2 x coarser grid outdoors, or plan with A* on demand.
 - Ducts and crawl bays are hand-flagged links with a posture (`prone`, `climb`, `drop`), added to the graph when bots learn them.
+- Done 2026-12-03 (`ai/hiddenRoutes.js`, `ai/botRoutes.js`, `supermarket/site.js` `HIDDEN`). A hidden route is a link with an act: `prone` (crawl, and fall where the end is lower), `vault` (a window's sill), `ladder`. The supermarket has 42: the 14 crawl bays, the 4 windows, under each of the 22 cars, and the duct from each ladder to the first grille on its way. The plain routes do not change: the staff and the shoppers never take a hidden link. A bot takes them when it sneaks: one run in two (`botParams.js` `sneakChance`), and always while the staff chase it. The hidden links count shorter than they are (bay 0.6, window 0.5, duct 0.35, car 1), so a sneaking bot takes one that is near its way and does not walk across the shop for one. A crawl begun is always finished, whatever the bot wants next. Headless, 150 s of match: six crawls through shelves by the two bots, nobody stuck, 0 errors. A bot crawls at 0.8 m/s, so a crawling bot is an easy target for whoever sees it.
+- Not done: bots do not crawl past a grille (a body falls there), so the middle grille and the full length of the duct are the player's alone. The staff do not wait at the exits.
 - A test per level: from each key point to each other, count routes that share no link. Fail under three, or if a family is missing.
 
 ### Cost and order
@@ -277,7 +279,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 3. Windows, doors, the corridor and the toilets: done. No window gives outside yet: there is no outside.
 4. The outside: done. The ground's paint layer now covers 48 x 76 m at 4 to 5 cm a texel.
 5. Ducts, ladders, grilles: done.
-6. Bots on hidden routes, staff waiting at exits.
+6. Bots on hidden routes: done. Staff waiting at exits: not done.
 
 ## Risks
 
