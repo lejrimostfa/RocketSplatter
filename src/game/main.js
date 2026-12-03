@@ -63,6 +63,7 @@ import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
 import { chooseLeanReach } from './leanReach.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
+import { primePass, compileInParallel, watchShadows, compileShadows } from './parallelCompile.js';
 
 // How far the view tilts, radians. Looking further down puts the camera
 // inside the collar of the player's own body.
@@ -617,13 +618,26 @@ export async function play( mode, prepared ) {
 
 	} );
 
-	// Every shader is compiled before the curtain lifts, by real frames: the level's own warm-up, then one
-	// frame with the frustum culling off. renderer.compileAsync is not used: it builds pipelines without
-	// the post's outputs, which no frame uses (0.4 to 2.7 s a level, 18 to 81 pipelines).
-	// The long part of a load is not here: the GPU compiles each pipeline at its first draw, and the first
-	// load after a change of shaders pays it in full (about 100 s in the temple, 25 s once the browser has
-	// cached them).
+	// Every shader is compiled before the curtain lifts. First all at once, as the post's scene pass draws
+	// them (parallelCompile.js): the GPU builds them side by side. Then by real frames, which build what is
+	// left: the level's own warm-up, and one frame with the frustum culling off.
+	// The GPU's compile is the long part of a load, and the first load after a change of shaders pays it
+	// in full. Built by the frames alone, one after the other, it took 146 s in the temple, 45 s in the
+	// supermarket. A level with its own post compiles in its warm-up (the temple, a room at a time).
+	// renderer.compileAsync on the bare scene is not used: its pipelines lack the post's outputs.
+	// ?serial: the frames alone, to compare.
 	await step( `Compiling shaders (${ stage.backend })` );
+	if ( ! pic.post && post.light?.scenePass && stage.backend === 'WebGPU' && ! query.has( 'serial' ) ) {
+
+		await primePass( { scene, post, renderer } );
+		const shadows = watchShadows( renderer );
+		await compileInParallel( { renderer, scene, camera, pass: post.light.scenePass } );
+		shadows.stop();
+		// The shadow maps too: three leaves them out of a compile (parallelCompile.js). ?serialshadows: as before.
+		if ( ! query.has( 'serialshadows' ) ) await compileShadows( { renderer, scene, camera, nodes: shadows.nodes } );
+
+	}
+
 	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
 	// The real frame, drawn with the frustum culling off: what is beside or behind the body is built and
