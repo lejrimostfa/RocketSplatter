@@ -1,7 +1,10 @@
 // The civilians of a living level (shoppers, students, passers-by), as a
 // light crowd: no mannequin, no paint layer, one hit capsule each. They walk
 // node to node on the level's nav graph (levels/navGrid.js), so they never
-// cut through a block.
+// cut through a block. A push, or a node reached from a little short of it,
+// puts one off his link: then the straight way to his next node is tested
+// (walkable), and where a block stands in it he first walks back to a node
+// he can reach.
 //   wander  from node to node, a pause now and then to look at a shelf
 //   flee    a shot within earshot, a ball breaking close, or a panicked
 //           neighbour (while the noise is recent): about two in three run to the exit farthest from the
@@ -21,6 +24,7 @@ export const CROWD_DEFAULTS = {
 	pause: 0.3, pauseFor: [ 1, 4 ], // chance of a pause at a node, and how long
 	hideReach: 1.0, hideHeight: 1.5, // m from a block at least this tall: a hiding place
 	gap: 0.55, push: 0.7, // m between two civilians, and from a player
+	rejoin: 6, // m: how far a civilian off his link looks for a node to walk back to
 };
 
 const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
@@ -45,9 +49,11 @@ function distances( adj, nodes, starts ) {
 
 /**
  * @param {{ graph: { nodes: any[], links: [string, string][] }, colliders: any[], exits: {x,z}[], count: number,
- *   rng: () => number, standable?: (x:number,z:number)=>boolean, params?: object, prefix?: string }} o
+ *   rng: () => number, standable?: (x:number,z:number)=>boolean, walkable?: (a:{x,z}, b:{x,z})=>boolean,
+ *   floor?: (x:number,z:number)=>number, params?: object, prefix?: string }} o  standable and walkable: the nav's
+ *   (ai/waypoints.js). floor: the ground's height, so a walk is tested from the ground and not from a duct above it.
  */
-export function createCrowd( { graph, colliders, exits, count, rng, standable = () => true, params = {}, prefix = 'civ' } ) {
+export function createCrowd( { graph, colliders, exits, count, rng, standable = () => true, walkable = () => true, floor = () => 0, params = {}, prefix = 'civ' } ) {
 
 	const P = { ...CROWD_DEFAULTS, ...params };
 	const nodes = graph.nodes, byId = new Map( nodes.map( ( n ) => [ n.id, n ] ) );
@@ -64,11 +70,13 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 	const between = ( [ a, b ] ) => a + ( b - a ) * rng();
 	const pick = ( list ) => list[ Math.floor( rng() * list.length ) ];
 
+	// A node no link leaves (a corner the grid reached but nothing walks out of) is nobody's place: he would stand there for good.
+	const joined = nodes.filter( ( n ) => adj.get( n.id ).length );
 	const agents = [];
 	for ( let i = 0; i < count; i ++ ) {
 
-		const n = pick( nodes );
-		agents.push( { id: `${ prefix }${ i }`, x: n.x, z: n.z, yaw: rng() * 6.28, node: n.id, prev: null, to: n.id, react: null,
+		const n = pick( joined );
+		agents.push( { id: `${ prefix }${ i }`, x: n.x, z: n.z, yaw: rng() * 6.28, node: n.id, prev: null, to: n.id, react: null, off: false, exact: false,
 			state: 'wander', speed: between( P.walk ), wait: 0, crouch: 0, fear: null, door: null, backAt: 0, hits: 0, paint: null, look: rng() } );
 
 	}
@@ -106,17 +114,31 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 
 	}
 
+	/** Off his link, with a block between him and his next node: back to the nearest node he can walk to. */
+	function rejoin( a ) {
+
+		a.off = false;
+		const here = { x: a.x, y: floor( a.x, a.z ), z: a.z }, way = ( n ) => walkable( here, { x: n.x, y: floor( n.x, n.z ), z: n.z } );
+		if ( way( byId.get( a.to ) ) ) return;
+		let best = null, bd = P.rejoin;
+		for ( const n of joined ) { const d = flat( a, n ); if ( d < bd && way( n ) ) { best = n; bd = d; } }
+		// He must stand on that node: from a little short of it the block may still be in the way.
+		if ( best ) { a.node = a.to = best.id; a.prev = null; a.exact = true; }
+
+	}
+
 	function step( a, dt ) {
 
 		if ( a.state === 'out' ) return;
 		a.crouch += ( ( a.state === 'hide' && a.to === a.node && hideDist.get( a.node ) === 0 ? 1 : 0 ) - a.crouch ) * Math.min( 1, dt * 5 );
 		if ( a.wait > 0 ) { a.wait -= dt; return; }
+		if ( a.off ) rejoin( a );
 		const t = byId.get( a.to ), dx = t.x - a.x, dz = t.z - a.z, d = Math.hypot( dx, dz ), s = a.speed * dt;
 		// Others crowd round a node, so near enough is there: 0.35 m, and 0.8 m from an exit.
-		const near = a.state === 'flee' && a.to === a.door.node ? 0.8 : 0.35;
+		const near = a.exact ? 0 : a.state === 'flee' && a.to === a.door.node ? 0.8 : 0.35;
 		if ( d > Math.max( s, near ) ) { a.x += dx / d * s; a.z += dz / d * s; a.yaw = Math.atan2( - dx, - dz ); return; }
-		if ( d <= s ) { a.x = t.x; a.z = t.z; }
-		a.prev = a.node; a.node = a.to;
+		if ( d <= s ) { a.x = t.x; a.z = t.z; } else a.off = true; // short of the node: the next leg starts off its link
+		a.prev = a.node; a.node = a.to; a.exact = false;
 		const n = nextNode( a );
 		if ( n ) a.to = n;
 
@@ -136,10 +158,11 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 				if ( d >= gap || d < 1e-6 ) return;
 				const k = ( gap - d ) * 0.5, rx = Math.cos( a.yaw ) * side, rz = - Math.sin( a.yaw ) * side;
 				const x = a.x + ( dx / d + rx ) * k, z = a.z + ( dz / d + rz ) * k;
-				if ( standable( x, z ) ) { a.x = x; a.z = z; }
+				if ( standable( x, z ) ) { a.x = x; a.z = z; a.off = true; }
 
 			};
-			for ( let j = 0; j < agents.length; j ++ ) if ( j !== i && agents[ j ].state !== 'out' ) push( agents[ j ], P.gap, 0.8 );
+			// One walking back to a node keeps his line: pushed off it by the others there, he would never stand on it.
+			if ( ! a.exact ) for ( let j = 0; j < agents.length; j ++ ) if ( j !== i && agents[ j ].state !== 'out' ) push( agents[ j ], P.gap, 0.8 );
 			for ( const p of players ) push( p, P.push, 0 );
 
 		}

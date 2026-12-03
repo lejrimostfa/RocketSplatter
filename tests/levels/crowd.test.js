@@ -14,7 +14,7 @@ useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
 const world = createWorld( { groundAt, colliders } );
 const nav = siteNav( world );
-const make = ( seed = 5 ) => createCrowd( { graph: nav.graph, colliders, exits: siteZones().crowd.exits, count: 30, rng: mulberry32( seed ), standable: nav.standable } );
+const make = ( seed = 5 ) => createCrowd( { graph: nav.graph, colliders, exits: siteZones().crowd.exits, count: 30, rng: mulberry32( seed ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
 const run = ( crowd, seconds, players = [] ) => { for ( let t = 0; t < seconds; t += 1 / 30 ) crowd.update( 1 / 30, players ); };
 const states = ( crowd ) => crowd.agents.reduce( ( m, a ) => ( { ...m, [ a.state ]: ( m[ a.state ] ?? 0 ) + 1 } ), {} );
 
@@ -39,6 +39,25 @@ describe( 'crowd', () => {
 		const moved = crowd.agents.filter( ( a, i ) => Math.hypot( a.x - start[ i ].x, a.z - start[ i ].z ) > 2 ).length;
 		expect( moved ).toBeGreaterThan( 20 );
 		for ( const a of crowd.agents ) expect( nav.standable( a.x, a.z ), `${ a.id } ${ a.x } ${ a.z }` ).toBe( true );
+
+	} );
+
+	it( 'pushed off his link, walks back to a node and not through the glass front', () => {
+
+		// The case seen in play: a shopper going out by the entrance, on the link from ( -0.1, 20.4 ) to
+		// ( -1.8, 23.8 ), was pushed west by the others. The straight way to his node then crossed the glass.
+		const crowd = createCrowd( { graph: nav.graph, colliders, exits: siteZones().crowd.exits, count: 1, rng: mulberry32( 3 ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
+		const at = ( x, z ) => nav.graph.nodes.reduce( ( m, n ) => ( Math.hypot( n.x - x, n.z - z ) < Math.hypot( m.x - x, m.z - z ) ? n : m ) );
+		const from = at( - 0.1, 20.4 ), to = at( - 1.8, 23.8 ), [ a ] = crowd.agents;
+		expect( nav.graph.links.some( ( [ p, q ] ) => ( p === from.id && q === to.id ) || ( q === from.id && p === to.id ) ) ).toBe( true );
+		Object.assign( a, { x: - 1.76, z: 20.94, node: from.id, to: to.id, prev: null, wait: 0, off: true } );
+		expect( nav.walkable( { x: a.x, y: 0, z: a.z }, { ...to, y: 0 } ) ).toBe( false );
+		for ( let t = 0; t < 8; t += 1 / 30 ) {
+
+			crowd.update( 1 / 30 );
+			expect( nav.standable( a.x, a.z ), `${ a.x } ${ a.z }` ).toBe( true );
+
+		}
 
 	} );
 

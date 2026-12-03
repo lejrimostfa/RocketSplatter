@@ -212,6 +212,10 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - Cost, headless at 1280 x 720: 18.6 to 17.6 ms a frame (within the noise), 219 to 217 draw calls, 1.23 to 1.58 M triangles.
 - Not done: the truck, the containers and the walls are plain. A car is still one rounded box.
 
+### Shoppers keep off the blocks
+
+A shopper walks node to node, in a straight line. Others push him, and he takes a node as reached from 0.35 m short of it. Both put him off his link, and the straight way to his next node could then cross a block: one went through the glass front beside the entrance. Now, off his link, the way is tested with the nav's `walkable`, from the ground's height (under the air duct the test started on the duct's top). Where a block stands in it he walks back to the nearest node he can reach and stands on it. A node with no link is nobody's place. Bots and staff were measured too: their movers collide, and none came within 0.22 m of a block in four minutes of play. A bot seen through a wall is on a hidden route: a window's sill, a shelf's crawl bay.
+
 ## Routes: several ways from A to B (user, 2026-12-02)
 
 Every level must offer several ways between two points, of different kinds. Built so far (2026-12-02): the roof with its light, and the crawl bays. The rest is the design.
