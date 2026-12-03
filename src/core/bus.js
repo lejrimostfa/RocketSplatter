@@ -69,6 +69,7 @@
 //   bouncePad         { playerId, point, speed }                 a body stepped on a bounce patch: up at speed m/s
 //   reservoirSpawned  { spotId, kind, balls, pos, t }            a ball reservoir appears on its spot
 //   reservoirTaken    { spotId, playerId, kind, balls, pos, t }  a body walked over a reservoir and took it
+//   reservoirGone     { spotId, t }                                a dropped reservoir went untouched (spotId 'dropN'; its spawn and take events say dropped: true)
 
 export function createBus() {
 

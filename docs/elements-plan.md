@@ -15,6 +15,7 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 - Reservoirs stack on the body, six at most (`sim/ballStack.js`): the last one taken is fired first, the one under it comes back when it is empty. Two of the same kind in a row merge. A body comes in with 30 plain balls.
 - No key chooses a ball. The HUD shows, bottom centre, how many balls are left of the colour being fired, in that colour, then the reservoirs waiting. The balls in the hopper take that colour and the hopper glows with it, on rivals too.
 - A rival with nothing left walks to the nearest reservoir.
+- A body that is out lets go of his reservoirs. They lie in a ring where he fell, smaller than the others, for 30 s, and do not come back.
 - Water washes the shins and puts a fire out.
 
 ## Elements
@@ -33,13 +34,13 @@ Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: mark
 ## Steps
 
 1. Done. Three elements, the painted body, the floor patches, the HUD, in the temple. Code: `sim/elements.js`, `sim/bodyPaint.js`, `sim/rulesPaint.js`, `sim/groundEffects.js`, `game/elementGround.js`, `game/elementBursts.js`, `game/elementHud.js`, `game/bodyChart.js`, `levels/runtime/elements.js`.
-2. Partly done: limited balls from reservoirs in the level. Left: loot on fallen players.
+2. Done: limited balls from reservoirs in the level, and a fallen player drops his.
 3. Spawn points to capture (stand 5 s on one, alone), one point per held spawn and per second, a base per team that cannot be taken, the live map. Two teams of three.
 4. A level with several floors, and bots that route between floors.
 
 ## Not done yet in step 1
 
-- A fallen player does not drop his reservoirs. Rivals do not go for a reservoir before they are empty, and do not choose a colour.
+- Rivals do not go for a reservoir before they are empty, and do not choose a colour.
 - One player against two rivals, not three against three.
 - The rivals do not avoid magma or ice. They change ball at random.
 - Frost on water gives ice to slip on, not a raised bridge.

@@ -263,3 +263,74 @@ describe( 'reset and list', () => {
 	} );
 
 } );
+
+describe( 'dropped reservoirs', () => {
+
+	const drops = ( h ) => { h.bus.on( 'reservoirGone', ( e ) => h.log.push( { type: 'reservoirGone', ...e } ) ); return h; };
+
+	it( 'lies where it was let go, with an event that says dropped', () => {
+
+		const { r, of } = drops( setup() );
+		const id = r.drop( { x: 5, y: 2, z: 5 }, { kind: 'frost', balls: 4 }, 3 );
+		expect( typeof id ).toBe( 'string' );
+		expect( of( 'reservoirSpawned' ).at( - 1 ) ).toEqual( { type: 'reservoirSpawned', spotId: id, kind: 'frost', balls: 4, pos: { x: 5, y: 2, z: 5 }, t: 3, dropped: true } );
+		expect( r.list().find( ( q ) => q.spotId === id ) ).toMatchObject( { kind: 'frost', balls: 4, dropped: true } );
+
+	} );
+
+	it( 'drops nothing for an empty reservoir', () => {
+
+		const { r, of } = drops( setup() );
+		expect( r.drop( { x: 5, y: 0, z: 5 }, { kind: 'paint', balls: 0 }, 1 ) ).toBe( null );
+		expect( of( 'reservoirSpawned' ) ).toHaveLength( 2 );
+
+	} );
+
+	it( 'is taken once by a live body in reach, and never comes back', () => {
+
+		const { r, of, body } = drops( setup() );
+		const id = r.drop( { x: 5, y: 0, z: 5 }, { kind: 'magma', balls: 2 }, 1 );
+		r.update( 2, [ body( 'dead', 5, 5, { alive: false } ), body( 'high', 5, 5, { pos: { x: 5, y: 3, z: 5 } } ) ] );
+		expect( of( 'reservoirTaken' ) ).toHaveLength( 0 );
+		r.update( 3, [ body( 'a', 5.2, 5 ) ] );
+		expect( of( 'reservoirTaken' ) ).toEqual( [ { type: 'reservoirTaken', spotId: id, playerId: 'a', kind: 'magma', balls: 2, pos: { x: 5, y: 0, z: 5 }, t: 3, dropped: true } ] );
+		r.update( 100, [ body( 'a', 5.2, 5 ) ] );
+		expect( of( 'reservoirTaken' ) ).toHaveLength( 1 );
+		expect( r.list().some( ( q ) => q.spotId === id ) ).toBe( false );
+
+	} );
+
+	it( 'goes when its time is up, with an event', () => {
+
+		const { r, of } = drops( setup() );
+		const id = r.drop( { x: 5, y: 0, z: 5 }, { kind: 'paint', balls: 9 }, 10 );
+		r.update( 10 + RESERVOIR_DEFAULTS.dropLife - 0.1, [] );
+		expect( of( 'reservoirGone' ) ).toHaveLength( 0 );
+		r.update( 10 + RESERVOIR_DEFAULTS.dropLife, [] );
+		expect( of( 'reservoirGone' ) ).toEqual( [ { type: 'reservoirGone', spotId: id, t: 10 + RESERVOIR_DEFAULTS.dropLife } ] );
+
+	} );
+
+	it( 'keeps no more than dropMax, the oldest goes first', () => {
+
+		const { r, of } = drops( setup( { params: { dropMax: 2 } } ) );
+		const a = r.drop( { x: 5, y: 0, z: 5 }, { kind: 'paint', balls: 1 }, 1 );
+		r.drop( { x: 6, y: 0, z: 5 }, { kind: 'paint', balls: 1 }, 1 );
+		r.drop( { x: 7, y: 0, z: 5 }, { kind: 'paint', balls: 1 }, 1 );
+		expect( of( 'reservoirGone' ).map( ( e ) => e.spotId ) ).toEqual( [ a ] );
+		expect( r.list().filter( ( q ) => q.dropped ) ).toHaveLength( 2 );
+
+	} );
+
+	it( 'counts for nearest, and a reset clears them', () => {
+
+		const { r, of } = drops( setup() );
+		const id = r.drop( { x: 5, y: 0, z: 0.5 }, { kind: 'bounce', balls: 3 }, 1 );
+		expect( r.nearest( { x: 5, y: 0, z: 0 } ).spotId ).toBe( id );
+		r.reset( 4 );
+		expect( of( 'reservoirGone' ).map( ( e ) => e.spotId ) ).toEqual( [ id ] );
+		expect( r.list().some( ( q ) => q.dropped ) ).toBe( false );
+
+	} );
+
+} );

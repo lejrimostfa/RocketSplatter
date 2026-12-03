@@ -5,7 +5,8 @@
 // takes it. Reservoirs stack on the body (sim/ballStack.js): the last one
 // taken is fired first, and the one under it comes back when it is empty.
 // A body comes in with one small reservoir of plain paint. An empty rival
-// walks to the nearest reservoir.
+// walks to the nearest reservoir. A body that is out lets go of his
+// reservoirs: they lie where he fell for 30 s.
 // A gravity ball: a body it hits falls to the ceiling for a while and walks
 // there head down, and on a floor it leaves a column in which gravity is inverted.
 // The ceiling is the temple's where it is low, else a level 8 m up. A body is out when a share of it is painted (sim/rulesPaint.js),
@@ -32,6 +33,7 @@ import { templeZone, toGallery, VESTIBULE, STUB } from '../../game/templeFrame.j
 
 const SPLASH = 1.7; // the marks are this many times a plain ball's
 const RARE = { paint: 10, frost: 1, magma: 1, bounce: 1, gravity: 1 }; // seven reservoirs in ten are plain paint
+const DROP_RING = 0.7; // m, a fallen body's reservoirs lie this far from him
 const SLOWED = 0.5; // share of the pace a slowed body keeps
 const CEILING = 8, LOW = 4.2; // m: where an inverted body stands in the halls, and under the corridor's vault
 // The ceiling an inverted body falls to. The halls are 22 to 44 m high: there it stops at CEILING.
@@ -100,6 +102,18 @@ export function createRuntime( o ) {
 			}
 
 			bus.on( 'reservoirTaken', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; stacks.get( p.id ).push( { kind: e.kind, balls: e.balls } ); tell( p ); } );
+			// A fallen body lets go of his reservoirs: they lie in a ring round him, for whoever comes.
+			bus.on( 'playerEliminated', ( e ) => {
+
+				const p = byId[ e.playerId ];
+				if ( ! p ) return;
+				const stack = stacks.get( p.id ), held = stack.list(), at = p.mover.state.pos;
+				const y = p.mover.state.inverted ? ctx.world.groundAt( at.x, at.z ).y : at.y; // from a ceiling they fall to the floor
+				held.forEach( ( r, i ) => { const a = i / held.length * 2 * Math.PI, d = held.length > 1 ? DROP_RING : 0; reservoirs.drop( { x: at.x + Math.sin( a ) * d, y, z: at.z + Math.cos( a ) * d }, r, now ); } );
+				while ( stack.take() );
+				tell( p );
+
+			} );
 			bus.on( 'playerRespawned', ( e ) => { if ( byId[ e.playerId ] ) restock( byId[ e.playerId ] ); } );
 			bus.on( 'playerPushed', ( e ) => byId[ e.playerId ]?.mover.push( e.velocity ) );
 			bus.on( 'bouncePad', ( e ) => byId[ e.playerId ]?.mover.push( { x: 0, y: e.speed, z: 0 } ) );

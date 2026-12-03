@@ -4,13 +4,17 @@
 // real: the tank, the halo and the ring are unlit and bright, so they read
 // as a light in a dark hall and cost no light.
 // It also puts a halo on a marker's hopper, in the colour of the next ball.
-// Bus: listens to reservoirSpawned, reservoirTaken. Emits nothing.
+// A reservoir dropped by a fallen body is drawn the same, smaller, from a
+// pool made at the start: nothing is compiled in play.
+// Bus: listens to reservoirSpawned, reservoirTaken, reservoirGone. Emits nothing.
 // createReservoirView( { scene, bus, spots, first } ) -> { update( t ), glowOn( object ), dispose() }
 
 import * as THREE from 'three/webgpu';
 import { ballColor } from '../sim/elements.js';
 
 const HEIGHT = 0.95; // m above the floor
+const POOL = 24; // dropped reservoirs drawn at once (sim/reservoirs.js dropMax)
+const SMALL = 0.7; // a dropped one is this size
 
 // A soft round spot, white in the middle, for the halos.
 function haloTexture() {
@@ -36,10 +40,10 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 		return s;
 
 	};
-	const items = spots.map( ( at ) => {
+	const make = ( at ) => {
 
 		const group = new THREE.Group();
-		group.position.set( at.x, at.y, at.z );
+		if ( at ) group.position.set( at.x, at.y, at.z ); else group.scale.setScalar( SMALL );
 		const tank = new THREE.Mesh( tankGeo, new THREE.MeshBasicNodeMaterial() );
 		tank.position.y = HEIGHT; tank.rotation.z = Math.PI / 2;
 		const glow = halo( 1.5, 0.75 );
@@ -51,24 +55,44 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 		scene.add( group );
 		return { group, tank, glow, ring };
 
-	} );
+	};
+	const items = spots.map( make ), pool = Array.from( { length: POOL }, () => make( null ) );
+	const lying = new Map(); // spotId of a dropped reservoir -> its item
+	const hide = ( e ) => {
+
+		const it = lying.get( e.spotId ) ?? items[ e.spotId ];
+		if ( ! it ) return;
+		it.group.visible = false;
+		if ( lying.delete( e.spotId ) ) pool.push( it );
+
+	};
 	const show = ( e ) => {
 
-		const it = items[ e.spotId ];
+		let it = items[ e.spotId ];
+		if ( e.dropped ) {
+
+			it = pool.pop();
+			if ( ! it ) return;
+			lying.set( e.spotId, it );
+			it.group.position.set( e.pos.x, e.pos.y, e.pos.z );
+
+		}
+
 		if ( ! it ) return;
 		for ( const o of [ it.tank, it.glow, it.ring ] ) o.material.color.setHex( ballColor( e.kind ) );
 		it.group.visible = true;
 
 	};
 	for ( const e of first ) show( e );
-	const offs = [ bus.on( 'reservoirSpawned', show ), bus.on( 'reservoirTaken', ( e ) => { if ( items[ e.spotId ] ) items[ e.spotId ].group.visible = false; } ) ];
+	const offs = [ bus.on( 'reservoirSpawned', show ), bus.on( 'reservoirTaken', hide ), bus.on( 'reservoirGone', hide ) ];
+	const drawn = [ ...items, ...pool ]; // every item, for the turn and the bob
 
 	return {
 		update( t ) {
 
-			for ( let i = 0; i < items.length; i ++ ) {
+			for ( let i = 0; i < drawn.length; i ++ ) {
 
-				const it = items[ i ];
+				const it = drawn[ i ];
 				if ( ! it.group.visible ) continue;
 				it.tank.rotation.y = t * 1.6 + i;
 				it.tank.position.y = it.glow.position.y = HEIGHT + Math.sin( t * 2 + i ) * 0.07;
@@ -89,7 +113,7 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 		dispose() {
 
 			for ( const off of offs ) if ( typeof off === 'function' ) off();
-			for ( const it of items ) scene.remove( it.group );
+			for ( const it of drawn ) scene.remove( it.group );
 			map.dispose(); tankGeo.dispose(); ringGeo.dispose();
 
 		},

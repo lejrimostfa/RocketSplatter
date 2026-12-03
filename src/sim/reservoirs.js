@@ -4,13 +4,19 @@
 // The module does not know the ball stacks: the caller listens to reservoirTaken.
 // Pure simulation: no three.js, no DOM. Every draw uses the given rng, so a seed
 // and an event stream give the same game.
-// Bus: emits reservoirSpawned { spotId, kind, balls, pos, t },
-// reservoirTaken { spotId, playerId, kind, balls, pos, t }.
+// A reservoir can also be dropped anywhere (a fallen body lets go of his):
+// it lies there until a body takes it or its time is up, and never comes back.
+// Its spotId is a string, 'drop1', 'drop2', and its events say dropped: true.
+// Bus: emits reservoirSpawned { spotId, kind, balls, pos, t, dropped },
+// reservoirTaken { spotId, playerId, kind, balls, pos, t, dropped },
+// reservoirGone { spotId, t } when a dropped one is taken away untouched.
 
 export const RESERVOIR_DEFAULTS = {
 	radius: 0.9, // m, flat distance at which a body takes it
 	reach: 1.4, // m, most height difference between the body's feet and the spot
 	respawn: 15, // s an emptied spot waits before a new reservoir appears
+	dropLife: 30, // s a dropped reservoir lies before it goes
+	dropMax: 24, // dropped reservoirs at once, the oldest goes first
 	balls: { paint: 30, frost: 5, magma: 5, bounce: 5, gravity: 3 },
 	weights: { paint: 6, frost: 1, magma: 1, bounce: 1, gravity: 1 }, // how often each kind is drawn
 };
@@ -47,8 +53,30 @@ export function createReservoirs( { bus, spots, rng, params } ) {
 
 	const entry = ( i ) => ( { spotId: i, pos: spots[ i ], kind: slots[ i ].kind, balls: slots[ i ].balls } );
 
+	// Dropped reservoirs: { spotId, pos, kind, balls, until }.
+	let drops = [], dropN = 0;
+	const gone = ( d, t ) => { drops = drops.filter( ( q ) => q !== d ); bus.emit( 'reservoirGone', { spotId: d.spotId, t } ); };
+	const dropEntry = ( d ) => ( { spotId: d.spotId, pos: d.pos, kind: d.kind, balls: d.balls, dropped: true } );
+
+	// The live body in range nearest to a point, or null. Ties go to the first.
+	function taker( s, bodies ) {
+
+		let best = null, bestD = Infinity;
+		for ( const b of bodies ) {
+
+			if ( ! b.alive ) continue;
+			if ( Math.abs( b.pos.y - s.y ) > P.reach ) continue;
+			const d = Math.hypot( b.pos.x - s.x, b.pos.z - s.z );
+			if ( d <= P.radius && d < bestD ) { best = b; bestD = d; }
+
+		}
+		return best;
+
+	}
+
 	function reset( t = 0 ) {
 
+		for ( const d of [ ...drops ] ) gone( d, t );
 		for ( let i = 0; i < spots.length; i ++ ) fill( i, t );
 
 	}
@@ -67,21 +95,7 @@ export function createReservoirs( { bus, spots, rng, params } ) {
 					else continue;
 
 				}
-				const s = spots[ i ];
-				let best = null, bestD = Infinity;
-				for ( const b of bodies ) {
-
-					if ( ! b.alive ) continue;
-					if ( Math.abs( b.pos.y - s.y ) > P.reach ) continue;
-					const d = Math.hypot( b.pos.x - s.x, b.pos.z - s.z );
-					if ( d <= P.radius && d < bestD ) {
-
-						best = b;
-						bestD = d;
-
-					}
-
-				}
+				const s = spots[ i ], best = taker( s, bodies );
 				if ( ! best ) continue;
 				const { kind, balls } = slots[ i ];
 				slots[ i ] = null;
@@ -90,11 +104,35 @@ export function createReservoirs( { bus, spots, rng, params } ) {
 
 			}
 
+			for ( const d of [ ...drops ] ) {
+
+				const best = taker( d.pos, bodies );
+				if ( best ) {
+
+					drops = drops.filter( ( q ) => q !== d );
+					bus.emit( 'reservoirTaken', { spotId: d.spotId, playerId: best.id, kind: d.kind, balls: d.balls, pos: d.pos, t, dropped: true } );
+
+				} else if ( t >= d.until ) gone( d, t );
+
+			}
+
+		},
+
+		/** A reservoir let go at pos. Returns its spotId, or null when it holds nothing. */
+		drop( pos, { kind, balls }, t = 0 ) {
+
+			if ( ! ( balls > 0 ) ) return null;
+			while ( drops.length >= P.dropMax ) gone( drops[ 0 ], t );
+			const d = { spotId: 'drop' + ( ++ dropN ), pos: { x: pos.x, y: pos.y, z: pos.z }, kind, balls, until: t + P.dropLife };
+			drops.push( d );
+			bus.emit( 'reservoirSpawned', { spotId: d.spotId, kind, balls, pos: d.pos, t, dropped: true } );
+			return d.spotId;
+
 		},
 
 		at: ( spotId ) => ( slots[ spotId ] ? { kind: slots[ spotId ].kind, balls: slots[ spotId ].balls } : null ),
 
-		list: () => slots.map( ( s, i ) => ( s ? entry( i ) : null ) ).filter( Boolean ),
+		list: () => [ ...slots.map( ( s, i ) => ( s ? entry( i ) : null ) ).filter( Boolean ), ...drops.map( dropEntry ) ],
 
 		nearest( pos ) {
 
@@ -111,7 +149,9 @@ export function createReservoirs( { bus, spots, rng, params } ) {
 				}
 
 			}
-			return best === null ? null : entry( best );
+			let out = best === null ? null : entry( best );
+			for ( const d of drops ) { const far = Math.hypot( pos.x - d.pos.x, pos.z - d.pos.z ); if ( far < bestD ) { out = dropEntry( d ); bestD = far; } }
+			return out;
 
 		},
 
