@@ -3,10 +3,14 @@
 // plus the slope. Emits `slideStarted`, one `slideMoved` per furrow segment
 // and `slideEnded` on the bus. Uses moveCollide for obstacles and
 // moveSupport for the ground, which may be a walkable top.
+// A slide that meets a block or a layer hung lower than it is (a shelf's
+// open bay, a car, a low bar) goes flat: the body lies back to the height of a prone
+// one, passes under what a crawl passes under, and ends lying down if it
+// stops there. state.slide.flat says so.
 
 import { surfaceOf } from '../core/surfaces.js';
 import { moveAndCollide } from './moveCollide.js';
-import { followGround, underFeet } from './moveSupport.js';
+import { followGround, underFeet, hungOver, headroomOver } from './moveSupport.js';
 
 const v3 = ( p ) => ( { x: p.x, y: p.y, z: p.z } );
 
@@ -26,7 +30,7 @@ export function trySlide( ctx ) {
 	if ( ! kind ) return false;
 
 	const sl = s.slide;
-	sl.active = true; sl.kind = kind; sl.distance = 0;
+	sl.active = true; sl.kind = kind; sl.distance = 0; sl.flat = false;
 	sl.dir.x = s.vel.x / sp; sl.dir.z = s.vel.z / sp;
 	s.mode = kind === 'tactical' ? 'slide' : 'kneeSlide';
 	mem.runTime = 0;
@@ -61,7 +65,9 @@ export function endSlide( ctx, input, toAir ) {
 	sl.cooldown = p.slideCooldown;
 	s.mode = toAir ? 'air' : 'ground';
 	mem.recover = p.slideRecover;
-	ctx.setPosture( input.prone ? 'prone' : 'crouch' );
+	// Stopped under something too low to crouch under: the body lies down.
+	ctx.setPosture( input.prone || ( ! toAir && ( hungOver( ctx ) < p.height.crouch || headroomOver( ctx ) < p.headroom.crouch ) ) ? 'prone' : 'crouch' );
+	sl.flat = false;
 
 }
 
@@ -103,7 +109,11 @@ export function updateSlide( ctx, input, h, wishDir ) {
 	const x0 = s.pos.x, z0 = s.pos.z;
 	const wish = { x: s.vel.x, y: 0, z: s.vel.z };
 	const shape = knee ? 'kneeSlide' : 'slide';
-	const impact = moveAndCollide( ctx, h, p.height[ shape ], wish, p.headroom[ shape ] );
+	// Flat under a block or a layer hung lower than the slide, over the body or a step ahead of it.
+	const ahead = p.radius + 0.25, ax = s.pos.x + s.slide.dir.x * ahead, az = s.pos.z + s.slide.dir.z * ahead;
+	const low = Math.min( hungOver( ctx ), hungOver( ctx, ax, az ), headroomOver( ctx ), headroomOver( ctx, ax, az ) );
+	s.slide.flat = low < p.height[ shape ] && low >= p.height.prone;
+	const impact = s.slide.flat ? moveAndCollide( ctx, h, p.height.prone, wish, p.headroom.prone ) : moveAndCollide( ctx, h, p.height[ shape ], wish, p.headroom[ shape ] );
 	const ground = followGround( ctx, h );
 	const d = Math.hypot( s.pos.x - x0, s.pos.z - z0 );
 	s.slide.distance += d;

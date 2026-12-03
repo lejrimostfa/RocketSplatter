@@ -34,7 +34,7 @@ export function createMover( { id, bus, world, params, start } ) {
 		posture: 'stand', mode: 'ground', lean: 0, leanOff: { x: 0, z: 0 }, eyeHeight: p.eye.stand,
 		speed: 0, exertion: 0, stride: 0, surface: 'soil', grounded: true,
 		support: null, headroom: Infinity, postureBlocked: null, ladder: null, hidden: null, jumped: false, inverted: false,
-		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0 },
+		slide: { active: false, kind: null, dir: { x: 0, z: - 1 }, distance: 0, cooldown: 0, flat: false },
 		vault: { active: false, kind: null, t: 0, colliderId: null, from: null, to: null, top: 0, handPoint: null },
 		contact: { colliderId: null, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, pressure: 0 },
 		stepImpulse: 0,
@@ -140,8 +140,8 @@ export function createMover( { id, bus, world, params, start } ) {
 
 	}
 
-	// A slide sets its own eye. A vault and a ladder stand.
-	const eyeTarget = () => ( state.mode === 'slide' || state.mode === 'kneeSlide' ? p.eye[ state.mode ] : state.mode === 'vault' ? p.eye.stand : p.eye[ state.posture ] );
+	// A slide sets its own eye, a prone one's while it is flat under a low block (moveSlide.js). A vault and a ladder stand.
+	const eyeTarget = () => ( state.mode === 'slide' || state.mode === 'kneeSlide' ? p.eye[ state.slide.flat ? 'prone' : state.mode ] : state.mode === 'vault' ? p.eye.stand : p.eye[ state.posture ] );
 
 	function substep( h, input, first ) {
 

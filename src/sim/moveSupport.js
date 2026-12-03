@@ -65,8 +65,9 @@ export function followGround( ctx, h ) {
  * Free height above the feet under the lowest walkable layer over the body.
  * A layer whose underside is within stepUp of the feet is a wall, not a
  * ceiling, and is left to the push out. Infinity when nothing is overhead.
+ * x, z: another place than the body's (a slide looks ahead).
  */
-export function headroomOver( ctx ) {
+export function headroomOver( ctx, x = ctx.state.pos.x, z = ctx.state.pos.z ) {
 
 	const { state: s, world, p } = ctx;
 	const r = p.radius + Math.max( p.reach.stand[ 0 ], p.reach.crouch[ 0 ] );
@@ -76,7 +77,7 @@ export function headroomOver( ctx ) {
 		if ( ! c.walkable || c.passable || c.ladder ) continue;
 		const gap = ( c.type === 'cyl' ? c.center.y : c.center.y - c.half.y ) - s.pos.y;
 		if ( gap <= p.stepUp || gap >= room ) continue;
-		if ( footprint( c, s.pos.x, s.pos.z, Q ).dist < r ) room = gap;
+		if ( footprint( c, x, z, Q ).dist < r ) room = gap;
 
 	}
 
@@ -90,8 +91,9 @@ export function headroomOver( ctx ) {
  * a body by its height (moveShape.js overlapsBand), so a body that stood up
  * under it ended inside it, and the push out threw it back to the side it
  * came in by. A block that stands on the ground is a wall, not a roof.
+ * x, z: another place than the body's (a slide looks ahead).
  */
-export function hungOver( ctx ) {
+export function hungOver( ctx, x = ctx.state.pos.x, z = ctx.state.pos.z ) {
 
 	const { state: s, world, p } = ctx;
 	let room = Infinity;
@@ -100,7 +102,7 @@ export function hungOver( ctx ) {
 		if ( c.walkable || c.passable || c.ladder ) continue;
 		const gap = ( c.type === 'cyl' ? c.center.y : c.center.y - c.half.y ) - s.pos.y;
 		if ( gap <= p.stepUp || gap >= room ) continue;
-		if ( footprint( c, s.pos.x, s.pos.z, Q ).dist < p.radius - 0.02 ) room = gap;
+		if ( footprint( c, x, z, Q ).dist < p.radius - 0.02 ) room = gap;
 
 	}
 
