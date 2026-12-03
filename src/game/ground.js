@@ -7,7 +7,7 @@
 // With `photo` (render/groundPhoto.js) that soil is a photographed grass
 // with dead leaves, so the gaps between blades show a real ground.
 //
-// Persistent state: one PaintLayer seen from above, 1.8 cm per texel.
+// Persistent state: one PaintLayer seen from above, 1.8 cm per texel on the field.
 //   coverage, pigment  paint that broke on the ground
 //   g  mud carried by soles onto cleaner ground
 //   b  how deep the ground was pressed: footprints, slide furrows
@@ -99,7 +99,10 @@ export function createGround( { scene, painter, photo = null, contact = null, si
 	flat.setAttribute( 'normal', new THREE.Float32BufferAttribute( [ 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0 ], 3 ) );
 	flat.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ 0, 0, 1, 0, 0, 1, 1, 1 ], 2 ) );
 	flat.setIndex( [ 0, 2, 3, 0, 3, 1 ] );
-	const width = 1024, height = 2048;
+	// About two million texels, shared between the axes by the ground's shape, so a texel is square on the
+	// ground: 1024 x 2048 for the field (18 x 28 m), 8192 x 256 for a long lane (the training course, 380 x 10 m).
+	// With 1024 x 2048 on that lane a texel was 37 cm long and 5 mm wide, and a splash came out stretched along it.
+	const width = Math.min( 8192, Math.max( 256, 2 ** Math.round( Math.log2( Math.sqrt( 2 ** 21 * X / Z ) ) ) ) ), height = 2 ** 21 / width;
 	const layer = painter.createLayer( { name: 'ground', geometry: flat, width, height, texelM: Math.max( 2 * X / width, 2 * Z / height ), bandTexels: 2 } );
 
 	const p = positionWorld.xz;
