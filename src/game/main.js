@@ -601,7 +601,14 @@ export async function play( mode, prepared ) {
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
 	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
+	// The real frame, drawn with the frustum culling off: what is beside or behind the body is built and
+	// sent to the GPU now, behind the curtain. With the culling on, each piece of cover froze the picture
+	// the first time the body turned to it (in the temple, 86 pipelines in one turn on the spot).
+	const culled = [];
+	scene.traverse( ( o ) => { if ( o.frustumCulled ) { o.frustumCulled = false; culled.push( o ); } } );
 	frame( 1 / 60 );
+	for ( const o of culled ) o.frustumCulled = true;
+	await renderer.backend.device?.queue.onSubmittedWorkDone();
 	lap( null );
 	console.info( 'Load times (ms):', times.map( ( [ n, ms ] ) => `${ n } ${ ms }` ).join( ', ' ) );
 	window.bootDone?.();
