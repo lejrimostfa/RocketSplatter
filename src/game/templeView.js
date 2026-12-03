@@ -33,6 +33,7 @@ import galleryLight from 'infinitex/demo/assets/bake/temple-gallery.ixbake?url';
 import { createTemplePaint } from './templePaint.js';
 import { CORRIDOR, alongCorridor, templeZone } from './templeFrame.js';
 import { poolLedge } from './templePieces.js';
+import { primePass, compileInParallel } from './parallelCompile.js';
 
 const WARM_VIEWS = { baths: [ 'hall', 'pool' ], gallery: [ 'door', 'glass' ] }; // the demo's preset views (thermes/roomparts.js, gallery/world.js)
 
@@ -147,10 +148,15 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 
 		const pos = camera.position.clone(), quat = camera.quaternion.clone(), idle = () => renderer.backend.device?.queue.onSubmittedWorkDone();
 		const draw = async ( room ) => { camera.updateMatrixWorld(); room.frame( clock, 1 / 60, camera, scene ); post.render(); await idle(); };
+		const parallel = ! query.has( 'serial' ); // ?serial: the shaders built by the draws, one by one (to compare)
+		if ( parallel ) await primePass( { scene, post, renderer } );
 		for ( const room of order ) {
 
 			shown = null; show( room );
 			only( room );
+			// The room's pipelines and the game's, as the scene pass draws them, built side by side by the GPU
+			// (parallelCompile.js). Built by the draws below they came one after the other.
+			if ( parallel ) await compileInParallel( { renderer, scene, camera, pass: post.ix.scenePass } );
 			// While the room's light comes in, the game's own objects (cover, bodies, markers) are hidden: the
 			// reflection probe compiles and draws all it sees for its one capture, and they cost it 80 pipelines.
 			// The reflections hold the room alone. The lights stay, so no shader key changes.
