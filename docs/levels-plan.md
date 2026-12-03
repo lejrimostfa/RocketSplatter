@@ -315,11 +315,19 @@ The rule of the level: **a new feature of the game adds a stand.** A stand is on
 
 The course is also a test. `tests/levels/training.test.js` walks a real mover through every stand from the demo steps, and checks that a body walking straight on is stopped at every obstacle. So a change that breaks a move, or that lets an obstacle be walked through, fails a test.
 
-Stands built (14), in order: run (30 m in 6.5 s), crouch (a low roof), crawl (under a car), through a shelf (a full crawl bay, the goods are pushed out), slide (under a bar, on turf), vault and climb (a window, a platform), ladder and duct (up, crawl, drop through a grille), trench (eyes under the banks), shoot (five boards), who to shoot, the ball drops (boards at 14, 30 and 46 m), lean out (only a ball fired while leaning counts), reload and wipe (R and V, both once), past the guard.
+Stands built (15, the yard added below), in order: run (30 m in 6.5 s), crouch (a low roof), crawl (under a car), through a shelf (a full crawl bay, the goods are pushed out), slide (under a bar, on turf), vault and climb (a window, a platform), ladder and duct (up, crawl, drop through a grille), trench (eyes under the banks), shoot (five boards), who to shoot, the ball drops (boards at 14, 30 and 46 m), lean out (only a ball fired while leaning counts), reload and wipe (R and V, both once), past the guard.
 
 Who to shoot (asked by the user, 2026-12-03): seven cardboard cutouts with a picture drawn by the game (`levels/training/cutouts.js`, a canvas, no paid image). Four are armed and masked: targets. Two adults with raised open hands and a child with a balloon must be spared: a ball on one starts the stand again. The figures differ by shape, not by colour alone. Later, if wanted: real bodies in place of the cardboard, cutouts that rise by surprise, generated pictures (paid, to ask first).
 
 Past the guard: a real staff body with the sentry's brain (`ai/warden.js`), from the site's zones, on a round of two stops where he looks toward the player for 3 s. `zones.staffParams.watchAll` makes him watch anybody, shot fired or not (`levels/staff.js`). Two crates 1.5 m high hide a crouched body. When his gauge is full (`staffNoticed` `sawChild`) the stand starts again and he goes back to his round. The demo waits for him: a demo step may carry `when( guard )`.
+
+Added the same day, after the user's first play:
+
+- **Firing line.** The four shooting stands have a yellow line across the lane (`line`, metres from the stand's start; `site.js` `LINES` paints it). A board only counts for a ball fired from behind it. A ball fired past it gives a hint and nothing else.
+- **Through the yard** (stand 15). A wall with three ways in: a door the guard looks at from inside, a window to vault, a hole 0.6 m high to crawl through. Inside, a hut. The guard walks round it in four stops: he looks at the door for 3 s, then at the way out for 2 s. A crate behind the window and one behind the hole hide a crouched body. A screen before the door hides the start line. The demo goes by the hole, waits lying behind the crate, and runs along the wall when he leaves the far side of the hut. The notice of a guard only counts for the current stand's own guard (`staffId`).
+- **Slide under a low passage** (`sim/moveSlide.js`). A slide goes flat under a block or a layer hung lower than it is, and ends lying down if it stops there. So a run and the slide key pass under a shelf's open bay.
+- **No standing up under a hung block** (`sim/moveSupport.js` `hungOver`). The run key stood a crouched body up inside the low roof, and the push out threw it back to the entrance.
+- **Paint on the floor.** The ground's paint layer was 1024 x 2048 whatever the ground's shape. On the lane a texel was 37 cm by 5 mm, so a splash came out stretched. `game/ground.js` now shares about two million texels by the ground's shape: 8192 x 256 here, 4.6 cm a texel.
 
 Rules a stand can use (`course.js`): the line (default), `time`, `slide`, `head`, `targets` (with `lean`), `notes`, `guard`. A hint that restarts nothing is `standHint`. A new hook, `life( life )`, hands a runtime the level's staff.
 

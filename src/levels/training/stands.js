@@ -148,6 +148,26 @@ export const STANDS = [
 			{ to: [ 6, - 3.4 ], sprint: true, when: ( g ) => g.vel.z > 0.3 && g.pos.z > - 2.4 && g.pos.z < - 1.6 }, { to: [ 25, - 3.4 ], sprint: true }, { to: [ 28.6, 0 ] },
 		],
 	},
+	{
+		id: 'yard', title: 'Through the yard', length: 30, rule: { guard: true },
+		text: 'A wall with three ways in. The door: he looks at it from inside, so only when he is behind the hut. The window on the left: vault it. The hole on the right: crawl through. Inside, he walks round the hut: wait behind a crate, keep the hut between you and him, and go when his back is turned.',
+		caught: 'The guard saw you. Come in by the window or the hole, wait behind the crate, and cross while he walks away behind the hut.',
+		// His round: he looks at the door, walks round the hut, looks at the way out, and comes back.
+		guard: { name: 'The yard guard', route: [ [ 13.5, 0, 3, WEST ], [ 17, 3, 0.2, - WEST ], [ 20.5, 0, 2, - WEST ], [ 17, - 3, 0.2, WEST ] ] },
+		blocks: ( b ) => [
+			// A screen before the door: from the start line he is not seen through it.
+			{ id: 'screen', kind: 'wall', u: 4.5, z: 0, w: 0.3, d: 2.4 },
+			...b.wall( 'in', 8, [ { at: - 2.8, width: 1.4, kind: 'window' }, { at: 0, width: 1.4, kind: 'door' }, { at: 2.9, width: 1.2, kind: 'door', top: 0.6 } ] ),
+			// A crate behind the window and one behind the hole, 1.5 m high: a crouched body is hidden there. A way round each along the lane's wall.
+			{ id: 'crateL', kind: 'pallet', u: 10.5, z: - 2.3, w: 1, d: 2.0, h: 1.5 }, { id: 'crateR', kind: 'pallet', u: 10.5, z: 2.3, w: 1, d: 2.0, h: 1.5 },
+			{ id: 'hut', kind: 'wall', u: 17, z: 0, w: 3, d: 2 },
+		],
+		// By the hole: crawls in, waits lying behind the crate until he leaves the far side of the hut, then runs along the wall behind his back.
+		demo: [
+			{ to: [ 6.6, 2.9 ] }, { to: [ 9.3, 2.9 ], prone: true },
+			{ to: [ 9.7, 3.65 ], crouch: true, when: ( g ) => g.pos.x > 18.8 && g.vel.z < - 0.3 }, { to: [ 12.2, 3.65 ], sprint: true }, { to: [ 27, 3.4 ], sprint: true }, { to: [ 32, 0 ] },
+		],
+	},
 ];
 
 /** After the last gate: the end of the course. */

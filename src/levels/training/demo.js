@@ -27,7 +27,7 @@ export function createDemoRun( stands ) {
 			if ( ! d ) return null;
 			const dx = d.x - s.pos.x, dz = d.z - s.pos.z, lying = s.posture === 'prone', input = still();
 			// A step that waits for the guard: still, as low as the step before left it, until he is where the step wants him.
-			if ( d.when && ! d.go ) { if ( guard && d.when( guard ) ) d.go = true; else { input.yaw = s.yaw; input.crouch = !! steps[ i - 1 ]?.crouch; return input; } }
+			if ( d.when && ! d.go ) { if ( guard && d.when( guard ) ) d.go = true; else { input.yaw = s.yaw; input.crouch = !! steps[ i - 1 ]?.crouch; input.prone = !! steps[ i - 1 ]?.prone; return input; } }
 			input.yaw = Math.atan2( - dx, - dz ); input.pitch = d.pitch ?? 0;
 			input.prone = !! d.prone; input.crouch = !! d.crouch; input.sprint = !! d.sprint; input.lean = d.lean ?? 0;
 			// Lying down first, then the crawl: a body that lies down while it walks slides on.
