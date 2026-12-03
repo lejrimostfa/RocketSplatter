@@ -1,0 +1,133 @@
+// Dresses the blocks of a block level (kit.js) with the small parts a plain
+// box cannot show. Drawn only: no collider, no paint layer. The block under
+// each part still stops the bodies and the balls and takes the paint.
+//   ladder   two rails and a rung every 28 cm, instead of a plank
+//   wheel    a tyre and a hub, instead of a box
+//   shelf    a board under each row of goods, as deep as the goods stand
+//            proud (productsView.js OUT), with a white price rail on its edge
+//   till     a belt, a screen on a post, a card reader
+//   freezer, deli   a white rim round the top, a dark plinth
+//   pallet   a wooden pallet under the load, two straps round it
+//   car      bumpers and mirrors (its windows and lights are painted on
+//            the block itself: blocks.js, look 'car')
+// All the straight parts are one instanced box and all the wheels one
+// instanced cylinder: two draw calls for a level, two shaders.
+// Event bus: none. blocks.js calls it with the level's colliders.
+
+import * as THREE from 'three/webgpu';
+import { BLOCKS } from './kit.js';
+import { PRODUCTS_DEFAULTS as GOODS } from './products.js';
+import { OUT } from './productsView.js';
+
+const C = { rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
+
+export function createDress( { scene, colliders } ) {
+
+	const bars = [], wheels = [];
+	/** A box of size ( w, h, d ) at ( lx, y, lz ) in the frame of block c: x across, z along, y from the floor under it. */
+	const bar = ( c, lx, y, lz, w, h, d, color ) => bars.push( { c, lx, y, lz, w, h, d, color } );
+
+	for ( const c of colliders ) {
+
+		if ( c.kind !== 'block' ) continue;
+		const k = BLOCKS[ c.block ], [ w, h, d ] = c.size, hx = w / 2, hz = d / 2, top = h;
+		if ( c.block === 'ladder' ) {
+
+			for ( const s of [ - 1, 1 ] ) bar( c, s * ( hx - 0.02 ), h / 2, 0, 0.04, h, 0.05, C.rail );
+			for ( let y = 0.28; y < h - 0.1; y += 0.28 ) bar( c, 0, y, 0, w - 0.08, 0.03, 0.03, C.rung );
+
+		} else if ( c.block === 'wheel' ) wheels.push( c );
+		else if ( k.goods ) {
+
+			// The same rows as the goods (products.js): none where the block starts above them (a crawl bay's top).
+			for ( const s of [ - 1, 1 ] ) for ( let row = 0; row < GOODS.rows; row ++ ) {
+
+				const y = GOODS.kick + row * GOODS.pitch - ( c.lift ?? 0 );
+				if ( y < - 1e-6 ) continue;
+				const deep = OUT + GOODS.proud + 0.015;
+				bar( c, s * ( hx + deep / 2 ), y + GOODS.board / 2, 0, deep, GOODS.board, d, C.board );
+				bar( c, s * ( hx + deep + 0.003 ), y + 0.005, 0, 0.006, 0.04, d, C.price );
+
+			}
+
+		} else if ( c.block === 'till' ) {
+
+			// Long along Z: the belt on the customer's half, the screen at the far end.
+			bar( c, 0, top + 0.008, - d * 0.14, w * 0.62, 0.016, d * 0.62, C.belt );
+			bar( c, - hx + 0.1, top + 0.2, hz - 0.22, 0.04, 0.4, 0.04, C.post );
+			bar( c, - hx + 0.1, top + 0.5, hz - 0.22, 0.05, 0.26, 0.36, C.screen );
+			bar( c, hx - 0.12, top + 0.05, hz - 0.3, 0.1, 0.1, 0.16, C.screen );
+			bar( c, 0, 0.05, 0, w + 0.02, 0.1, d + 0.02, C.plinth );
+
+		} else if ( c.block === 'freezer' || c.block === 'deli' ) {
+
+			for ( const s of [ - 1, 1 ] ) {
+
+				bar( c, s * ( hx - 0.03 ), top + 0.005, 0, 0.08, 0.05, d + 0.02, C.rim );
+				bar( c, 0, top + 0.005, s * ( hz - 0.03 ), w + 0.02, 0.05, 0.08, C.rim );
+
+			}
+
+			bar( c, 0, 0.06, 0, w + 0.02, 0.12, d + 0.02, C.plinth );
+
+		} else if ( c.block === 'pallet' ) {
+
+			// The pallet shows round the foot of its load: two decks and three feet a side.
+			for ( const y of [ 0.012, 0.132 ] ) bar( c, 0, y, 0, w + 0.05, 0.024, d + 0.05, C.wood );
+			for ( const s of [ - 1, 1 ] ) for ( const t of [ - 1, 0, 1 ] ) bar( c, t * ( hx - 0.05 ), 0.072, s * ( hz - 0.03 ), 0.12, 0.096, 0.1, C.wood );
+			for ( const t of [ - 0.25, 0.25 ] ) { bar( c, t * w, h / 2 + 0.08, 0, 0.035, h - 0.15, d + 0.012, C.strap ); bar( c, t * w, top + 0.004, 0, 0.035, 0.008, d + 0.012, C.strap ); }
+
+		} else if ( c.block === 'car' ) {
+
+			for ( const s of [ - 1, 1 ] ) {
+
+				bar( c, 0, 0.16, s * ( hz + 0.02 ), w - 0.1, 0.16, 0.1, C.bumper );
+				bar( c, s * ( hx + 0.06 ), h * 0.56, hz * 0.42, 0.12, 0.09, 0.06, C.bumper );
+
+			}
+
+		}
+
+	}
+
+	const group = new THREE.Group();
+	group.name = 'dress';
+	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
+	const instanced = ( geometry, material, n, name ) => {
+
+		const mesh = new THREE.InstancedMesh( geometry, material, Math.max( 1, n ) );
+		mesh.count = n; mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+		group.add( mesh );
+		return mesh;
+
+	};
+
+	const boxes = instanced( new THREE.BoxGeometry( 1, 1, 1 ), new THREE.MeshStandardNodeMaterial( { roughness: 0.6 } ), bars.length, 'dressBars' );
+	bars.forEach( ( b, i ) => {
+
+		const c = b.c, cos = Math.cos( c.yaw ), sin = Math.sin( c.yaw ), under = c.center.y - c.half.y;
+		p.set( c.center.x + b.lx * cos + b.lz * sin, under + b.y, c.center.z - b.lx * sin + b.lz * cos );
+		boxes.setMatrixAt( i, m4.compose( p, q.setFromEuler( e.set( 0, c.yaw, 0 ) ), s.set( b.w, b.h, b.d ) ) );
+		boxes.setColorAt( i, col.set( b.color ) );
+
+	} );
+
+	// A wheel: its axle across the car (the block's X). The tyre, and a hub a little wider and smaller.
+	const round = new THREE.CylinderGeometry( 0.5, 0.5, 1, 18 ).rotateZ( Math.PI / 2 );
+	const tyres = instanced( round, new THREE.MeshStandardNodeMaterial( { roughness: 0.85 } ), wheels.length * 2, 'dressWheels' );
+	wheels.forEach( ( c, i ) => {
+
+		q.setFromEuler( e.set( 0, c.yaw, 0 ) );
+		p.set( c.center.x, c.center.y, c.center.z );
+		const dia = Math.min( c.size[ 1 ], c.size[ 2 ] );
+		tyres.setMatrixAt( i * 2, m4.compose( p, q, s.set( c.size[ 0 ], dia, dia ) ) );
+		tyres.setColorAt( i * 2, col.set( C.tyre ) );
+		tyres.setMatrixAt( i * 2 + 1, m4.compose( p, q, s.set( c.size[ 0 ] + 0.02, dia * 0.55, dia * 0.55 ) ) );
+		tyres.setColorAt( i * 2 + 1, col.set( C.hub ) );
+
+	} );
+
+	scene.add( group );
+	return { group, dispose() { group.removeFromParent(); for ( const m of [ boxes, tyres ] ) { m.geometry.dispose(); m.material.dispose(); } } };
+
+}

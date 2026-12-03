@@ -203,6 +203,15 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - Cost, headless at 1280 x 720: 16.9 to 18.6 ms a frame, 197 to 219 draw calls, 0.96 to 1.23 M triangles.
 - Not done: no crouch clip, so a hiding shopper is lowered by scale. The blocks (shelves, tills, cars, ladders, goods) are still blocks.
 
+### The blocks dressed in code (user, 2026-12-03)
+
+- No new asset and no change to a collider: the blocks still stop bodies and balls and take the paint. The dress is drawn on top.
+- `levels/dress.js` (called by `blocks.js`, so every block level has it): a ladder is two rails and rungs, a wheel is a tyre and a hub, a shelf has a board and a price rail under each row, a till has a belt, a screen and a card reader, a freezer and the deli have a rim and a plinth, a pallet shows its wooden pallet and two straps, a car has bumpers and mirrors. One instanced box and one instanced cylinder: two draw calls.
+- `blocks.js` look `car`: windows between pillars, a windscreen at each end, head and tail lights, painted on the block. Kit kinds with `bare` (ladder, wheel) get no box.
+- `productsView.js`: cartons, cans and bottles, one shape per row of a shelf side, each with a label. On its shelf a pack is drawn 7 cm proud of its place in the data, on the board. Three draw calls.
+- Cost, headless at 1280 x 720: 18.6 to 17.6 ms a frame (within the noise), 219 to 217 draw calls, 1.23 to 1.58 M triangles.
+- Not done: the truck, the containers and the walls are plain. A car is still one rounded box.
+
 ## Routes: several ways from A to B (user, 2026-12-02)
 
 Every level must offer several ways between two points, of different kinds. Built so far (2026-12-02): the roof with its light, and the crawl bays. The rest is the design.

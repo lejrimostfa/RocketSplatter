@@ -76,7 +76,7 @@ export function createProducts( { colliders, rng, params = {} } ) {
 				const h = ( P.pitch - P.board ) * lerp( P.tall, rng() ) + ( inBay ? P.kick + P.board : 0 ), w = width * 0.88;
 				const lx = side * ( c.half.x - P.depth / 2 + P.proud ), at = world( lx, z + width / 2 );
 				const pack = {
-					id: packs.length, shelf: c.id, side, x: at.x, y: base + h / 2, z: at.z, yaw: c.yaw,
+					id: packs.length, shelf: c.id, side, row, x: at.x, y: base + h / 2, z: at.z, yaw: c.yaw,
 					size: [ P.depth, h, w ], hue: rng(), label: rng() < 0.5, state: 'shelf', bay: !! inBay,
 					vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, since: 0, landed: false,
 					normal: { x: side * cos, z: - side * sin },

@@ -13,7 +13,8 @@
 //   vaultable  low enough to vault (under the vault's 1.25 m)
 //   walkable   its top can be stood on
 //   color      blockout colour
-//   look       how blocks.js dresses it: 'plain', 'shelf' (rows of products), 'glass'
+//   look       how blocks.js dresses it: 'plain', 'shelf' (rows of products), 'glass', 'car'
+//   bare       blocks.js draws no box for it: levels/dress.js draws the thing (a ladder's rails and rungs, a wheel)
 //   goods      it carries packs on its long faces (levels/products.js)
 //   paint      false: no paint layer (a roof nobody looks at closely)
 //   cover      false: the bots take no cover behind it (a roof)
@@ -34,11 +35,11 @@ export const BLOCKS = {
 	ductFloor: { h: 0.1, surface: 'plastic', color: '#aeb4b8', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true },
 	ductSide: { h: 0.55, surface: 'plastic', color: '#a3a9ad', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false },
 	ductTop: { h: 0.06, surface: 'plastic', color: '#aeb4b8', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true },
-	ladder: { h: 3.1, surface: 'plastic', color: '#c9b458', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, ladder: true },
+	ladder: { h: 3.1, surface: 'plastic', color: '#c9b458', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, ladder: true, bare: true },
 	// Outdoors. A car stands 0.5 m off the ground on its wheels: a prone body passes under it, between them.
 	fence: { h: 2.6, surface: 'concrete', color: '#9a978f', look: 'plain', round: 0.02, texel: 0.08, cap: 512 },
-	car: { h: 0.95, surface: 'plastic', color: '#2c4a7a', look: 'plain', round: 0.12, texel: 0.025, cap: 256, walkable: true },
-	wheel: { h: 0.62, surface: 'plastic', color: '#151515', look: 'plain', round: 0.08, texel: 0.02, cap: 64, paint: false },
+	car: { h: 0.95, surface: 'plastic', color: '#2c4a7a', look: 'car', round: 0.12, texel: 0.025, cap: 256, walkable: true },
+	wheel: { h: 0.62, surface: 'plastic', color: '#151515', look: 'plain', round: 0.08, texel: 0.02, cap: 64, paint: false, bare: true },
 	truck: { h: 2.6, surface: 'plastic', color: '#d9d6cc', look: 'plain', round: 0.06, texel: 0.03, cap: 512, walkable: true },
 	container: { h: 2.6, surface: 'plastic', color: '#a3432e', look: 'plain', round: 0.04, texel: 0.03, cap: 512 },
 	pillar: { h: 4.2, surface: 'concrete', color: '#bdb8ad', look: 'plain', round: 0.03, texel: 0.015, cap: 256 },
