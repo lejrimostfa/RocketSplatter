@@ -46,6 +46,9 @@ export const JITTER_COUNT = JITTER.length;
 // and the old splat showed through as if it lay on top.
 export const NEW_PAINT_COVER = 0.75;
 
+// How much an oblique splat narrows across its travel: width = stretch^-NARROW.
+const NARROW = 0.3;
+
 export function kmMix( a, b, t ) {
 
 	const ks = ( R ) => { const r = R.clamp( 0.02, 1 ); return float( 1 ).sub( r ).pow( 2 ).div( r.mul( 2 ) ); };
@@ -75,7 +78,7 @@ export function createStamp() {
 		e: uniform( new THREE.Vector3( 1, 0, 0 ) ), // travel direction along the surface
 		f: uniform( new THREE.Vector3( 0, 1, 0 ) ),
 		radius: uniform( 0.04 ),
-		stretch: uniform( 1 ), // 1 head on, up to 3.5 grazing
+		stretch: uniform( 1 ), // length over width before narrowing: 1 head on, up to 3.5 grazing
 		band: uniform( 0.01 ), // width of the soft outline, metres
 		depth: uniform( 0.05 ), // how far behind the tangent plane the stamp reaches
 		reach: uniform( 0.3 ), // nothing is deposited farther than this from the impact
@@ -122,8 +125,9 @@ export function createStamp() {
 
 		const dn = d.dot( u.n );
 		const x = d.dot( u.e ), y = d.dot( u.f );
-		// A grazing ball throws its paint forward: an ellipse, pushed along e.
-		const q = vec2( x.sub( u.radius.mul( u.stretch.sub( 1 ) ).mul( 0.5 ) ).div( u.stretch ), y );
+		// A ball that comes in at an angle throws its paint forward: an oval,
+		// longer along e and a little narrower across, pushed along e.
+		const q = vec2( x.sub( u.radius.mul( u.stretch.sub( 1 ) ).mul( 0.5 ) ).div( u.stretch ), y.mul( u.stretch.pow( NARROW ) ) );
 		const r = q.length();
 		const th = atan( q.y, q.x );
 		const lob = sin( th.mul( 2 ).add( u.lobes.x ) ).mul( 0.10 )
@@ -244,7 +248,9 @@ export function splatSpec( { point, normal, dir, speed = 80, seed = 1, color, pr
 	const f = new THREE.Vector3().crossVectors( n, e );
 	const absorb = profile.absorb ?? 0.3;
 	const energy = THREE.MathUtils.clamp( ( speed - 15 ) / 75, 0, 1 );
-	const stretch = Math.pow( THREE.MathUtils.clamp( 1 / Math.max( sinA, 0.25 ), 1, 3.5 ), 0.8 );
+	// Length over width of the oval: 1 / sin of the angle to the surface, as
+	// for a drop that lands at an angle. 1.4 at 45 degrees, 2 at 30, 3.5 at most.
+	const stretch = THREE.MathUtils.clamp( 1 / Math.max( sinA, 0.25 ), 1, 3.5 );
 	const radius = scale * ( 0.034 + 0.036 * energy ) * ( 0.85 + 0.3 * rnd() ) * ( 1.1 - 0.3 * absorb );
 	const spike = ( 0.45 + 1.0 * energy ) * ( 1 - 0.5 * absorb );
 	const drops = [];

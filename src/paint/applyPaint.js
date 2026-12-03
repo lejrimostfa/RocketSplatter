@@ -35,17 +35,17 @@ export const paintClock = { now: uniform( 0 ), drySpeed: uniform( 1 ) };
 // How paint looks on a kind of surface. Lengths in metres, times in seconds.
 export const PAINT_PROFILES = {
 	// Sits on top, glossy while wet, runs, dries to a film that crazes.
-	vinyl: { absorb: 0.05, edgeAmp: 0.16, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0011, dry: 70, relief: 1.0e-3, crackle: 1, halo: 0 },
+	vinyl: { absorb: 0.05, edgeAmp: 0.16, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0011, dry: 70, relief: 1.25e-3, crackle: 1, halo: 0 },
 	// Half soaks in, the outline follows the wood grain.
-	plywood: { absorb: 0.45, edgeAmp: 0.3, grain: [ 1 / 0.03, 1 / 0.0022 ], fine: 1 / 0.0009, dry: 35, relief: 0.7e-3, crackle: 0, halo: 0.5 },
+	plywood: { absorb: 0.45, edgeAmp: 0.3, grain: [ 1 / 0.03, 1 / 0.0022 ], fine: 1 / 0.0009, dry: 35, relief: 0.9e-3, crackle: 0, halo: 0.5 },
 	// Fir bark (treePaint.js): soaks in more than wood, a ragged outline along the furrows, which run up the trunk.
 	bark: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.004, 1 / 0.02 ], fine: 1 / 0.0012, dry: 30, relief: 0, crackle: 0, halo: 0.4 },
 	// Soaks along the threads, no film, a damp halo, never glossy.
 	fabric: { absorb: 0.92, edgeAmp: 0.42, grain: [ 1 / 0.0007, 1 / 0.006 ], fine: 1 / 0.0006, dry: 16, relief: 0, crackle: 0, halo: 1 },
-	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 0.9e-3, crackle: 0.6, halo: 0 },
+	plastic: { absorb: 0.02, edgeAmp: 0.14, grain: [ 1 / 0.005, 1 / 0.005 ], fine: 1 / 0.001, dry: 60, relief: 1.1e-3, crackle: 0.6, halo: 0 },
 	// Glass: nothing soaks in, the film stays wet and glossy a long time, no crazing.
-	glass: { absorb: 0, edgeAmp: 0.12, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0012, dry: 160, relief: 0.9e-3, crackle: 0, halo: 0 },
-	concrete: { absorb: 0.35, edgeAmp: 0.34, grain: [ 1 / 0.004, 1 / 0.004 ], fine: 1 / 0.0008, dry: 40, relief: 0.5e-3, crackle: 0, halo: 0.4 },
+	glass: { absorb: 0, edgeAmp: 0.12, grain: [ 1 / 0.006, 1 / 0.006 ], fine: 1 / 0.0012, dry: 160, relief: 1.1e-3, crackle: 0, halo: 0 },
+	concrete: { absorb: 0.35, edgeAmp: 0.34, grain: [ 1 / 0.004, 1 / 0.004 ], fine: 1 / 0.0008, dry: 40, relief: 0.65e-3, crackle: 0, halo: 0.4 },
 	// Wet ground: the pigment mixes with the mud and stays dull.
 	mud: { absorb: 0.6, edgeAmp: 0.45, grain: [ 1 / 0.012, 1 / 0.012 ], fine: 1 / 0.002, dry: 200, relief: 0, crackle: 0, halo: 0.3, soil: 0.45 },
 	grass: { absorb: 0.75, edgeAmp: 0.5, grain: [ 1 / 0.004, 1 / 0.02 ], fine: 1 / 0.0015, dry: 60, relief: 0, crackle: 0, halo: 0.2, soil: 0.25 },
