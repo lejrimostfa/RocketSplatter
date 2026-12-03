@@ -15,11 +15,17 @@ describe( 'folk', () => {
 	it( 'walks its round, stop to stop, and comes back to the first', () => {
 
 		const f = createFolk( { id: 'jogger', world: flat, route: [ { x: 0, z: 0, wait: 0 }, { x: 0, z: - 6, wait: 0 } ], speed: 3, gait: 'Run' } );
-		const outs = run( f, {}, 1 );
+		// He gets up to his pace over the first steps: no full speed on the first frame.
+		const first = run( f, {}, 0.1 );
+		expect( first.at( - 1 ).speed ).toBeLessThan( 0.5 );
+		const outs = run( f, {}, 1.6 );
 		expect( f.state.pos.z ).toBeLessThan( - 2.5 );
 		expect( outs.at( - 1 ).clip ).toBe( 'Run' );
 		expect( outs.at( - 1 ).speed ).toBeCloseTo( 3, 1 );
-		run( f, {}, 4 );
+		// And he slows into the stop.
+		const slow = run( f, {}, 0.8 ).filter( ( o ) => o.clip === 'Run' );
+		expect( slow.some( ( o ) => o.speed > 0.2 && o.speed < 2 ) ).toBe( true );
+		run( f, {}, 3 );
 		expect( Math.abs( f.state.pos.z ) ).toBeLessThan( 6 );
 		expect( f.state.i ).toBeGreaterThanOrEqual( 0 );
 

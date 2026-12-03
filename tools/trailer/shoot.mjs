@@ -9,7 +9,8 @@ const require = createRequire( import.meta.url );
 // DRY=1: no screenshots, keep existing frames, write only sound and events (fast).
 const DRY = !! process.env.DRY;
 const { chromium } = require( 'playwright-core' );
-const exe = process.env.HOME + '/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+// PORT=<n> films another dev server (5324 by default). CHROME=<path> uses another Chrome build (the installed Google Chrome works).
+const exe = process.env.CHROME ?? process.env.HOME + '/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
 const [ shotsFile, outDir, onlyArg, Warg, Harg ] = process.argv.slice( 2 );
 const W = Number( Warg ?? 1920 ), H = Number( Harg ?? 1080 ), FPS = 60;
 const { shots, HELPERS } = await import( path.resolve( shotsFile ) );
@@ -26,7 +27,7 @@ for ( const mk of modes ) for ( let attempt = 0; attempt < 3; attempt ++ ) {
 	const url = mk.split( '|' )[ 0 ];
 	const p = await b.newPage( { viewport: { width: W, height: H } } );
 	const errs = []; p.on( 'pageerror', ( e ) => errs.push( String( e ).slice( 0, 300 ) ) );
-	await p.goto( 'http://localhost:5324/?' + url, { waitUntil: 'load' } );
+	await p.goto( `http://localhost:${ process.env.PORT ?? 5324 }/?` + url, { waitUntil: 'load' } );
 	await p.waitForFunction( () => window.game?.start, null, { timeout: 600000 } );
 	await p.evaluate( ( helpers ) => {
 		game.start(); game.advance( 4 );

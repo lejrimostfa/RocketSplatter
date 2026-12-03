@@ -1,7 +1,8 @@
 // Draws the crowd (levels/crowd.js) as block people: a rounded body and a
 // head, two instanced meshes for the whole crowd, so two draw calls. Each
 // civilian has a shirt colour and a skin tone. Walking bobs, running bobs
-// more and leans forward, hiding crouches, out is not drawn. A ball that
+// more and leans forward, hiding crouches, out is not drawn. A turn and a
+// lean are eased: the crowd's own yaw snaps to each new way, the drawn one comes round. A ball that
 // broke on one tints his shirt toward the paint (he has no paint layer).
 // Event bus: none. levels/life.js updates it after the crowd.
 
@@ -26,6 +27,8 @@ export function createCrowdView( { scene, crowd } ) {
 	crowd.agents.forEach( ( a, i ) => { head.setColorAt( i, new THREE.Color( SKINS[ i % SKINS.length ] ) ); body.setColorAt( i, shirt[ i ] ); } );
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
 	let time = 0;
+	// What is drawn of each one: his yaw and his lean, which follow the crowd's.
+	const shown = crowd.agents.map( ( a ) => ( { yaw: a.yaw, lean: 0 } ) );
 
 	return {
 
@@ -37,14 +40,18 @@ export function createCrowdView( { scene, crowd } ) {
 				const out = a.state === 'out', running = a.state === 'flee' || ( a.state === 'hide' && a.crouch < 0.5 );
 				const bob = a.wait > 0 || a.crouch > 0.5 ? 0 : Math.abs( Math.sin( time * ( running ? 11 : 6 ) + i ) ) * ( running ? 0.07 : 0.03 );
 				const squat = 1 - 0.42 * a.crouch;
-				e.set( running ? - 0.25 : 0, a.yaw, 0, 'YXZ' );
+				const sh = shown[ i ], k = 1 - Math.exp( - dt / 0.12 );
+				sh.yaw += Math.atan2( Math.sin( a.yaw - sh.yaw ), Math.cos( a.yaw - sh.yaw ) ) * k;
+				sh.lean += ( ( running ? - 0.25 : 0 ) - sh.lean ) * ( 1 - Math.exp( - dt / 0.2 ) );
+				e.set( sh.lean, sh.yaw, 0, 'YXZ' );
 				q.setFromEuler( e );
 				p.set( a.x, bob, a.z );
 				s.set( 1, out ? 0 : squat, 1 ).multiplyScalar( out ? 0 : 1 );
 				body.setMatrixAt( i, m4.compose( p, q, s ) );
 				// The head sits on the body, forward when he runs bent over.
 				const top = BODY.h * squat + HEAD * 0.9;
-				p.set( a.x - Math.sin( a.yaw ) * ( running ? 0.12 : 0 ), bob + top, a.z - Math.cos( a.yaw ) * ( running ? 0.12 : 0 ) );
+				const fwd = - sh.lean * 0.48;
+				p.set( a.x - Math.sin( sh.yaw ) * fwd, bob + top, a.z - Math.cos( sh.yaw ) * fwd );
 				s.setScalar( out ? 0 : 1 );
 				head.setMatrixAt( i, m4.compose( p, q, s ) );
 				c.copy( shirt[ i ] );

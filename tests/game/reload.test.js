@@ -133,7 +133,7 @@ describe( 'hopper and pod models', () => {
 describe( 'the body loads a pod', () => {
 
 	const m = createMannequin( { markerModel: createMarkerModel() } ), marker = { pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0.35, load: 1 };
-	const pose = ( reload ) => { for ( let i = 0; i < 3; i ++ ) m.pose( state(), 1, { aimYaw: 0, aimPitch: 0, marker, reload } ); };
+	const pose = ( reload ) => { for ( let i = 0; i < 3; i ++ ) m.pose( state(), 1, { aimYaw: 0, aimPitch: 0, marker, reload, firstPerson: true } ); }; // the player's own body: it does not breathe between two poses
 	const world = ( o ) => o.getWorldPosition( new THREE.Vector3() );
 
 	it( 'carries the pod in the left hand', () => {

@@ -138,7 +138,7 @@ export function createPlayer( { id, team, name, local = false, hideHead = local,
 		respawn() {
 
 			mover.teleport( { x: spawn.x, y: 0, z: spawn.z }, spawn.yaw );
-			player.aim.yaw = spawn.yaw; player.aim.pitch = 0; player.alive = true; player.cooldown = 0; player.nearMisses = 0;
+			player.aim.yaw = player.bodyYaw = spawn.yaw; player.aim.pitch = 0; player.alive = true; player.cooldown = 0; player.nearMisses = 0;
 
 		},
 	};

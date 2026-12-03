@@ -2,14 +2,15 @@
 // knee slide, vault, air) writes a flat spec: pelvis place and angles, spine
 // angles, foot targets and knee poles, arm poles and a few weights. Family
 // weights follow the mover state over about 0.2 s and the specs are blended
-// linearly. mannequin.js turns the blended spec into bones (FK, IK, marker).
+// linearly. A change between standing and lying goes through the crouch.
+// mannequin.js turns the blended spec into bones (FK, IK, marker).
 // Body space: origin at the feet, -Z forward, +X right. Lean forward is a
 // negative X angle, a roll that tips the top to the right is negative Z.
 // Event bus: none. Reads the MoverState only.
 
 import { Vector3, Quaternion } from 'three/webgpu';
 import { REST, LEN } from './mannequinGeometry.js';
-import { clamp, lerp, smooth, follow, eulerQuat } from './mannequinIK.js';
+import { clamp, lerp, smooth, damp, follow, eulerQuat } from './mannequinIK.js';
 
 const PI = Math.PI;
 const KEYS = [ 'pelvis', 'pelvisRot', 'belly', 'chest', 'chestShift', 'head', 'footL', 'footR', 'poleL', 'poleR', 'footRotL', 'footRotR', 'armPoleL', 'armPoleR', 'misc', 'extra', 'eye' ];
@@ -20,7 +21,18 @@ const KEYS = [ 'pelvis', 'pelvisRot', 'belly', 'chest', 'chestShift', 'head', 'f
 export const O = Object.fromEntries( KEYS.map( ( k, i ) => [ k, i * 3 ] ) );
 export const SPEC_SIZE = KEYS.length * 3;
 export const FAMILIES = [ 'stand', 'crouch', 'prone', 'slide', 'knee', 'vault', 'air' ];
-const BLEND_TAU = 0.07;
+// How long a family takes to come in (damp time, s; it settles in about three
+// times that). Getting down flat or up from it takes longer than a crouch.
+// A slide, a vault or a jump starts at once: those follow the mover as they
+// always did (BLEND_TAU), because the eye drops with them and the body must keep up.
+const BLEND_TIME = { stand: 0.075, crouch: 0.075, prone: 0.1 }, BLEND_TAU = 0.07;
+// The walk of the trunk, seen from outside (x.outside). The hips swing over
+// the standing foot, the hip of the leg in the air drops, the leading hip
+// goes forward and the shoulders turn back against it, so the marker stays
+// on its line. Standing still, the chest breathes and the weight drifts from
+// one leg to the other. The player's own view rides the head, so its body
+// keeps only the turns, which do not move the eye.
+export const TRUNK = { sway: 0.024, drop: 0.05, yaw: 0.07, yawRun: 0.1, counter: 0.85, breath: 0.014, shift: 0.016, step: 0.03 };
 // Crouch: pelvis set back (m), forward pitch of the hips and of each spine
 // segment (rad). Sitting back with a fairly upright trunk puts the eye
 // between the feet and the knees ahead of it, so a player looking down
@@ -126,11 +138,19 @@ function gait( s, x, c ) {
 	// The eye dips a little at each footfall (the pelvis follows), within 2.2 cm.
 	s[ O.eye ] = - ( 0.008 + 0.014 * run ) * amp * ( 1 + Math.cos( 2 * ph ) ) / 2;
 	const fwd = clamp( 0.035 * speed + 0.03 * x.az, - 0.15, 0.4 ), roll = clamp( - 0.025 * x.ax, - 0.15, 0.15 );
-	put( s, 'pelvis', x.lean * 0.08, 0.99 - 0.45 * c, CROUCH.back * c );
-	put( s, 'pelvisRot', - 0.1 * fwd - CROUCH.hip * c, 0.12 * Math.sin( ph ) * amp * run, roll * 0.5 );
-	put( s, 'belly', - 0.45 * fwd - CROUCH.spine * c, 0, roll * 0.5 - 0.15 * x.lean );
-	s[ O.chest ] = - 0.45 * fwd - CROUCH.spine * c;
-	s[ O.chest + 2 ] += - 0.2 * x.lean;
+	// R stands around ph = PI / 2 and L around 3 PI / 2: sin( ph ) is the side of the standing foot.
+	const T = TRUNK, o = x.outside ?? 0, still = 1 - amp, side = Math.sin( ph ) * amp;
+	const yaw = ( T.yaw + T.yawRun * run ) * Math.cos( ph - 0.3 ) * amp;
+	const drop = T.drop * side * ( 1 - 0.4 * c ) * o;
+	const breath = Math.sin( x.breath ?? 0 ) * o, shift = Math.sin( ( x.time ?? 0 ) * 0.45 + ( x.seed ?? 0 ) ) * still * o;
+	// A foot that steps on the spot (mannequinFeet.js) sends the hips over the other one.
+	const px = o * ( T.sway * ( 1 - 0.6 * run ) * side + T.shift * shift - T.step * ( x.swing ?? 0 ) );
+	put( s, 'pelvis', x.lean * 0.08 + px, 0.99 - 0.45 * c, CROUCH.back * c );
+	put( s, 'pelvisRot', - 0.1 * fwd - CROUCH.hip * c, yaw, roll * 0.5 + drop + 0.5 * T.shift * shift );
+	put( s, 'belly', - 0.45 * fwd - CROUCH.spine * c + 0.4 * T.breath * breath * still, - 0.55 * T.counter * yaw, roll * 0.5 - 0.15 * x.lean - 0.6 * drop - 0.5 * T.shift * shift );
+	s[ O.chest ] = - 0.45 * fwd - CROUCH.spine * c + T.breath * breath * ( 0.3 + 0.7 * still );
+	s[ O.chest + 1 ] = - 0.45 * T.counter * yaw;
+	s[ O.chest + 2 ] += - 0.2 * x.lean - 0.3 * drop;
 	s[ O.extra ] = - 0.4 * ( 1 - x.carry );
 	put( s, 'head', 0, 0, 0.2 * x.lean );
 	s[ O.misc ] = x.carry;
@@ -221,23 +241,33 @@ function vault( s, x ) {
 	common( s, x );
 	const t = x.vaultT, tuck = smooth( 0.08, 0.35, t ) * ( 1 - smooth( 0.65, 0.92, t ) );
 	const plant = x.plantPoint ? smooth( 0, 0.12, t ) * ( 1 - smooth( 0.55, 0.72, t ) ) : 0;
+	// The legs do not move as one: the right one swings up and over first and
+	// reaches down for the ground while the left one, which pushed off, is
+	// still coming across. So the body never hangs in one held pose.
+	const lead = smooth( 0.03, 0.32, t ) * ( 1 - smooth( 0.52, 0.86, t ) ), trail = smooth( 0.16, 0.5, t ) * ( 1 - smooth( 0.72, 0.98, t ) );
+	// It dives onto the hand going in and opens up coming out.
+	const dive = smooth( 0, 0.22, t ) * ( 1 - smooth( 0.35, 0.75, t ) );
 	// While the hand bears the weight the body lies on its side over it: the
 	// trunk tips toward the planted left hand and the legs reach out to the
 	// right, long and near level, the lower one a little bent.
 	const side = tuck * ( x.plantPoint ? 1 : 0.4 );
 	put( s, 'pelvis', 0.18 * side, 0.99, 0 );
-	put( s, 'pelvisRot', - 0.15 * tuck, - 0.35 * tuck, 0.8 * side );
-	put( s, 'belly', - 0.15 * tuck, 0.15 * tuck, 0.25 * side );
-	put( s, 'chest', - 0.2 * tuck, 0.2 * tuck, 0.3 * side );
-	put( s, 'footL', lerp( - 0.11, 0.85, tuck ), lerp( 0.085, 0.62, tuck ), lerp( 0, 0.12, tuck ) );
-	put( s, 'footR', lerp( 0.11, 1.0, tuck ), lerp( 0.085, 0.82, tuck ), lerp( 0, - 0.08, tuck ) );
+	put( s, 'pelvisRot', - 0.15 * tuck - 0.2 * dive, - 0.35 * tuck, 0.8 * side );
+	put( s, 'belly', - 0.15 * tuck - 0.15 * dive, 0.15 * tuck, 0.25 * side );
+	put( s, 'chest', - 0.2 * tuck - 0.15 * dive, 0.2 * tuck, 0.3 * side );
+	// The landing foot comes down ahead of the hips, the other one trails behind them.
+	put( s, 'footL', lerp( - 0.11, 0.85, trail ), lerp( 0.085, 0.62, trail ), lerp( 0, 0.12, trail ) + 0.3 * ( smooth( 0.55, 0.8, t ) - smooth( 0.9, 1, t ) ) );
+	put( s, 'footR', lerp( 0.11, 1.0, lead ), lerp( 0.085, 0.82, lead ), lerp( 0, - 0.08, lead ) - 0.25 * ( smooth( 0.5, 0.75, t ) - smooth( 0.9, 1, t ) ) );
 	for ( const k of [ - 1, 1 ] ) {
 
-		put( s, sideKey( 'pole', k ), lerp( k * 0.1, 0.1, tuck ), 0.3 * tuck, - 1 );
-		put( s, sideKey( 'footRot', k ), - 0.1 * tuck, - 0.4 * tuck, 1.2 * side );
+		const u = k < 0 ? trail : lead;
+		put( s, sideKey( 'pole', k ), lerp( k * 0.1, 0.1, u ), 0.3 * u, - 1 );
+		put( s, sideKey( 'footRot', k ), - 0.1 * u, - 0.4 * u, 1.2 * side * ( u / Math.max( tuck, 1e-3 ) > 1 ? 1 : u / Math.max( tuck, 1e-3 ) ) );
 
 	}
 
+	// Seen from outside: the knees give before the jump and take the landing.
+	s[ O.eye ] = - ( x.outside ?? 0 ) * ( 0.05 * Math.sin( Math.PI * clamp( t / 0.14, 0, 1 ) ) + 0.09 * smooth( 0.8, 1, t ) );
 	put( s, 'misc', 1, plant, 0 );
 	put( s, 'extra', 0, 0, 1 );
 
@@ -267,21 +297,30 @@ export function createPoser( params ) {
 	const w = Object.fromEntries( FAMILIES.map( ( f ) => [ f, 0 ] ) );
 	const specs = Object.fromEntries( FAMILIES.map( ( f ) => [ f, new Float32Array( SPEC_SIZE ) ] ) );
 	const out = new Float32Array( SPEC_SIZE );
-	const blend = { dead: 0, travel: 0, first: true };
+	const blend = { dead: 0, travel: 0, first: true }, vel = Object.fromEntries( FAMILIES.map( ( f ) => [ f, { x: 0, v: 0 } ] ) );
 	return {
 		weights: w, blend, out,
 		/** x: per frame context built by mannequin.js. Returns the blended spec. */
 		update( st, dt, x ) {
 
-			const target = familyOf( st, x.alive ), k = blend.first ? 1 : follow( BLEND_TAU, dt );
-			blend.first = false;
+			let target = familyOf( st, x.alive );
+			// Down flat and back up go through the crouch: the knees bend before the body lies, and fold before it rises.
+			if ( ( target === 'prone' && w.stand > 0.3 ) || ( target === 'stand' && w.prone > 0.3 ) ) target = 'crouch';
+			// Into or out of a slide, a vault or the air: at once. Between standing, crouching and lying: eased.
+			const time = BLEND_TIME[ target ], k = follow( BLEND_TAU, dt );
+			const quick = ! time || w.slide + w.knee + w.vault + w.air > 0.05;
 			let sum = 0;
 			for ( const f of FAMILIES ) {
 
-				w[ f ] += ( ( f === target ? 1 : 0 ) - w[ f ] ) * k;
+				const g = f === target ? 1 : 0;
+				if ( blend.first ) { vel[ f ].x = g; vel[ f ].v = 0; }
+				if ( quick ) { w[ f ] += ( g - w[ f ] ) * k; vel[ f ].x = w[ f ]; vel[ f ].v = 0; }
+				else w[ f ] = clamp( damp( vel[ f ], g, time, dt ), 0, 1 );
 				sum += w[ f ];
 
 			}
+
+			blend.first = false;
 
 			out.fill( 0 );
 			x.p = params;

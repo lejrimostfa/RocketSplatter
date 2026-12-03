@@ -47,7 +47,7 @@ import { createPauseMenu } from './pauseMenu.js';
 import { createAutoWipe } from './autoWipe.js';
 import { createInput } from './input.js';
 import { createDemo } from './demo.js';
-import { turnBody } from './aimModel.js';
+import { turnBody, trailHips } from './aimModel.js';
 import { updateBrace, createBrace } from './brace.js';
 import { createTuck, barrelHit, createReachTest } from './markerClearance.js';
 import { BOT_SIGHT } from './markerModel.js';
@@ -199,7 +199,7 @@ export async function play( mode, prepared ) {
 	const place = ( p, at ) => {
 
 		p.mover.teleport( { x: at.x, y: 0, z: at.z }, at.yaw );
-		p.aim.yaw = at.yaw; p.aim.pitch = 0;
+		p.aim.yaw = at.yaw; p.aim.pitch = 0; p.bodyYaw = at.yaw;
 		if ( p === you ) { you.bodyYaw = at.yaw; input.state.yaw = at.yaw; input.state.pitch = 0; bodycam.aim.reset(); }
 
 	};
@@ -348,7 +348,7 @@ export async function play( mode, prepared ) {
 			move = { ...move, yaw: tb.aimYaw, pitch, bodyYaw: tb.bodyYaw };
 			you.aim.yaw = tb.aimYaw; you.aim.pitch = pitch;
 
-		} else you.bodyYaw = you.aim.yaw;
+		} else you.bodyYaw = trailHips( dt, you.mover.state, you.bodyYaw, you.aim.yaw, bodycam.sight ); // a scripted body turns its hips as a bot does
 
 		// Head down on a ceiling (movement.js invert): the view is rolled over, so left and right swap for the keys and the mouse.
 		input.state.flip = !! you.mover.state.inverted;
@@ -418,6 +418,10 @@ export async function play( mode, prepared ) {
 					// With a target in view the marker comes up on the sight, as the
 					// player's does: that is what carries the bore over low cover.
 					offsets.sight += ( ( p.wantSight && T.canSight && ! p.ammo.state.reloading ? 1 : 0 ) - offsets.sight ) * Math.min( 1, dt * 9 );
+					// The marker rides the steps: the muzzle dips at each footfall and swings with the hips,
+					// less on the sight. Seen only: a bot's ball leaves along its aim (tryFire), not along this.
+					const bs = p.mover.state, gait = bs.mode === 'ground' ? 0.011 * Math.min( bs.speed ?? 0, 4 ) * ( 1 - 0.6 * offsets.sight ) : 0;
+					offsets.swayX = Math.sin( bs.stride ?? 0 ) * 0.7 * gait; offsets.swayY = - Math.abs( Math.sin( bs.stride ?? 0 ) ) * gait;
 
 				}
 
@@ -431,8 +435,11 @@ export async function play( mode, prepared ) {
 			// Gravity inverted: the body is posed upright with its feet at the anchor, then turned over about the
 			// way it faces. So the pose gets the aim it must have before that turn: the pitch and the hips mirrored.
 			const ms = p.mover.state, inv = !! ms.inverted;
+			// A bot's hips trail its aim, as the player's trail the view: the chest and
+			// the head turn first, the feet step after (mannequinFeet.js). On a ladder the mover holds them.
+			if ( ! p.local ) p.bodyYaw = ! p.alive ? p.bodyYaw ?? p.aim.yaw : ms.mode === 'ladder' ? ms.bodyYaw ?? p.aim.yaw : trailHips( dt, ms, p.bodyYaw, p.aim.yaw, offsets.sight );
 			const posed = inv ? Object.assign( p.upright ??= {}, ms, { eyeHeight: - ms.eyeHeight } ) : ms;
-			p.mannequin.pose( posed, dt, { aimYaw: p.aim.yaw, aimPitch: inv ? - p.aim.pitch : p.aim.pitch, bodyYaw: ! p.local ? undefined : inv ? 2 * p.aim.yaw - p.bodyYaw : p.bodyYaw, alive: p.alive, firstPerson: p.local, marker: offsets, reload, reachTest: p.reachTest } );
+			p.mannequin.pose( posed, dt, { aimYaw: p.aim.yaw, aimPitch: inv ? - p.aim.pitch : p.aim.pitch, bodyYaw: inv ? 2 * p.aim.yaw - p.bodyYaw : p.bodyYaw, alive: p.alive, firstPerson: p.local && ! spectate, marker: offsets, reload, reachTest: p.reachTest } );
 			if ( inv ) {
 
 				const root = p.mannequin.root;
@@ -447,7 +454,7 @@ export async function play( mode, prepared ) {
 			// The end of the stock, for the clearance rules. The stand-in body has none.
 			const stock = p.mannequin.markerModel?.butt;
 			if ( stock ) stock.getWorldPosition( p.butt ??= new THREE.Vector3() );
-			world.setPlayerShape( p.id, p.mannequin.hitCapsules(), p.mover.state.bodyYaw ?? p.mover.state.yaw ); // the yaw: a hit knows the front from the back
+			world.setPlayerShape( p.id, p.mannequin.hitCapsules(), p.local ? p.mover.state.bodyYaw ?? p.mover.state.yaw : p.bodyYaw ); // the yaw: a hit knows the front from the back
 			ballistics.setListener( p.id, p.eye );
 
 		}

@@ -20,6 +20,7 @@
 
 import { createWarden } from '../ai/warden.js';
 import { toBodyFrame } from '../ai/botMove.js';
+import { trailHips } from '../game/aimModel.js';
 import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
 
 export const STAFF_DEFAULTS = {
@@ -112,7 +113,9 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 				const o = m.brain.think( dt, ms, { t: time, sounds: live ? sounds : [], evidence: [], child: m.target ? seenAs( m.target ) : null } );
 				p.aim.yaw = o.input.yaw; p.aim.pitch = 0;
 				p.mover.step( dt, o.input );
-				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, alive: true } );
+				// The hips trail the gaze and the feet step round, as a bot's do (main.js).
+				p.bodyYaw = trailHips( dt, ms, p.bodyYaw, p.aim.yaw );
+				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, bodyYaw: p.bodyYaw, alive: true } );
 				p.mannequin.eyeWorld( p.eye );
 				world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
 				for ( const e of o.events ?? [] ) {

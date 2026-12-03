@@ -12,7 +12,8 @@ import * as THREE from 'three/webgpu';
 import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
 import { buildMannequinGeometry, BONES, REST, LEN, ARMS, EYE, CAPSULES, SEGMENTS } from './mannequinGeometry.js';
 import { createPoser, vaultEye, O } from './mannequinPose.js';
-import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, closestOnTube, secant } from './mannequinIK.js';
+import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, damp, closestOnTube, secant } from './mannequinIK.js';
+import { createFootPlanter } from './mannequinFeet.js';
 import { createMarkerModel, createMarkerHold } from './markerModel.js';
 import { bestElbow, shareTwist, hingeFrames, ELBOW_SEARCH } from './armTwist.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
@@ -105,6 +106,8 @@ function gloveFor( glove, k ) {
 
 }
 
+let bodyCount = 0;
+
 export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS, skin = null } = {} ) {
 
 	const tubes = buildMannequinGeometry( { hideHead } ), { segments } = tubes;
@@ -169,7 +172,10 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const hitList = caps.map( ( c ) => c.cap ), partSegs = {};
 	for ( const s of SEGMENTS ) ( partSegs[ s.part ] ??= [] ).push( s );
 
-	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0 };
+	// Each body breathes and shifts its weight on its own beat.
+	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0, t: 0, breath: 0, seed: ( bodyCount ++ ) * 2.4, carry: { x: 0, v: 0 }, eye: { x: 0, v: 0 } };
+	// Standing still, the feet stay on the ground and step when the hips turn (mannequinFeet.js).
+	const planter = createFootPlanter(), feet = { L: { x: 0, y: 0, z: 0, yaw: 0 }, R: { x: 0, y: 0, z: 0, yaw: 0 }, home: { L: [ 0, 0 ], R: [ 0, 0 ] } };
 	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V(), m: new THREE.Matrix4() };
 	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V(), hd: V(), straight: V() };
 	// Loading a pod: where the left hand finds one on the pack (pack frame),
@@ -361,7 +367,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		const alive = opts.alive ?? true, aimYaw = opts.aimYaw ?? st.yaw ?? 0, p = params, mode = st.mode, v = st.vault;
 		aimPitch = opts.aimPitch ?? st.pitch ?? 0;
 		ho.offsets = opts.marker ?? null;
-		const k = mem.first ? 1 : follow( 0.07, dt ), sliding = mode === 'slide' || mode === 'kneeSlide';
+		const first = mem.first, k = first ? 1 : follow( 0.07, dt ), sliding = mode === 'slide' || mode === 'kneeSlide';
 		mem.first = false;
 		if ( sliding && st.slide?.dir ) mem.travelYaw = Math.atan2( - st.slide.dir.x, - st.slide.dir.z );
 		if ( mode === 'vault' && v?.from && v?.to && Math.hypot( v.to.x - v.from.x, v.to.z - v.from.z ) > 1e-4 ) mem.travelYaw = Math.atan2( v.from.x - v.to.x, v.from.z - v.to.z );
@@ -388,17 +394,46 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		}
 
+		// The marker goes to the sprint carry and comes back to the shoulder on a
+		// damped spring: it starts and ends slowly, whatever the speed does.
+		if ( first ) { mem.carry.x = sprint; mem.carry.v = 0; }
+		const carry = clamp( damp( mem.carry, sprint, 0.1, dt ), 0, 1 );
+		// Seen from outside, the body has the walk of its trunk, its breath and
+		// an eye height that eases in and out. The player's own view rides the
+		// head: there the eye stays on the mover's.
+		const outside = opts.firstPerson ? 0 : 1;
+		mem.t += dt; mem.breath += dt * ( 1.5 + 4.5 * ( st.exertion ?? 0 ) );
+		// Feet: planted while the body stands or crouches still, stepping when the hips turn or shift.
+		const W = poser.weights, up = W.stand + W.crouch, cr = up > 1e-3 ? W.crouch / up : 0, amp = smooth( 0.05, 0.6, speed );
+		const hold = alive && mode === 'ground' && up > 0.9 && amp < 0.3;
+		feet.home.L[ 0 ] = - ( p.footOffset + 0.05 * cr ); feet.home.L[ 1 ] = - 0.12 * cr;
+		feet.home.R[ 0 ] = p.footOffset + 0.05 * cr; feet.home.R[ 1 ] = 0.08 * cr;
+		const planted = planter.update( dt, { pos: st.pos, yaw: bodyYaw, scale: root.scale.x || 1, home: feet.home, hold } );
+		const fk = hold || first ? 1 : follow( 0.06, dt );
+		for ( const s of [ 'L', 'R' ] ) for ( const a of [ 'x', 'y', 'z', 'yaw' ] ) feet[ s ][ a ] += ( planted[ s ][ a ] - feet[ s ][ a ] ) * fk;
+
 		ctx = {
+			outside, time: mem.t, breath: mem.breath, seed: mem.seed, swing: planted.swing,
 			alive, amp: smooth( 0.05, 0.6, speed ), phase: st.stride ?? 0, speed, run: clamp( speed / p.sprint, 0, 1 ),
 			dirX: vl > 1e-3 ? vr / vl : 0, dirZ: vl > 1e-3 ? vf / vl : 1, lean: alive ? st.lean ?? 0 : 0,
-			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( sprint, mem.dead ), contact, reload: alive ? opts.reload : null,
+			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( carry, mem.dead ), contact, reload: alive ? opts.reload : null,
 			vaultT: v?.t ?? 0, plantPoint: v?.handPoint ? toBody( v.handPoint, bodyYaw, st, tmp.plant ) : null,
 			vaultEye: mode === 'vault' && opts.vaultArc !== false ? vaultEye( st, params ) : 0,
 		};
 		spec = poser.update( st, dt, ctx );
 		wC = clamp( spec[ O.misc + 2 ], 0, 1 );
 		ff = mode === 'vault' ? 1 : spec[ O.extra + 2 ];
-		fitEye( ( st.eyeHeight ?? p.eye.stand ) + spec[ O.eye ] + ctx.vaultEye );
+		for ( const s of [ 'L', 'R' ] ) {
+
+			const f = feet[ s ], o = O[ 'foot' + s ];
+			spec[ o ] += f.x; spec[ o + 1 ] += f.y; spec[ o + 2 ] += f.z; spec[ O[ 'footRot' + s ] + 1 ] += f.yaw;
+
+		}
+
+		let eyeAt = st.eyeHeight ?? p.eye.stand;
+		if ( ! outside || first || Math.abs( eyeAt - mem.eye.x ) > 1.2 ) { mem.eye.x = eyeAt; mem.eye.v = 0; }
+		else eyeAt = damp( mem.eye, eyeAt, W.prone > 0.05 || st.posture === 'prone' ? 0.1 : 0.05, dt );
+		fitEye( eyeAt + spec[ O.eye ] + ctx.vaultEye );
 		commitArms();
 		writeBones( st, bodyYaw );
 

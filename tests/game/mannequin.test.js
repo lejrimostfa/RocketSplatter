@@ -492,7 +492,7 @@ describe( 'mannequin driven by the mover', () => {
 		let last = null, jump = 0, plant = Infinity;
 		run( t.mover, 4, () => input( { moveZ: 1, vault: true } ), 1 / 60, ( s ) => {
 
-			m.pose( s, 1 / 60, { aimYaw: s.yaw, aimPitch: 0 } );
+			m.pose( s, 1 / 60, { aimYaw: s.yaw, aimPitch: 0, firstPerson: true } ); // the player's own view
 			m.eyeWorld( e );
 			if ( last ) jump = Math.max( jump, Math.abs( e.y - last ) );
 			last = e.y;
@@ -513,7 +513,7 @@ describe( 'mannequin driven by the mover', () => {
 		let miss = 0;
 		run( t.mover, 5, ( k ) => input( { moveZ: 1, sprint: k < 400, slide: k > 300 && k < 305 } ), 1 / 120, ( s ) => {
 
-			m.pose( s, 1 / 120, { aimYaw: s.yaw } );
+			m.pose( s, 1 / 120, { aimYaw: s.yaw, firstPerson: true } ); // the player's own view: the eye is the mover's
 			modes.add( s.mode );
 			expect( Math.abs( m.eyeWorld( e ).y - s.pos.y - s.eyeHeight ) ).toBeLessThan( 0.03 );
 			const r = m.debug().legReachError;

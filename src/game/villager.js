@@ -6,6 +6,8 @@
 //   Idle        standing still, calm (UAL Idle_Loop retargeted)
 //   LookAround  standing still while he searches or looks round
 //   Walk, Run   moving; the clip's pace follows his speed
+// The clips are mixed by weight and the body turns after its gaze, with
+// steps (villagerMotion.js): no cut between clips, no spin on the soles.
 // The other people of the street use the same model code with a plain body
 // that plays the clip their routine asks for (createFolkBody, ai/folk.js).
 // Event bus: listens to adultNoticed { adultId, type: 'modeChanged', mode }
@@ -15,13 +17,14 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createVillagerPaint } from './villagerPaint.js';
+import { createCarriage, createPaceMix } from './villagerMotion.js';
 
 // Speeds at which the clips look right, in m/s, measured in Blender from
 // how far a planted foot slides back per step: Walk 1.46, Run 2.6 to 3.2.
 const WALK_PACE = 1.4, RUN_PACE = 3.0;
-// Above MOVE_FROM he walks, above RUN_FROM he runs. His routine pace
+// Above RUN_FROM he runs. His routine pace
 // (2.2 m/s) stays a brisk walk.
-const MOVE_FROM = 0.2, RUN_FROM = 2.6;
+const RUN_FROM = 2.6;
 const FADE = 0.3;
 // Moods in which a still mayor looks round instead of waiting.
 const LOOKING = new Set( [ 'suspicious', 'check', 'search' ] );
@@ -92,7 +95,29 @@ function clipPlayer( model, gltf ) {
 
 	};
 
-	return { mixer, play, has: ( n ) => !! actions[ n ] };
+	// The standing clip (by name, cross-faded) under Walk and Run (by weight, villagerMotion.js createPaceMix).
+	const loco = [ [ actions.Walk, 'walk' ], [ actions.Run, 'run' ] ].filter( ( [ a ] ) => a );
+	let base = null, started = false;
+	const mix = ( standing, w ) => {
+
+		if ( ! started ) { started = true; current?.stop(); current = null; for ( const [ a ] of loco ) { a.weight = 0; a.play(); } }
+		const next = actions[ standing ] ?? actions.Idle;
+		if ( next && next !== base ) {
+
+			next.reset().play();
+			if ( base ) next.crossFadeFrom( base, FADE, false );
+			base = next;
+
+		}
+
+		// `weight` and not setEffectiveWeight, which would end the cross-fade.
+		if ( base ) base.weight = loco.some( ( [ a ] ) => a === base ) ? 1 : Math.max( 1e-3, w.idle );
+		for ( const [ a, k ] of loco ) if ( a !== base ) { a.enabled = true; a.weight = w[ k ]; a.timeScale = w[ k + 'Scale' ]; }
+		return base;
+
+	};
+
+	return { mixer, play, mix, has: ( n ) => !! actions[ n ] };
 
 }
 
@@ -115,8 +140,10 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 	if ( paint ) skin.material = paint.material;
 	scene.add( root );
 
-	const { mixer, play } = clipPlayer( model, gltf );
-	let current = play( 'Idle' ), mood = 'patrol';
+	const { mixer, mix } = clipPlayer( model, gltf );
+	const carriage = createCarriage( model ), pace = createPaceMix( { walk: WALK_PACE, run: RUN_PACE }, RUN_FROM );
+	mix( 'Idle', pace.w );
+	let mood = 'patrol';
 
 	const off = bus.on( 'adultNoticed', ( e ) => { if ( e.adultId === adultId && e.type === 'modeChanged' ) mood = e.mode; } );
 
@@ -127,14 +154,14 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 
 			const speed = Math.hypot( st.vel?.x ?? 0, st.vel?.z ?? 0 );
 			root.position.set( st.pos.x, st.pos.y, st.pos.z );
-			root.rotation.y = yaw;
-			if ( speed > RUN_FROM ) { current = play( 'Run' ); current.timeScale = THREE.MathUtils.clamp( speed / RUN_PACE, 0.8, 2 ); }
-			else if ( speed > MOVE_FROM ) { current = play( 'Walk' ); current.timeScale = THREE.MathUtils.clamp( speed / WALK_PACE, 0.5, 1.6 ); }
-			else { current = play( LOOKING.has( mood ) ? 'LookAround' : 'Idle' ); current.timeScale = 1; }
+			// The body comes round after the gaze, the feet step while it turns, the head leads.
+			root.rotation.y = carriage.turn( dt, yaw );
+			mix( LOOKING.has( mood ) ? 'LookAround' : 'Idle', pace.update( dt, speed, carriage.step ) );
 			mixer.update( dt );
+			carriage.look();
 
 		},
-		reset() { mood = 'patrol'; },
+		reset() { mood = 'patrol'; carriage.reset(); },
 		dispose() { off?.(); mixer.stopAllAction(); root.removeFromParent(); },
 	};
 
@@ -159,7 +186,8 @@ export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE,
 	const { model } = buildModel( gltf, height );
 	root.add( model );
 	scene.add( root );
-	const { mixer, play } = clipPlayer( model, gltf );
+	const { mixer, play, mix } = clipPlayer( model, gltf );
+	const carriage = createCarriage( model ), gaitMix = createPaceMix( pace, ( pace.walk + pace.run ) / 2 );
 	play( 'Idle' );
 	// Feet on the ground in the pose it stands in, not in the bind pose: the
 	// dog's clips hold its bones 0.45 m below where its bind mesh sits. The
@@ -170,6 +198,7 @@ export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE,
 	model.position.y -= posed.min.y - root.position.y;
 	// Held things: placed upright by the hand in the Idle pose, then carried by the bone.
 	const hanging = carry.filter( ( c ) => c.hang ).map( ( c ) => c.object );
+	let standing = 'Idle';
 	root.updateMatrixWorld( true );
 	for ( const c of carry ) {
 
@@ -189,11 +218,13 @@ export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE,
 		update( dt, pos, yaw, clip, speed = 0 ) {
 
 			root.position.set( pos.x, pos.y, pos.z );
-			root.rotation.y = yaw;
-			const a = play( clip );
-			if ( a ) a.timeScale = clip === 'Walk' ? THREE.MathUtils.clamp( speed / pace.walk, 0.5, 1.6 )
-				: clip === 'Run' ? THREE.MathUtils.clamp( speed / pace.run, 0.7, 1.8 ) : 1;
+			// The routine names a clip. Walk and Run come in by weight over the clip he stands in,
+			// so a start, a stop and a turn on the spot have steps (villagerMotion.js).
+			root.rotation.y = carriage.turn( dt, yaw );
+			if ( clip !== 'Walk' && clip !== 'Run' ) standing = clip;
+			mix( standing, gaitMix.update( dt, speed, carriage.step ) );
 			mixer.update( dt );
+			carriage.look();
 			if ( hanging.length ) {
 
 				root.updateMatrixWorld( true );

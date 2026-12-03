@@ -28,6 +28,7 @@ export const FOLK_DEFAULTS = Object.freeze( {
 	sightRange: 7, fovDeg: 110, allRoundRange: 0.8,
 	noticeNear: 0.6, noticeFar: 3.0, // slower to notice than the mayor: they are not looking for anyone
 	turnRate: 3, // rad/s
+	accel: 2.2, // m/s2: he gets up to his pace and slows into a stop
 	lineGap: 4,
 } );
 
@@ -62,7 +63,7 @@ export function createFolk( { id, world, route, speed = 1.3, gait = 'Walk', idle
 	function reset() {
 
 		const a = stops[ 0 ];
-		Object.assign( s, { t: 0, i: 0, pos: { x: a.x, y: ground( a.x, a.z ), z: a.z }, yaw: a.face ?? 0, waited: 0,
+		Object.assign( s, { t: 0, i: 0, pos: { x: a.x, y: ground( a.x, a.z ), z: a.z }, yaw: a.face ?? 0, waited: 0, v: 0,
 			moving: false, notice: 0, alert: 0, calledAt: - Infinity, callUntil: - Infinity, callYaw: 0 } );
 
 	}
@@ -102,11 +103,13 @@ export function createFolk( { id, world, route, speed = 1.3, gait = 'Walk', idle
 			if ( s.moving ) {
 
 				const to = stops[ s.i ], dx = to.x - s.pos.x, dz = to.z - s.pos.z, d = Math.hypot( dx, dz );
-				const step = Math.min( d, speed * dt );
+				// Up to his pace over the first steps, and down again so that he stops at the stop.
+				s.v = Math.min( speed, s.v + P.accel * dt, Math.sqrt( 2 * P.accel * d ) + 0.15 );
+				const step = Math.min( d, s.v * dt );
 				if ( d > 1e-6 ) { s.pos.x += dx / d * step; s.pos.z += dz / d * step; turn( yawTo( s.pos, to ), dt ); }
 				moved = step;
 				clip = gait;
-				if ( d - step < 0.02 ) { s.moving = false; s.waited = 0; }
+				if ( d - step < 0.02 ) { s.moving = false; s.waited = 0; s.v = 0; }
 
 			}
 

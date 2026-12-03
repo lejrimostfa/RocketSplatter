@@ -137,6 +137,17 @@ export const BODY_TURN = {
 	slide: { rate: 0, twist: 1.35 }, kneeSlide: { rate: 1.0, twist: 1.2 }, air: { rate: 1.5, twist: 1.3 }, vault: { rate: 0, twist: 0.6 },
 };
 
+// The hips of a body whose view is not limited (a bot, a scripted body):
+// they trail the view as turnBody says, and a view that twists past the
+// body's reach drags them along. Returns the new body yaw.
+export function trailHips( dt, s, bodyYaw, aimYaw, sight = 0 ) {
+
+	if ( ! Number.isFinite( bodyYaw ) ) return aimYaw;
+	const tb = turnBody( dt, s, bodyYaw, aimYaw, sight );
+	return tb.aimYaw === aimYaw ? tb.bodyYaw : aimYaw - tb.twist;
+
+}
+
 // Moves the body yaw toward the view and limits the view to the body's
 // reach. Returns { bodyYaw, aimYaw }: the caller writes aimYaw back to the
 // mouse state, so a view held at the limit does not wind up.

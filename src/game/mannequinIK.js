@@ -25,6 +25,22 @@ export const wrapAngle = ( a ) => a - 2 * Math.PI * Math.floor( ( a + Math.PI ) 
 export const follow = ( tau, dt ) => 1 - Math.exp( - Math.max( 0, dt ) / tau );
 
 /**
+ * A critically damped spring: s = { x, v } moves toward `target` and settles
+ * in about 3 * time seconds with no overshoot. It starts and ends slowly,
+ * where an exponential filter starts at full speed. Returns s.x.
+ */
+export function damp( s, target, time, dt ) {
+
+	if ( dt <= 0 ) return s.x;
+	const w = 2 / Math.max( 1e-4, time ), k = w * dt, e = 1 / ( 1 + k + 0.48 * k * k + 0.235 * k * k * k );
+	const d = s.x - target, t = ( s.v + w * d ) * dt;
+	s.v = ( s.v - w * t ) * e;
+	s.x = target + ( d + t ) * e;
+	return s.x;
+
+}
+
+/**
  * `out` = unit part of `hint` perpendicular to unit `dir`. Falls back to any
  * perpendicular when the hint is parallel to the direction.
  */
