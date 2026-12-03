@@ -596,7 +596,7 @@ export async function play( mode, prepared ) {
 	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
 	await step( `Compiling shaders (${ stage.backend })` );
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
-	await run.warm?.( camera, { query, step } );
+	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
 	frame( 1 / 60 );
 	lap( null );

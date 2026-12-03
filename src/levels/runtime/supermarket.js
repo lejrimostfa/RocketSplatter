@@ -85,6 +85,19 @@ export function createRuntime() {
 
 		newRound() { products.reset(); view.update( true ); },
 
+		// Behind the curtain: draw one frame with nothing culled, so every shader of the level is compiled and every
+		// texture is on the GPU before play. Without it each block froze the picture the first time it came into view.
+		async warm( camera, { step, scene, post } ) {
+
+			await step( 'Warming the shop' );
+			const culled = [];
+			scene.traverse( ( o ) => { if ( o.isMesh && o.frustumCulled ) { o.frustumCulled = false; culled.push( o ); } } );
+			post.render( 0 );
+			post.render( 0 );
+			for ( const o of culled ) o.frustumCulled = true;
+
+		},
+
 		update( dt ) {
 
 			// A prone body pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead.
