@@ -151,7 +151,14 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 
 			shown = null; show( room );
 			only( room );
-			for ( let i = 0; i < 600 && ! room.lit; i ++ ) await draw( room );
+			// While the room's light comes in, the game's own objects (cover, bodies, markers) are hidden: the
+			// reflection probe compiles and draws all it sees for its one capture, and they cost it 80 pipelines.
+			// The reflections hold the room alone. The lights stay, so no shader key changes.
+			const away = scene.children.filter( ( o ) => o.visible && ! o.isLight && o !== baths.group && o !== gallery.group && o !== lampHolder );
+			for ( const o of away ) o.visible = false;
+			// Bounded by time, not by frames: with little to draw, 600 frames passed before the probe had compiled.
+			for ( const t0 = performance.now(); ! room.lit && performance.now() - t0 < 90000; ) await draw( room );
+			for ( const o of away ) o.visible = true;
 			// Two views that see most of the room: every view of the demo took a minute in all.
 			const points = WARM_VIEWS[ room === baths ? 'baths' : 'gallery' ].map( ( k ) => room.views[ k ] ).filter( Boolean ).map( ( v ) => [ new THREE.Vector3( ...v.pos ), new THREE.Vector3( ...v.look ) ] );
 			// Drawn with the frustum culling off, so what is beside or behind these views is built too.

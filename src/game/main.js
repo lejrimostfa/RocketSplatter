@@ -108,6 +108,8 @@ export async function play( mode, prepared ) {
 
 	// Persistence and picture.
 	await step( level.building );
+	// The temple bakes its light on the GPU device: it has no WebGL2 path. Say so, instead of a stack trace.
+	if ( level.site === 'temple' && stage.backend !== 'WebGPU' ) throw new Error( 'This level needs WebGPU, and this browser did not give it (it fell back to WebGL2). Close the browser fully and open it again, or use a recent Chrome. Check chrome://gpu: WebGPU must read "Hardware accelerated".' );
 	const contact = outdoor ? contactTexture( colliders ) : null;
 	// A level may draw through its own post, light and floors (the temple: templeView.js).
 	const pic = ( await run.picture?.( { renderer, scene, camera, painter, colliders, query, bus, daylight, prepared } ) ) ?? {};
@@ -615,11 +617,13 @@ export async function play( mode, prepared ) {
 
 	} );
 
-	// Compile every shader before the first frame, with the page still
-	// saying what it is doing. Then draw one frame and lift the curtain.
-	// The wood and the lens were compiled during the title screen: only this place's own objects are new.
+	// Every shader is compiled before the curtain lifts, by real frames: the level's own warm-up, then one
+	// frame with the frustum culling off. renderer.compileAsync is not used: it builds pipelines without
+	// the post's outputs, which no frame uses (0.4 to 2.7 s a level, 18 to 81 pipelines).
+	// The long part of a load is not here: the GPU compiles each pipeline at its first draw, and the first
+	// load after a change of shaders pays it in full (about 100 s in the temple, 25 s once the browser has
+	// cached them).
 	await step( `Compiling shaders (${ stage.backend })` );
-	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
 	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
 	// The real frame, drawn with the frustum culling off: what is beside or behind the body is built and
