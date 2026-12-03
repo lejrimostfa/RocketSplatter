@@ -80,6 +80,7 @@ export function createRules( { bus, config = {} } ) {
 
 	function endByTime() {
 
+		if ( cfg.winner ) return end( cfg.winner(), 'time' ); // a level's own count (the elements mode: territory)
 		if ( points ) return end( points.winner(), 'time' );
 		let best = - 1, win = 'draw';
 		for ( const [ team, n ] of aliveByTeam() ) {

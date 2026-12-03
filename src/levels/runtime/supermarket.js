@@ -15,7 +15,7 @@ import { float, vec3, abs, fract, max, mix, step, smoothstep } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { AISLES, BUILDING, CEILING } from '../supermarket/site.js';
 import { createBlocks } from '../blocks.js';
-import { createProducts, packRGB } from '../products.js';
+import { createProducts, packRGB, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
 import { mulberry32 } from '../../sim/rng.js';
 
@@ -31,7 +31,6 @@ export function createRuntime() {
 
 	const rng = mulberry32( 61 );
 	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null;
-	const ahead = { x: 0, z: 0 }, way = { x: 0, z: 0 };
 	const hex = ( k ) => packRGB( k ).reduce( ( n, v ) => n * 256 + Math.round( Math.min( 1, v ) * 255 ), 0 );
 
 	return {
@@ -103,12 +102,8 @@ export function createRuntime() {
 			// A prone body pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead.
 			for ( const p of bodies ) {
 
-				const s = p.mover.state;
-				if ( s.posture !== 'prone' || ! ( s.speed > 0.1 ) ) continue;
-				way.x = s.vel.x / s.speed; way.z = s.vel.z / s.speed;
-				ahead.x = s.pos.x + way.x * 0.5; ahead.z = s.pos.z + way.z * 0.5;
-				const n = products.shove( s.pos, way, rng ).length + products.shove( ahead, way, rng ).length;
-				if ( n ) bus.emit( 'propBroken', { colliderId: null, point: { x: ahead.x, y: 0.2, z: ahead.z }, kind: 'products', count: n, byId: p.id } );
+				const s = p.mover.state, n = shoveBy( products, s, rng );
+				if ( n ) bus.emit( 'propBroken', { colliderId: null, point: { x: s.pos.x, y: 0.2, z: s.pos.z }, kind: 'products', count: n, byId: p.id } );
 
 			}
 

@@ -1,6 +1,6 @@
 # Elements mode: plan
 
-Status: 2026-12-03. Step 1 done, and the reservoirs of step 2: `?elements` (key 6), in the temple.
+Status: 2026-12-03. Steps 1 to 3 done: `?elements` (key 6), in the temple.
 
 ## Goal
 
@@ -17,6 +17,12 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 - A rival with nothing left walks to the nearest reservoir.
 - A body that is out lets go of his reservoirs. They lie in a ring where he fell, smaller than the others, for 30 s, and do not come back.
 - Water washes the shins and puts a fire out.
+- Two teams of three: you and two allies in green, three rivals in red. Home starts in the baths, the rivals in the gallery (`game/templePoints.js`).
+- Five points, A to E: one in each hall, three along the corridor. A body alone on a point for 5 s takes it for his team. Two teams on it: nothing moves. The holder alone on it clears a rival's progress (`sim/capture.js`).
+- Score: one point per held point and per second, five for a rival put out. The team with the most at the end of the five minutes wins.
+- A base cannot be taken. A body that was out comes back at the point of his team nearest to where he fell, or at his base, with no rival within 10 m.
+- The map, top left, shows the temple from above. The floor takes the colour of the team that holds the nearest point by foot. It shows the points, you and your allies, not the rivals (`game/territoryMap.js`, `game/territoryCells.js`).
+- A bot that sees nobody walks to a point his team does not hold. A team splits over two points (`levels/runtime/elementsCapture.js`).
 
 ## Elements
 
@@ -35,13 +41,12 @@ Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: mark
 
 1. Done. Three elements, the painted body, the floor patches, the HUD, in the temple. Code: `sim/elements.js`, `sim/bodyPaint.js`, `sim/rulesPaint.js`, `sim/groundEffects.js`, `game/elementGround.js`, `game/elementBursts.js`, `game/elementHud.js`, `game/bodyChart.js`, `levels/runtime/elements.js`.
 2. Done: limited balls from reservoirs in the level, and a fallen player drops his.
-3. Spawn points to capture (stand 5 s on one, alone), one point per held spawn and per second, a base per team that cannot be taken, the live map. Two teams of three.
+3. Done: five points to capture, the score, the bases, the live map, two teams of three. Code: `sim/capture.js`, `game/templePoints.js`, `game/captureView.js`, `game/territoryMap.js`, `game/territoryCells.js`, `levels/runtime/elementsCapture.js`.
 4. A level with several floors, and bots that route between floors.
 
 ## Not done yet in step 1
 
 - Rivals do not go for a reservoir before they are empty, and do not choose a colour.
-- One player against two rivals, not three against three.
 - The rivals do not avoid magma or ice. They change ball at random.
 - Frost on water gives ice to slip on, not a raised bridge.
 - Balls do not bounce off a bounce pad.

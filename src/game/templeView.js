@@ -22,7 +22,7 @@
 // Event bus: none. marks.js reads groundLayer and paintables.
 
 import * as THREE from 'three/webgpu';
-import { lights } from 'three/tsl';
+import { lights, mix, uniform } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { buildBathsRoom } from 'infinitex/demo/thermes/room.js';
 import { buildGalleryRoom } from 'infinitex/demo/gallery/world.js';
@@ -39,6 +39,7 @@ const WARM_VIEWS = { baths: [ 'hall', 'pool' ], gallery: [ 'door', 'glass' ] }; 
 export async function createTempleView( { scene, painter, colliders, renderer, post, query = new URLSearchParams() } ) {
 
 	const paint = createTemplePaint( { painter, colliders } );
+	const lamps = new Map(); // room -> its lights and their intensity when the room is shown
 	const here = createCorridor( { cap: 'end' } ), there = createCorridor( { origin: GALLERY_AT, cap: 'start' } );
 	here.doors.set( 1 ); there.doors.set( 1 );
 	const baths = await buildBathsRoom( { renderer, params: query, extra: here, stored: bathsLight, prepare: query.has( 'nopaint' ) ? null : paint.prepare( 'baths' ) } );
@@ -59,8 +60,20 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 		room.group.traverse( ( o ) => { if ( o.isLight ) own.push( o ); } );
 		const node = lights( own );
 		for ( const m of materialsOf( room.group ) ) if ( ! m.lightsNode && ! m.isMeshBasicNodeMaterial ) m.lightsNode = node;
+		lamps.set( room, own.map( ( light ) => ( { light, intensity: light.intensity } ) ) );
 
 	}
+	// What the game adds (cover, bodies, markers) takes the lights three finds in the scene, and the list of
+	// them is part of the key of each of its shaders. With a room's lights hidden with the room, the list
+	// changed at each walk from one room to the other, and some 30 pipelines were built again each time
+	// (0.3 to 1.5 s frozen, both ways, then again when the body turned). So the lights of both rooms stay
+	// in the scene, out of the groups that are hidden, and the room not shown has its own at intensity 0
+	// (only()). Their shadows are drawn once (autoUpdate false, the rooms' own code): nothing more per frame.
+	scene.updateMatrixWorld( true );
+	const lampHolder = new THREE.Group();
+	lampHolder.name = 'temple lights';
+	scene.add( lampHolder );
+	for ( const own of lamps.values() ) for ( const { light } of own ) lampHolder.attach( light ); // keeps its place; its target stays in the room
 	const ambient = new THREE.HemisphereLight( 0xfff0dc, 0x6b5a48, + ( query.get( 'ambient' ) ?? 1.2 ) );
 	ambient.name = 'temple players ambient';
 	scene.add( ambient );
@@ -70,6 +83,10 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 	// The rooms are lit one after the other, each shown alone: a room's reflections must see only itself.
 	const order = [ baths, gallery ], MID = CORRIDOR.length / 2;
 	let shown = null, clock = 0;
+	// The fog and the sky behind the windows are part of the same keys: one fog for both rooms, at
+	// density 0 in a room that has none, and one background that holds both skies.
+	const fog = new THREE.FogExp2( 0x000000, 0 ), inGallery = uniform( 0 );
+	const background = mix( baths.look.backgroundNode, gallery.look.backgroundNode, inGallery );
 
 	function show( room ) {
 
@@ -77,8 +94,23 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 		shown = room;
 		post.useRoom( room.look );
 		scene.background = null;
-		scene.backgroundNode = room.look.backgroundNode;
-		scene.fog = room.look.fog ?? null;
+		scene.backgroundNode = background;
+		inGallery.value = room === gallery ? 1 : 0;
+		const f = room.look.fog;
+		if ( f?.isFogExp2 ) { fog.color.copy( f.color ); fog.density = f.density; } else fog.density = 0;
+		scene.fog = f && ! f.isFogExp2 ? f : fog; // a fog of another kind is used as it is
+
+	}
+
+	// One room drawn, with its lights. The other is hidden and its lights give nothing.
+	function only( room ) {
+
+		for ( const r of order ) {
+
+			r.group.visible = r === room;
+			for ( const l of lamps.get( r ) ) l.light.intensity = r === room ? l.intensity : 0;
+
+		}
 
 	}
 
@@ -102,7 +134,7 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 		clock += dt;
 		show( roomAt( camera.position ) );
 		const current = order.find( ( r ) => ! r.lit ) ?? shown;
-		for ( const r of order ) r.group.visible = r === current;
+		only( current );
 		current.frame( clock, dt, camera, scene );
 
 	}
@@ -118,11 +150,15 @@ export async function createTempleView( { scene, painter, colliders, renderer, p
 		for ( const room of order ) {
 
 			shown = null; show( room );
-			for ( const r of order ) r.group.visible = r === room;
+			only( room );
 			for ( let i = 0; i < 600 && ! room.lit; i ++ ) await draw( room );
 			// Two views that see most of the room: every view of the demo took a minute in all.
 			const points = WARM_VIEWS[ room === baths ? 'baths' : 'gallery' ].map( ( k ) => room.views[ k ] ).filter( Boolean ).map( ( v ) => [ new THREE.Vector3( ...v.pos ), new THREE.Vector3( ...v.look ) ] );
+			// Drawn with the frustum culling off, so what is beside or behind these views is built too.
+			const culled = [];
+			scene.traverse( ( o ) => { if ( o.frustumCulled ) { o.frustumCulled = false; culled.push( o ); } } );
 			for ( const [ from, to ] of points ) { camera.position.copy( from ); camera.lookAt( to ); await draw( room ); }
+			for ( const o of culled ) o.frustumCulled = true;
 
 		}
 

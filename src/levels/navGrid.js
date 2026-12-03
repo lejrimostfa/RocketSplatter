@@ -12,10 +12,13 @@
 //   portals         extra nodes where the grid has none: a door in a wall
 //                   that stands between two rows. Each is linked to every
 //                   node within two steps it can walk to.
-// Every block counts as a wall for the routes: a bot does not vault.
+//   hidden          the level's hidden routes (ai/hiddenRoutes.js): crawl bays,
+//                   windows, ducts. A sneaking bot takes them.
+// Every block counts as a wall for the plain routes.
 // Event bus: none.
 
 import { createWaypointNav } from '../ai/waypoints.js';
+import { withHidden } from '../ai/hiddenRoutes.js';
 
 const NEAR = [ [ 1, 0 ], [ 0, 1 ], [ 1, 1 ], [ 1, - 1 ] ];
 const FAR = [ [ 2, 0 ], [ 0, 2 ], [ 2, 2 ], [ 2, - 2 ], [ 2, 1 ], [ 2, - 1 ], [ 1, 2 ], [ 1, - 2 ] ];
@@ -61,7 +64,7 @@ export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, m
 }
 
 /** The navigation of a block level: set it as world.nav. */
-export function createGridNav( world, bounds, { step = 2, origin, coarse, portals } = {} ) {
+export function createGridNav( world, bounds, { step = 2, origin, coarse, portals, hidden = null } = {} ) {
 
 	const isWall = ( c ) => c.kind === 'block';
 	const inside = ( x, z ) => Math.abs( x ) < bounds.halfX && Math.abs( z ) < bounds.halfZ;
@@ -70,6 +73,7 @@ export function createGridNav( world, bounds, { step = 2, origin, coarse, portal
 	const nav = createWaypointNav( { world, nodes, links, isWall, inside, params: { near: step * 4 } } );
 	// The same graph for the staff's brains (ai/adultNav.js plans over { nodes, links }).
 	nav.graph = { nodes, links };
-	return nav;
+	// The ways only a fighter takes (ai/hiddenRoutes.js): the staff and the crowd keep to the graph above.
+	return hidden ? withHidden( nav, hidden ) : nav;
 
 }

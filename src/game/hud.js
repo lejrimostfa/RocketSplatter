@@ -17,7 +17,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	// The other modes are on the title screen (index.html), one click away.
 	// The page reloads: the place is built at load.
 	const href = location.pathname;
-	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in', elements: 'Elements, in the temple. No reload: walk over the glowing reservoirs to take their balls. Pink is paint. Blue frost, red magma, green bounce and violet gravity are rare. Out at 20 % of the body painted. Click to play', supermarket: 'Supermarket: every player for himself, five minutes, a point per hit. Click to play' };
+	const WHAT = { match: 'Match against two rivals. Click to play', range: 'Target range. Click to start', village: 'SPLAT! The village street. Click to walk in', elements: 'Elements, in the temple, three against three. Stand 5 s alone on a point (A to E) to take it: a point per second for each one held, five for a rival put out. The map, top left, shows who holds what. No reload: walk over the glowing reservoirs to take their balls. Pink is paint. Blue frost, red magma, green bounce and violet gravity are rare. Out at 20 % of the body painted. Click to play', supermarket: 'Supermarket: every player for himself, five minutes, a point per hit. Click to play', training: 'Training course. One stand per move: do what the panel says and the gate opens. K skips a stand. Click to start' };
 	const link = `<a href="${ href }" style="pointer-events:auto;color:#ffe36a;font-size:15px">Back to the title screen: match, target range, SPLAT!</a>`;
 	const cm = ( m ) => ( m * 100 ).toFixed( m < 0.1 ? 1 : 0 ) + ' cm';
 
@@ -36,6 +36,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		<div class="crawl" style="display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(232,180,25,.85);color:#1b1404;font:600 13px system-ui,sans-serif">Hold C: lie down to crawl under</div>
 		<div class="eye" style="display:none;position:absolute;left:50%;top:calc(9% + 22px);transform:translateX(-50%);width:54px;height:30px"></div>
 		<div class="board" style="display:none;position:absolute;left:2.5%;top:6%;min-width:150px;padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:13px/1.6 system-ui,sans-serif;text-shadow:0 1px 3px #000"></div>
+		<div class="stand" style="display:none;position:absolute;left:2.5%;top:6%;width:min(330px,40vw);padding:10px 14px;border-radius:6px;background:rgba(0,0,0,.55);font:14px/1.45 system-ui,sans-serif;text-shadow:0 1px 3px #000"><small style="opacity:.7"></small><br><b style="font-size:17px;color:#ffe36a"></b><div></div></div>
 		<div class="ammo" style="position:absolute;right:7%;bottom:9%;text-align:right;font-size:15px;text-shadow:0 1px 5px #000"></div>
 		<div class="start"><b>RocketSplatter</b><span>${ WHAT[ mode ] ?? WHAT.match }</span>${ link }
 			<small>W A S D move (Z Q S D on AZERTY), Shift sprint, C crouch, C held 1 s prone (press again or run to get up), Q E lean<br>C during a sprint slide, Space vault, climb or jump (a sprint vaults by itself), forward on a ladder to go up, left mouse fire, right mouse or G sight along the marker<br>R reload, Escape pause menu (new round, settings, change mode). The visor wipes itself when you stand still${ mode === 'village' ? '<br>B paint or soap. Soap cleans a mark and makes the ground slippery' : '' }</small></div>`;
@@ -161,6 +162,13 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'civilianHit', ( e ) => { if ( e.shooterId === localId ) line( 'You hit a shopper: one point off, and every staff member is after you.' ); } ),
 		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `${ caughtBy } Out in ${ e.left } s. Your shots do not count in here.`; } ),
 		bus.on( 'playerReleased', ( e ) => { if ( e.playerId === localId ) { banner.className = 'banner'; banner.style.background = ''; } } ),
+		// The training course (levels/training/course.js): the current stand's panel, top left.
+		bus.on( 'standChanged', ( e ) => { const s = q( '.stand' ); s.style.display = ''; s.style.borderLeft = '4px solid #ffe36a'; s.children[ 0 ].textContent = `Stand ${ e.index + 1 } of ${ e.total }`; s.children[ 2 ].textContent = e.title; s.children[ 3 ].textContent = e.text; } ),
+		bus.on( 'standCleared', ( e ) => { const s = q( '.stand' ); s.style.borderLeft = '4px solid #6ad36a'; s.children[ 3 ].textContent = e.skipped ? 'Skipped. The gate is open.' : `Done in ${ e.seconds.toFixed( 1 ) } s. The gate is open.`; line( e.skipped ? `${ e.title }: skipped` : `${ e.title }: done in ${ e.seconds.toFixed( 1 ) } s`, 'good' ); } ),
+		bus.on( 'standFailed', ( e ) => line( e.text ) ),
+		bus.on( 'standHint', ( e ) => line( e.text ) ),
+		bus.on( 'targetDown', ( e ) => line( e.left ? `Board down. ${ e.left } left` : 'All boards down', 'good' ) ),
+		bus.on( 'courseFinished', ( e ) => { const s = q( '.stand' ); s.children[ 2 ].textContent = 'Course done'; s.children[ 3 ].textContent = `${ Math.floor( e.seconds / 60 ) } min ${ Math.round( e.seconds % 60 ) } s. N starts it again.`; } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {
 

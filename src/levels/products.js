@@ -41,6 +41,17 @@ export function packRGB( k ) {
 
 }
 
+const WAY = { x: 0, z: 0 }, AHEAD = { x: 0, z: 0 };
+/** A prone body that moves pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead. Returns the packs pushed. */
+export function shoveBy( products, s, rng ) {
+
+	if ( s.posture !== 'prone' || ! ( s.speed > 0.1 ) ) return 0;
+	WAY.x = s.vel.x / s.speed; WAY.z = s.vel.z / s.speed;
+	AHEAD.x = s.pos.x + WAY.x * 0.5; AHEAD.z = s.pos.z + WAY.z * 0.5;
+	return products.shove( s.pos, WAY, rng ).length + products.shove( AHEAD, WAY, rng ).length;
+
+}
+
 /** The packs on every shelf of `colliders`. rng: seeded, so a level always has the same goods. */
 export function createProducts( { colliders, rng, params = {} } ) {
 

@@ -37,6 +37,8 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 
 		} else if ( mode === 'advance' ) {
 
+			// Where the level has hidden routes, some runs take them. No draw elsewhere: the other levels play as before.
+			if ( world.nav?.hidden ) state.sneak = random() < P.sneakChance;
 			state.legSlide = random() < P.slideChance;
 			state.slideUsed = false;
 

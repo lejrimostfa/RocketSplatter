@@ -69,6 +69,9 @@
 //   bouncePad         { playerId, point, speed }                 a body stepped on a bounce patch: up at speed m/s
 //   reservoirSpawned  { spotId, kind, balls, pos, t }            a ball reservoir appears on its spot
 //   reservoirTaken    { spotId, playerId, kind, balls, pos, t }  a body walked over a reservoir and took it
+//   pointChanged      { pointId, owner, taker, contested, t }      a capture point's holder, taker or contest changed (sim/capture.js)
+//   pointCaptured     { pointId, team, from, byIds, t }            a team took a point
+//   territoryScore    { scores, held, t }                          the teams' whole points and how many points each holds
 //   reservoirGone     { spotId, t }                                a dropped reservoir went untouched (spotId 'dropN'; its spawn and take events say dropped: true)
 
 export function createBus() {

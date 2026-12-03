@@ -36,12 +36,13 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 	layers.enableAll(); layers.disable( HAIR_LAYER );
 	ix.scenePass.setLayers( layers );
 	const followLayers = () => { if ( camera.layers.isEnabled( OUTSIDE_LAYER ) ) layers.enable( OUTSIDE_LAYER ); else layers.disable( OUTSIDE_LAYER ); };
-	let focus = 12;
+	let focus = 12, graded = null;
 
 	function useRoom( look ) {
 
 		renderer.toneMappingExposure = look.exposure;
-		ix.useGrade( !! look.grade );
+		// Only when it changes: useGrade() sets the pipeline's output again, and its passes were then built again.
+		if ( graded !== !! look.grade ) ix.useGrade( graded = !! look.grade );
 		if ( ! look.grade ) return;
 		for ( const [ k, v ] of Object.entries( { ...GRADE_DEFAULTS, ...look.grade } ) ) {
 

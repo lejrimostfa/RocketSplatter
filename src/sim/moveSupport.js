@@ -85,6 +85,30 @@ export function headroomOver( ctx ) {
 }
 
 /**
+ * Free height above the feet under the lowest plain block that hangs over
+ * the body: a lintel, a low roof, a shelf's board, a car. Such a block stops
+ * a body by its height (moveShape.js overlapsBand), so a body that stood up
+ * under it ended inside it, and the push out threw it back to the side it
+ * came in by. A block that stands on the ground is a wall, not a roof.
+ */
+export function hungOver( ctx ) {
+
+	const { state: s, world, p } = ctx;
+	let room = Infinity;
+	for ( const c of world.colliders ) {
+
+		if ( c.walkable || c.passable || c.ladder ) continue;
+		const gap = ( c.type === 'cyl' ? c.center.y : c.center.y - c.half.y ) - s.pos.y;
+		if ( gap <= p.stepUp || gap >= room ) continue;
+		if ( footprint( c, s.pos.x, s.pos.z, Q ).dist < p.radius - 0.02 ) room = gap;
+
+	}
+
+	return room;
+
+}
+
+/**
  * True when the ground just lifted the feet from y0 and so pushed the body
  * up into a walkable layer it was under: the wall of a trench under a road,
  * the bank of a ditch under a culvert. The body must not go there. Without
@@ -110,7 +134,8 @@ export function liftsIntoLayer( ctx, y0 ) {
 
 /**
  * The posture to take for the wanted one. Going lower is always allowed.
- * Going higher takes the tallest posture that fits under the headroom, never
+ * Going higher takes the tallest posture that fits under the headroom and
+ * under a block hung over the body (hungOver), never
  * lower than the current one. Fills state.headroom and state.postureBlocked.
  */
 export function fitPosture( ctx, want ) {
@@ -119,7 +144,8 @@ export function fitPosture( ctx, want ) {
 	const room = s.headroom = headroomOver( ctx );
 	const ci = ORDER.indexOf( s.posture );
 	let k = ORDER.indexOf( want );
-	while ( k > ci && room < p.headroom[ ORDER[ k ] ] ) k --;
+	const hung = k > ci ? hungOver( ctx ) : Infinity; // only read when the body wants to rise
+	while ( k > ci && ( room < p.headroom[ ORDER[ k ] ] || hung < p.height[ ORDER[ k ] ] ) ) k --;
 	const blocked = ORDER[ k ] === want ? null : want;
 	if ( blocked && blocked !== s.postureBlocked ) ctx.emit( 'postureBlocked', { playerId: ctx.id, posture: blocked, headroom: room } );
 	s.postureBlocked = blocked;
