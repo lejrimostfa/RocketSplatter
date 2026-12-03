@@ -6,6 +6,8 @@ import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 const require = createRequire( import.meta.url );
+// DRY=1: no screenshots, keep existing frames, write only sound and events (fast).
+const DRY = !! process.env.DRY;
 const { chromium } = require( 'playwright-core' );
 const exe = process.env.HOME + '/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
 const [ shotsFile, outDir, onlyArg, Warg, Harg ] = process.argv.slice( 2 );
@@ -37,7 +39,7 @@ for ( const mk of modes ) for ( let attempt = 0; attempt < 3; attempt ++ ) {
 		window.F = eval( '(' + helpers + ')' )();
 	}, HELPERS.toString() );
 	for ( const s of todo.filter( ( q ) => key( q ) === mk ) ) try {
-		const dir = path.join( outDir, s.id ); fs.rmSync( dir, { recursive: true, force: true } ); fs.mkdirSync( dir, { recursive: true } );
+		const dir = path.join( outDir, s.id ); if ( ! DRY ) fs.rmSync( dir, { recursive: true, force: true } ); fs.mkdirSync( dir, { recursive: true } );
 		const n = Math.round( s.dur * FPS ), t0 = Date.now();
 		await p.evaluate( ( { setup, frame, speed, params } ) => {
 			film.events = []; film.poses = []; film.t = 0; window.S = { params };
@@ -54,7 +56,7 @@ for ( const mk of modes ) for ( let attempt = 0; attempt < 3; attempt ++ ) {
 				game.advance( dts, dts );
 				film.poses.push( { t, pos: game.camera.position.toArray(), q: game.camera.quaternion.toArray() } );
 			}, { i, n } );
-			await p.screenshot( { path: path.join( dir, `f${ String( i ).padStart( 5, '0' ) }.jpg` ), type: 'jpeg', quality: 93 } );
+			if ( ! DRY ) await p.screenshot( { path: path.join( dir, `f${ String( i ).padStart( 5, '0' ) }.jpg` ), type: 'jpeg', quality: 93 } );
 		}
 		const wav = await p.evaluate( async ( env ) => {
 			const { createAudio } = await import( '/src/audio/index.js' );
@@ -86,10 +88,11 @@ for ( const mk of modes ) for ( let attempt = 0; attempt < 3; attempt ++ ) {
 			const out = new Float32Array( nn * 2 ); for ( let i = 0; i < nn; i ++ ) { out[ 2 * i ] = L[ i ]; out[ 2 * i + 1 ] = R[ i ]; }
 			const bytes = new Uint8Array( out.buffer ); let s = '';
 			for ( let i = 0; i < bytes.length; i += 32768 ) s += String.fromCharCode( ...bytes.subarray( i, i + 32768 ) );
-			return { b64: btoa( s ), events: film.events.length, kinds: [ ...new Set( film.events.map( ( e ) => e.type ) ) ] };
+			return { b64: btoa( s ), events: film.events.length, kinds: [ ...new Set( film.events.map( ( e ) => e.type ) ) ], hits: film.events.filter( ( e ) => e.type === 'paintballImpact' || e.type === 'targetHit' ).map( ( e ) => [ + e.t.toFixed( 2 ), e.e.shooterId, e.e.playerId ?? e.e.label ?? null, e.e.bodyPart ?? null, e.e.colliderId ?? null, e.e.outcome ?? null ] ) };
 		}, s.env ?? 'outdoor' );
 		fs.writeFileSync( path.join( dir, 'sound.f32' ), Buffer.from( wav.b64, 'base64' ) );
-		fs.writeFileSync( path.join( dir, 'events.json' ), JSON.stringify( { events: wav.events, kinds: wav.kinds, errs } ) );
+		fs.writeFileSync( path.join( dir, 'events.json' ), JSON.stringify( { events: wav.events, kinds: wav.kinds, hits: wav.hits, errs } ) );
+		if ( process.env.HITS ) for ( const h of wav.hits ) console.log( '   hit', JSON.stringify( h ) );
 		console.log( s.id, n, 'frames', ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) + 's', 'events', wav.events, wav.kinds.join( ' ' ), errs.length ? 'ERR ' + errs.join( ' | ' ) : '' );
 	} catch ( e ) { console.log( s.id, 'FAILED', String( e ).slice( 0, 160 ) ); failed = true; break; }
 	await p.close().catch( () => {} );
