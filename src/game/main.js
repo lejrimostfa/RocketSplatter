@@ -172,6 +172,7 @@ export async function play( mode, prepared ) {
 	const stockLength = ( p ) => p.mannequin.markerModel?.butt?.position.z ?? 0.35;
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
+	run.life?.( life );
 	const hud = createHud( { bus, localId: you.id, names: { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names, ...( level.allies ? { home: 'Your team', away: 'The rival team' } : {} ) }, mode } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {

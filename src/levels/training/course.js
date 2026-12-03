@@ -7,7 +7,9 @@
 // its rule (levels/training/stands.js). Then its gate opens: the gate's
 // collider drops under the floor, and the next stand starts when the body
 // passes it. A stand done wrong sends the body back to the stand's start.
-// Bus: listens to slideStarted and paintballImpact. Emits
+// Bus: listens to slideStarted, shotFired, paintballImpact, reloadEnded and
+// staffNoticed (the guard saw the body). Emits
+//   standHint     { index, text }                 a word of advice, nothing starts again
 //   standChanged  { index, total, title, text }   a stand becomes the current one
 //   standCleared  { index, title, seconds, skipped }
 //   standFailed   { index, text }
@@ -32,12 +34,14 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 	const sunk = new Set();
 	const sink = ( id, down ) => { byId.get( id ).center.y = home.get( id ) - ( down ? DOWN : 0 ); if ( down ) sunk.add( id ); else sunk.delete( id ); };
 	let k = 0, done = false, since = 0, runFrom = null, slid = false, t = 0, began = null, finished = false;
+	let lean = 0, shotLeaning = false, hinted = false;
+	const noted = new Set();
 	const cur = () => stands[ k ];
 	const startOf = ( s ) => ( { x: s.x0 + 1.2, y: 0, z: 0 } );
 
 	function begin( index ) {
 
-		k = index; done = false; since = t; runFrom = null; slid = false;
+		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; noted.clear();
 		const s = cur();
 		bus.emit( 'standChanged', { index: k, total: stands.length, title: s.title, text: s.text } );
 
@@ -63,14 +67,29 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 	}
 
+	/** A thing done once, by name: 'reload', 'wipe'. The stand whose rule asks for them is done when all are. */
+	function note( name ) {
+
+		const need = cur().rule?.notes;
+		if ( done || began === null || ! need?.includes( name ) || noted.has( name ) ) return;
+		noted.add( name );
+		const left = need.filter( ( n ) => ! noted.has( n ) );
+		if ( left.length ) bus.emit( 'standHint', { index: k, text: `Done: ${ name }. Still to do: ${ left.join( ', ' ) }.` } ); else clear();
+
+	}
+
 	const offs = [
 		bus.on( 'slideStarted', ( e ) => { if ( e.playerId === playerId ) slid = true; } ),
+		bus.on( 'shotFired', ( e ) => { if ( e.shooterId === playerId ) shotLeaning = Math.abs( lean ) > 0.3; } ),
+		bus.on( 'reloadEnded', ( e ) => { if ( e.playerId === playerId && e.done ) note( 'reload' ); } ),
+		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === playerId && cur().rule?.guard && ! done && began !== null ) fail( 'The guard saw you. Wait behind a crate while he looks, move while he walks.' ); } ),
 		bus.on( 'paintballImpact', ( e ) => {
 
 			const s = cur();
 			if ( done || ! s.rule?.targets ) return;
 			if ( s.spares.includes( e.colliderId ) ) return fail( 'You hit a civilian. Armed and masked: fire. Empty hands: hold.' );
 			if ( ! s.targets.includes( e.colliderId ) || sunk.has( e.colliderId ) ) return;
+			if ( s.rule.lean && ! shotLeaning ) { if ( ! hinted ) bus.emit( 'standHint', { index: k, text: 'That ball was fired standing straight. Hold E or Q, then fire.' } ); hinted = true; return; }
 			sink( e.colliderId, true );
 			const left = s.targets.filter( ( id ) => ! sunk.has( id ) ).length;
 			bus.emit( 'targetDown', { index: k, targetId: e.colliderId, left } );
@@ -91,7 +110,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		/** One frame. body: the mover's state ({ pos, eyeHeight }). now: seconds. */
 		update( body, now ) {
 
-			t = now;
+			t = now; lean = body.lean ?? 0;
 			if ( began === null ) { began = t; begin( 0 ); }
 			const s = cur(), u = body.pos.x - s.x0, r = s.rule ?? {};
 			if ( done ) {
@@ -103,7 +122,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 			if ( r.time ) { if ( u < LINE ) runFrom = null; else if ( runFrom === null ) runFrom = t; }
 			if ( r.head && u > r.from && u < r.to && body.pos.y + body.eyeHeight > r.head ) return fail( 'Your head showed over the bank. Stay crouched all the way.' );
-			if ( r.targets || u < s.length - LINE ) return;
+			if ( r.targets || r.notes || u < s.length - LINE ) return;
 			if ( r.time && t - runFrom > r.time ) return fail( `Too slow: ${ ( t - runFrom ).toFixed( 1 ) } s. Hold Shift all the way.` );
 			if ( r.slide && ! slid ) return fail( 'You did not slide. Run, then press F or C before the bar.' );
 			clear();
@@ -112,6 +131,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 		/** Opens the current stand's gate without doing it (the skip key). */
 		skip() { clear( true ); },
+		note,
 
 		/** Everything as at the start: gates shut, boards up, the first stand. The caller puts the body at startOf( 0 ). */
 		reset() {

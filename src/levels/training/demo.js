@@ -13,8 +13,8 @@ export function createDemoRun( stands ) {
 	return {
 
 		get step() { return steps[ i ] ?? null; },
-		/** The input for this frame, or null when the last step is done. s: the mover's state. */
-		input( s ) {
+		/** The input for this frame, or null when the last step is done. s: the mover's state. guard: the stand's guard ({ pos, vel }), if any. */
+		input( s, guard = null ) {
 
 			for ( ; i < steps.length; i ++, frames = 0 ) {
 
@@ -26,8 +26,10 @@ export function createDemoRun( stands ) {
 			const d = steps[ i ];
 			if ( ! d ) return null;
 			const dx = d.x - s.pos.x, dz = d.z - s.pos.z, lying = s.posture === 'prone', input = still();
+			// A step that waits for the guard: still, as low as the step before left it, until he is where the step wants him.
+			if ( d.when && ! d.go ) { if ( guard && d.when( guard ) ) d.go = true; else { input.yaw = s.yaw; input.crouch = !! steps[ i - 1 ]?.crouch; return input; } }
 			input.yaw = Math.atan2( - dx, - dz ); input.pitch = d.pitch ?? 0;
-			input.prone = !! d.prone; input.crouch = !! d.crouch; input.sprint = !! d.sprint;
+			input.prone = !! d.prone; input.crouch = !! d.crouch; input.sprint = !! d.sprint; input.lean = d.lean ?? 0;
 			// Lying down first, then the crawl: a body that lies down while it walks slides on.
 			input.moveZ = d.prone && ! lying ? 0 : 1;
 			input.slide = !! d.slide && frames === 0;

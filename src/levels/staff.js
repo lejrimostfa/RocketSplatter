@@ -23,8 +23,8 @@ import { linkInput } from '../ai/botRoutes.js';
 import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
 
 export const STAFF_DEFAULTS = {
-	wantedFor: 8, // s a shot makes its shooter wanted
-	closeRange: 3, // m: a marker this close is noticed even without a shot
+	wantedFor: 8, closeRange: 3, // s a shot makes its shooter wanted; m: a marker this close is noticed even without a new shot
+	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
@@ -62,8 +62,8 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 	const wanted = ( p, m ) => {
 
 		const last = lastShot.get( p.id );
-		if ( ! inFight( p ) || last === undefined ) return false;
-		return time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
+		if ( ! inFight( p ) || ( last === undefined && ! P.watchAll ) ) return false;
+		return P.watchAll || time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
 
 	};
 	function pick( m ) {

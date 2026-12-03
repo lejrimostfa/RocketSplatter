@@ -33,6 +33,7 @@
 //   players( ctx )            after the bodies are built. May return objects for window.game
 //   bots( bots )              the bots and their brains, once made (the elements mode: a point to go for)
 //   spawn( p )                where a body comes back in points mode: { x, z, yaw }, or nothing for the farthest spawn
+//   life( life )              the level's staff and crowd (levels/life.js), once made
 //   bodies( players )         after markers and hoppers are on the bodies
 //   ball( p, you )            { kind, color } of a shot, or null for paint of the hopper's colour
 //   edges( edges )            the local player's key presses of the frame

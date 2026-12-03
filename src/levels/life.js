@@ -22,7 +22,7 @@ const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
  */
 export function createLife( { bus, world, rules, players, zones, scene, makeBody, rng } ) {
 
-	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, rng, scene } ) : null;
+	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, rng, scene, params: zones.staffParams } ) : null;
 	const graph = world.nav?.graph;
 	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, exits: zones.crowd.exits, count: zones.crowd.count, rng, standable: world.nav.standable, prefix: zones.crowd.kind ?? 'civ' } ) : null;
 	const view = crowd && scene ? createCrowdView( { scene, crowd } ) : null;

@@ -10,6 +10,9 @@ import { COURSE } from '../../src/levels/training/site.js';
 import { STANDS } from '../../src/levels/training/stands.js';
 import { createCourse } from '../../src/levels/training/course.js';
 import { createDemoRun } from '../../src/levels/training/demo.js';
+import { createWarden } from '../../src/ai/warden.js';
+import { STAFF_DEFAULTS } from '../../src/levels/staff.js';
+import { mulberry32 } from '../../src/sim/rng.js';
 
 vi.setConfig( { testTimeout: 60000 } );
 useSite( 'training' );
@@ -21,7 +24,29 @@ function setup() {
 	for ( const n of [ 'standChanged', 'standCleared', 'standFailed', 'courseFinished' ] ) bus.on( n, ( e ) => events.push( { n, ...e } ) );
 	const course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: 'you', send: ( p ) => mover.teleport( p, mover.state.yaw ) } );
 	mover.teleport( course.startOf( 0 ), - Math.PI / 2 );
-	return { bus, colliders, mover, course, events };
+	return { bus, colliders, world, mover, course, events };
+
+}
+
+// The guard of the guard stand, as levels/staff.js runs him: the sentry's brain on a mover, watching the player.
+function guardOf( o ) {
+
+	const g = COURSE.stands.find( ( s ) => s.guard ).guard, mover = createMover( { id: g.id, bus: o.bus, world: o.world } );
+	mover.teleport( { x: g.route[ 0 ].x, y: 0, z: g.route[ 0 ].z }, g.route[ 0 ].face );
+	const brain = createWarden( { id: g.id, world: o.world, route: g.route, params: { ...STAFF_DEFAULTS.brain, sightRange: 12 }, nav: null, rng: mulberry32( 3 ) } );
+	return {
+
+		state: mover.state,
+		step( dt, t ) {
+
+			const y = o.mover.state;
+			const out = brain.think( dt, mover.state, { t, sounds: [], evidence: [], child: { id: 'you', pos: y.pos, vel: y.vel, eyeHeight: y.eyeHeight, posture: y.posture, hidden: null, speed: y.speed } } );
+			mover.step( dt, out.input );
+			for ( const e of out.events ?? [] ) o.bus.emit( 'staffNoticed', { staffId: g.id, targetId: 'you', ...e } );
+
+		},
+
+	};
 
 }
 
@@ -54,14 +79,17 @@ describe( 'training course', () => {
 
 	it( 'is done from start to end by the stands\' own demo', () => {
 
-		const o = setup(), run = createDemoRun( COURSE.stands );
+		const o = setup(), run = createDemoRun( COURSE.stands ), guard = guardOf( o );
 		let t = 0;
-		for ( ; t < 240 && ! o.course.finished; t += 1 / 60 ) {
+		for ( ; t < 400 && ! o.course.finished; t += 1 / 60 ) {
 
 			// The shots are not played here: a ball is said to break on each board.
 			const shoot = COURSE.stands[ o.course.index ];
-			if ( run.step?.aim && run.step.stand === shoot.index && ! o.course.done ) for ( const id of shoot.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } );
-			const input = run.input( o.mover.state );
+			const here = run.step?.stand === shoot.index && ! o.course.done && Math.hypot( o.mover.state.pos.x - run.step.x, o.mover.state.pos.z - run.step.z ) < 0.4;
+			if ( here && run.step.aim ) { o.bus.emit( 'shotFired', { shooterId: 'you' } ); for ( const id of shoot.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } ); }
+			if ( here && run.step.notes ) { o.course.note( 'wipe' ); o.bus.emit( 'reloadEnded', { playerId: 'you', done: true } ); }
+			guard.step( 1 / 60, t );
+			const input = here && ( run.step.aim || run.step.notes ) ? { moveX: 0, moveZ: 0, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: false, prone: false, lean: run.step.lean ?? 0, slide: false, vault: false } : run.input( o.mover.state, guard.state );
 			if ( ! input ) break;
 			o.mover.step( 1 / 60, input );
 			o.course.update( o.mover.state, t );
@@ -118,6 +146,41 @@ describe( 'training course', () => {
 		expect( o.course.isDown( s.targets[ 0 ] ) ).toBe( false ); // the boards stand again
 		expect( o.mover.state.pos.x ).toBeCloseTo( s.x0 + 1.2, 3 );
 		expect( o.course.done ).toBe( false );
+
+	} );
+
+	it( 'starts the guard stand again when the guard sees the body', () => {
+
+		const o = setup(), s = COURSE.stands.find( ( x ) => x.guard ), guard = guardOf( o );
+		o.course.update( o.mover.state, 0 );
+		for ( let k = 0; k < s.index; k ++ ) { o.course.skip(); o.mover.teleport( { x: COURSE.stands[ k + 1 ].x0 + 1, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, k + 1 ); }
+		expect( o.course.index ).toBe( s.index );
+		// Standing in the open, 6 m in front of him while he looks this way.
+		o.mover.teleport( { x: s.x0 + 10, y: 0, z: - 2.8 }, - Math.PI / 2 );
+		for ( let t = 0; t < 6 && ! o.events.some( ( e ) => e.n === 'standFailed' ); t += 1 / 60 ) { guard.step( 1 / 60, t ); o.course.update( o.mover.state, 20 + t ); }
+		expect( o.events.at( - 1 ) ).toMatchObject( { n: 'standFailed' } );
+		expect( o.events.at( - 1 ).text ).toMatch( /guard saw you/ );
+		expect( o.mover.state.pos.x ).toBeCloseTo( s.x0 + 1.2, 3 );
+
+	} );
+
+	it( 'counts a board only for a ball fired leaning, and opens the gate when reload and wipe are done', () => {
+
+		const o = setup(), go = ( id ) => { const s = COURSE.stands.find( ( x ) => x.id === id ); while ( o.course.index < s.index ) { o.course.skip(); o.mover.teleport( { x: COURSE.stands[ o.course.index + 1 ].x0 + 1, y: 0, z: 0 }, 0 ); o.course.update( o.mover.state, 1 ); } return s; };
+		o.course.update( o.mover.state, 0 );
+		const lean = go( 'lean' );
+		o.bus.emit( 'shotFired', { shooterId: 'you' } );
+		o.bus.emit( 'paintballImpact', { colliderId: lean.targets[ 0 ], outcome: 'break' } );
+		expect( o.course.isDown( lean.targets[ 0 ] ) ).toBe( false );
+		o.course.update( { ...o.mover.state, lean: 1 }, 2 );
+		o.bus.emit( 'shotFired', { shooterId: 'you' } );
+		for ( const id of lean.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } );
+		expect( o.course.done ).toBe( true );
+		go( 'reload' );
+		o.course.note( 'wipe' );
+		expect( o.course.done ).toBe( false );
+		o.bus.emit( 'reloadEnded', { playerId: 'you', done: true } );
+		expect( o.course.done ).toBe( true );
 
 	} );
 

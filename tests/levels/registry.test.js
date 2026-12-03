@@ -5,7 +5,7 @@ import { LEVELS, MODES, levelFor } from '../../src/levels/registry.js';
 import { useSite, buildColliders } from '../../src/game/field.js';
 import { stepsFor } from '../../src/game/bootProgress.js';
 
-const HOOKS = [ 'ground', 'picture', 'props', 'spawns', 'players', 'bots', 'spawn', 'bodies', 'ball', 'edges', 'move', 'holdFire', 'newRound', 'beforeFrame', 'update', 'lateUpdate', 'view', 'paused', 'warm' ];
+const HOOKS = [ 'life', 'ground', 'picture', 'props', 'spawns', 'players', 'bots', 'spawn', 'bodies', 'ball', 'edges', 'move', 'holdFire', 'newRound', 'beforeFrame', 'update', 'lateUpdate', 'view', 'paused', 'warm' ];
 
 describe( 'level registry', () => {
 

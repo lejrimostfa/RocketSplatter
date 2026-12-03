@@ -4,7 +4,9 @@
 // decisions are shown: a gate that opens and a board that is hit sink into
 // the floor. The cutouts of the stand of who to shoot get their pictures
 // (levels/training/cutouts.js). The stands are data: levels/training/stands.js.
-// Hooks: see levels/registry.js. The skip key (K) comes in through `edges`.
+// The shelf stand has goods (levels/products.js), the guard stand a guard
+// (levels/staff.js, from the site's zones).
+// Hooks: see levels/registry.js. The skip key (K) and the wipe (V) come in through `edges`.
 // Bus: the course listens and emits (course.js). This file emits nothing.
 
 import * as THREE from 'three/webgpu';
@@ -13,13 +15,17 @@ import { COURSE, STRIPS } from '../training/site.js';
 import { createCourse } from '../training/course.js';
 import { createBlocks } from '../blocks.js';
 import { dressCutouts } from '../training/cutouts.js';
+import { createProducts, shoveBy } from '../products.js';
+import { createProductsView } from '../productsView.js';
+import { mulberry32 } from '../../sim/rng.js';
 
 const FLOOR = { family: 'stone', mode: 'concrete', intent: 'smooth grey concrete of a training yard', color: '#a9a7a1', color2: '#989690', color3: '#b8b6b0', color4: '#8c8a85', bubbles: 0.1, aggregate: 0.3, formwork: 0, polish: 0.2, roughness: 0.7 };
 const SINK = 9; // m/s a gate or a board goes down, and comes back
 
 export function createRuntime() {
 
-	let course = null, you = null, moving = [];
+	const rng = mulberry32( 73 );
+	let course = null, you = null, moving = [], products = null, view = null, life = null;
 	return {
 
 		picture() { return { groundSite: { matter: FLOOR, profile: 'concrete', dense: [ 0, 0 ], mask: () => float( 1 ),
@@ -44,6 +50,9 @@ export function createRuntime() {
 			// The gates and the boards: each mesh follows its collider, which the course moves.
 			dressCutouts( { cutouts: COURSE.stands.flatMap( ( s ) => s.cutouts ), colliders, meshOf: ( id ) => blocks.group.getObjectByName( id ) } );
 			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets ] ) );
+			// The goods of the shelf stand: a crawling body pushes them out of its bay.
+			products = createProducts( { colliders, rng: mulberry32( 17 ) } );
+			view = createProductsView( { scene, products } );
 			moving = colliders.filter( ( c ) => ids.has( c.id ) ).map( ( c ) => ( { c, mesh: blocks.group.getObjectByName( c.id ) } ) );
 
 		},
@@ -52,17 +61,24 @@ export function createRuntime() {
 
 			you = y;
 			course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: you.id, send: ( pos ) => you.mover.teleport( pos, you.mover.state.yaw ) } );
-			return { course };
+			// A stand done wrong puts its guard back on his round.
+			bus.on( 'standFailed', () => life?.reset() );
+			return { course, products };
 
 		},
 
-		edges( e ) { if ( e.skip ) course.skip(); },
+		life( l ) { life = l; },
 
-		newRound() { course.reset(); },
+		edges( e ) { if ( e.skip ) course.skip(); if ( e.wipe ) course.note( 'wipe' ); },
+
+		newRound() { course.reset(); products.reset(); view.update( true ); },
 
 		update( dt, live, t ) {
 
 			if ( live && you.alive ) course.update( you.mover.state, t );
+			shoveBy( products, you.mover.state, rng );
+			products.step( dt, rng );
+			view.update();
 			for ( const { c, mesh } of moving ) {
 
 				const d = c.center.y - mesh.position.y;

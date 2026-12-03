@@ -166,6 +166,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'standChanged', ( e ) => { const s = q( '.stand' ); s.style.display = ''; s.style.borderLeft = '4px solid #ffe36a'; s.children[ 0 ].textContent = `Stand ${ e.index + 1 } of ${ e.total }`; s.children[ 2 ].textContent = e.title; s.children[ 3 ].textContent = e.text; } ),
 		bus.on( 'standCleared', ( e ) => { const s = q( '.stand' ); s.style.borderLeft = '4px solid #6ad36a'; s.children[ 3 ].textContent = e.skipped ? 'Skipped. The gate is open.' : `Done in ${ e.seconds.toFixed( 1 ) } s. The gate is open.`; line( e.skipped ? `${ e.title }: skipped` : `${ e.title }: done in ${ e.seconds.toFixed( 1 ) } s`, 'good' ); } ),
 		bus.on( 'standFailed', ( e ) => line( e.text ) ),
+		bus.on( 'standHint', ( e ) => line( e.text ) ),
 		bus.on( 'targetDown', ( e ) => line( e.left ? `Board down. ${ e.left } left` : 'All boards down', 'good' ) ),
 		bus.on( 'courseFinished', ( e ) => { const s = q( '.stand' ); s.children[ 2 ].textContent = 'Course done'; s.children[ 3 ].textContent = `${ Math.floor( e.seconds / 60 ) } min ${ Math.round( e.seconds % 60 ) } s. N starts it again.`; } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
