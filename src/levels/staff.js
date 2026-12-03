@@ -41,8 +41,10 @@ const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
  * @param {Array<{ id, name, spawn, route }>} o.crew   the level's staff (site zones.staff)
  * @param {( o: { id, name, spawn } ) => object} o.makeBody  a full body on the bus and in the world (players.js)
  * @param {object[]} o.players  the combatants (main.js players)
+ * @param {( o: { id, model, height, player } ) => object|null} [o.makeLook]  the body a member with a `model` is drawn as
+ *        (game/villager.js createVillagerBody). With one, his mannequin is hidden and only poses for the hit capsules.
  */
-export function createStaff( { bus, world, rules, players, crew, makeBody, rng, scene = null, params = {} } ) {
+export function createStaff( { bus, world, rules, players, crew, makeBody, makeLook = null, rng, scene = null, params = {} } ) {
 
 	const P = { ...STAFF_DEFAULTS, ...params, brain: { ...STAFF_DEFAULTS.brain, ...params.brain } };
 	const lastShot = new Map();
@@ -52,9 +54,12 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 
 		const player = makeBody( { id: c.id, name: c.name, spawn: c.spawn } );
 		if ( player.mannequin.marker ) player.mannequin.marker.visible = false;
+		// Drawn as a person of the shop, as the village's mayor is (game/splat.js): the whole mannequin is hidden.
+		const look = c.model && makeLook ? makeLook( { id: c.id, model: c.model, height: c.height, player } ) : null;
+		if ( look ) player.mannequin.root.visible = false;
 		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
-		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: player.mannequin.root } ) : null;
-		return { id: c.id, name: c.name, player, brain, mark, level: 'unaware', target: null };
+		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: look ? look.root : player.mannequin.root } ) : null;
+		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null };
 
 	} );
 	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
@@ -118,6 +123,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, bodyYaw: p.bodyYaw, alive: true } );
 				p.mannequin.eyeWorld( p.eye );
 				world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
+				if ( m.look ) { m.look.mood( m.brain.state.mode ); m.look.update( dt, ms, p.aim.yaw ); }
 				for ( const e of o.events ?? [] ) {
 
 					bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: m.target?.id ?? null, ...e } );
@@ -192,11 +198,11 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, rng, 
 		reset() {
 
 			lastShot.clear(); sounds = [];
-			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.target = null; tell( m, 'unaware' ); }
+			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.look?.reset(); m.target = null; tell( m, 'unaware' ); }
 
 		},
 
-		dispose() { offs.forEach( ( o ) => o() ); },
+		dispose() { offs.forEach( ( o ) => o() ); for ( const m of members ) m.look?.dispose(); },
 
 	};
 

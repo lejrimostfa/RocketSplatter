@@ -161,6 +161,8 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 			carriage.look();
 
 		},
+		/** The mood, for a body whose brain does not speak on adultNoticed (levels/staff.js). */
+		mood( m ) { mood = m; },
 		reset() { mood = 'patrol'; carriage.reset(); },
 		dispose() { off?.(); mixer.stopAllAction(); root.removeFromParent(); },
 	};

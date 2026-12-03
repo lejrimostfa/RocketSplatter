@@ -27,6 +27,8 @@ import { createAudio } from '../audio/index.js';
 import { buildColliders, groundAt, SPAWNS, siteNav, siteZones, useSite, FIELD } from './field.js';
 import { levelFor } from '../levels/registry.js';
 import { createLife } from '../levels/life.js';
+import { loadLifeModels } from '../levels/lifeModels.js';
+import { createVillagerBody } from './villager.js';
 import { createGround } from './ground.js';
 import { createGrass } from './grass.js';
 import { createPuddleRipples } from './puddleRipples.js';
@@ -154,7 +156,18 @@ export async function play( mode, prepared ) {
 	// "Space: vault" on the HUD while a vaultable cover is in reach ahead.
 	const vaultHint = createVaultHint( { bus, world, colliders, playerId: you.id } );
 	// What lives in a living level (levels/life.js, site zones): staff who catch shooters, civilians who flee.
-	const life = createLife( { bus, world, rules, players, zones: siteZones(), scene, rng: mulberry32( 91 ), makeBody: ( o ) => {
+	// Its people are drawn with the Meshy bodies its zones name (levels/lifeModels.js). Paint on a staff
+	// member lands on the person he is drawn as, not on his hidden mannequin, as on the village's mayor.
+	const lifeModels = await loadLifeModels( siteZones() );
+	const makeLook = ( { id, model, height, player } ) => {
+
+		if ( ! lifeModels[ model ] ) return null;
+		const look = createVillagerBody( { scene, bus, adultId: id, gltf: lifeModels[ model ], height, painter } );
+		if ( look.paint ) marks.addPlayer( id, { mannequin: look.paint, layer: look.layer, mover: player.mover } );
+		return look;
+
+	};
+	const life = createLife( { bus, world, rules, players, zones: siteZones(), scene, rng: mulberry32( 91 ), models: lifeModels, makeLook, makeBody: ( o ) => {
 
 		const a = createPlayer( { ...o, team: 'staff', local: false, scene, painter, bus, world, seed: 20, body, skin } );
 		marks.addPlayer( a.id, a );

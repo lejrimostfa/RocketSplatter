@@ -1,6 +1,6 @@
 // What lives in a living level besides the fighters: its staff
 // (levels/staff.js) and its civilians (levels/crowd.js, drawn by
-// crowdView.js), from the site's zones. main.js makes one and calls it
+// crowdBodies.js as people, or by crowdView.js as blocks), from the site's zones. main.js makes one and calls it
 // each frame, so the levels add life without new branches in main.js.
 //   civilians  one hit capsule each in the world, so a ball can break on
 //              them. A ball that breaks on one costs its shooter a point
@@ -12,6 +12,7 @@
 import { createStaff } from './staff.js';
 import { createCrowd } from './crowd.js';
 import { createCrowdView } from './crowdView.js';
+import { createCrowdBodies } from './crowdBodies.js';
 
 const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
 
@@ -19,13 +20,17 @@ const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
  * @param {object} o
  * @param {object} o.zones  site zones: staff (crew), crowd ({ count, exits })
  * @param {( o: object ) => object} o.makeBody  a full body for a staff member
+ * @param {( o: object ) => object|null} [o.makeLook]  the person a staff member is drawn as (levels/staff.js)
+ * @param {Record<string, object>} [o.models]  the loaded bodies by id (levels/lifeModels.js). The crowd is drawn
+ *        with those its zone names; with none of them loaded it is drawn as block people (crowdView.js).
  */
-export function createLife( { bus, world, rules, players, zones, scene, makeBody, rng } ) {
+export function createLife( { bus, world, rules, players, zones, scene, makeBody, makeLook = null, models = {}, rng } ) {
 
-	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, rng, scene, params: zones.staffParams } ) : null;
+	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, makeLook, rng, scene, params: zones.staffParams } ) : null;
 	const graph = world.nav?.graph;
 	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, exits: zones.crowd.exits, count: zones.crowd.count, rng, standable: world.nav.standable, prefix: zones.crowd.kind ?? 'civ' } ) : null;
-	const view = crowd && scene ? createCrowdView( { scene, crowd } ) : null;
+	const gltfs = ( zones.crowd?.models ?? [] ).map( ( id ) => [ id, models[ id ] ] ).filter( ( [ , g ] ) => g );
+	const view = ! crowd || ! scene ? null : gltfs.length ? createCrowdBodies( { scene, crowd, gltfs } ) : createCrowdView( { scene, crowd } );
 	// One capsule per civilian, moved in place each frame.
 	const caps = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, [ { part: 'torso', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 0 }, r: CAP.r, surface: 'fabric' } ] ] ) );
 	let live = false;

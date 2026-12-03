@@ -194,6 +194,15 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - The supermarket's runtime wires it: no change to `main.js`. Bus: `propBroken { colliderId, point, kind: 'products', count }`.
 - Not done: fallen packs are not colliders (a body walks through them) and do not take paint; no sound of falling goods.
 
+### The people as people (user, 2026-12-03)
+
+- The supermarket's people are drawn with the Meshy bodies made for the village (`public/characters`). No new asset.
+- Staff (`site.js` `model`): the security guard is `policeman`, the floor manager `mayor`, the clerk `clerk`. Each is a `createVillagerBody` over his hidden mannequin, as the village's mayor: the mannequin still gives the hit capsules, paint lands on the person (`staff.js` `makeLook`, `main.js`).
+- Shoppers (`site.js` `crowd.models`): seven bodies for the 30 (`shopper`, `socialite`, `oldman`, `neighbour`, `jogger`, `kid`, `postman`), drawn by `crowdBodies.js`. Walk and Run follow the real speed. At a pause the shopper picks, the lady phones. A hit tints the body. With no model loaded the block people of `crowdView.js` come back.
+- `levels/lifeModels.js` loads what the zones name. A level without `model` or `models` loads nothing and looks as before (the training course's guards).
+- Cost, headless at 1280 x 720: 16.9 to 18.6 ms a frame, 197 to 219 draw calls, 0.96 to 1.23 M triangles.
+- Not done: no crouch clip, so a hiding shopper is lowered by scale. The blocks (shelves, tills, cars, ladders, goods) are still blocks.
+
 ## Routes: several ways from A to B (user, 2026-12-02)
 
 Every level must offer several ways between two points, of different kinds. Built so far (2026-12-02): the roof with its light, and the crawl bays. The rest is the design.

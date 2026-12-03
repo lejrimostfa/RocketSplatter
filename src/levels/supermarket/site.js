@@ -130,19 +130,20 @@ export const SPAWNS = {
 //   security  the front: along the tills and the entrance hall
 //   manager   the cross aisle, then down the east lane and along the back
 //   clerk     the back aisle, then up the lane behind the freezers
+// model: the Meshy body each is drawn as (public/characters, levels/lifeModels.js).
 const stop = ( x, z, wait, face ) => ( { x, z, wait, face } );
 const E = - Math.PI / 2, W = Math.PI / 2, S = Math.PI, N = 0;
 const CREW = [
-	{ id: 'security', name: 'The security guard', route: [ stop( - 12, 10, 3, N ), stop( 12, 10, 3, N ), stop( 12, 16, 2, W ), stop( - 12, 16, 2, E ) ] },
-	{ id: 'manager', name: 'The floor manager', route: [ stop( - 14, - 2, 3, E ), stop( 10.4, - 2, 3, W ), stop( 10.4, - 15, 2, W ), stop( - 14, - 15, 2, E ) ] },
-	{ id: 'clerk', name: 'The clerk', route: [ stop( - 5, - 14, 4, S ), stop( 6, - 15, 3, S ), stop( 14.5, - 8, 3, S ), stop( 14.5, 8, 3, N ) ] },
+	{ id: 'security', name: 'The security guard', model: 'policeman', height: 1.80, route: [ stop( - 12, 10, 3, N ), stop( 12, 10, 3, N ), stop( 12, 16, 2, W ), stop( - 12, 16, 2, E ) ] },
+	{ id: 'manager', name: 'The floor manager', model: 'mayor', height: 1.76, route: [ stop( - 14, - 2, 3, E ), stop( 10.4, - 2, 3, W ), stop( 10.4, - 15, 2, W ), stop( - 14, - 15, 2, E ) ] },
+	{ id: 'clerk', name: 'The clerk', model: 'clerk', height: 1.74, route: [ stop( - 5, - 14, 4, S ), stop( 6, - 15, 3, S ), stop( 14.5, - 8, 3, S ), stop( 14.5, 8, 3, N ) ] },
 ].map( ( c ) => ( { ...c, spawn: { x: c.route[ 0 ].x, z: c.route[ 0 ].z, yaw: c.route[ 0 ].face } } ) );
 
 // Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
 export const ZONES = {
 	staff: CREW,
 	// Shoppers (levels/crowd.js): they run out to the car park by the entrance, or to the yard by the storage's door.
-	crowd: { count: 30, kind: 'shopper', exits: [ { x: OUT.entrance, z: 23.8 }, { x: OUT.storage, z: - 23.8 } ] },
+	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ], exits: [ { x: OUT.entrance, z: 23.8 }, { x: OUT.storage, z: - 23.8 } ] },
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },
