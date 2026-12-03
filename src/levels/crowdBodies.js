@@ -5,7 +5,8 @@
 //   walking, running  Walk and Run, mixed by his real speed
 //   a pause           the body's own standing gesture if it has one (a shopper
 //                     picks a product, the lady phones), else Idle
-//   hiding            crouched: the body is lowered by scale (no crouch clip yet)
+//   hiding            crouched: its Crouch clip (the library's crouched idle, retargeted:
+//                     assets/generated/npc_export.py). A body without one is lowered by scale
 //   out               not drawn, not animated
 // A ball that broke on one tints him toward the paint: he has no paint layer.
 // Event bus: none. levels/life.js updates it after the crowd.
@@ -33,8 +34,9 @@ export function createCrowdBodies( { scene, crowd, gltfs } ) {
 		const body = createFolkBody( { scene, gltf, height: ( HEIGHT[ id ] ?? 1.7 ) * ( 0.96 + 0.08 * a.look ) } );
 		let skin = null;
 		body.root.traverse( ( m ) => { if ( m.isSkinnedMesh ) skin = m; } );
-		const stand = gltf.animations.some( ( c ) => c.name === GESTURE[ id ] ) ? GESTURE[ id ] : 'Idle';
-		return { body, skin, stand, x: a.x, z: a.z, speed: 0, hits: 0, own: null, pos: { x: a.x, y: 0, z: a.z } };
+		const has = ( n ) => gltf.animations.some( ( c ) => c.name === n );
+		const stand = has( GESTURE[ id ] ) ? GESTURE[ id ] : 'Idle';
+		return { body, skin, stand, crouch: has( 'Crouch' ), x: a.x, z: a.z, speed: 0, hits: 0, own: null, pos: { x: a.x, y: 0, z: a.z } };
 
 	} );
 
@@ -51,8 +53,9 @@ export function createCrowdBodies( { scene, crowd, gltfs } ) {
 				const v = dt > 0 ? Math.hypot( a.x - p.x, a.z - p.z ) / dt : 0;
 				p.speed += ( Math.min( v, 6 ) - p.speed ) * ( 1 - Math.exp( - dt / 0.15 ) );
 				p.x = p.pos.x = a.x; p.z = p.pos.z = a.z;
-				p.body.update( dt, p.pos, a.yaw, a.wait > 0 && a.state === 'wander' ? p.stand : 'Idle', p.speed );
-				p.body.root.scale.y = 1 - SQUAT * a.crouch;
+				const low = p.crouch && a.crouch > 0.3;
+				p.body.update( dt, p.pos, a.yaw, low ? 'Crouch' : a.wait > 0 && a.state === 'wander' ? p.stand : 'Idle', p.speed );
+				p.body.root.scale.y = p.crouch ? 1 : 1 - SQUAT * a.crouch;
 				if ( a.hits !== p.hits && a.paint != null && p.skin ) {
 
 					// His own material from the first ball on: the bodies of one model share theirs.

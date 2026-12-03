@@ -201,7 +201,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - Shoppers (`site.js` `crowd.models`): seven bodies for the 30 (`shopper`, `socialite`, `oldman`, `neighbour`, `jogger`, `kid`, `postman`), drawn by `crowdBodies.js`. Walk and Run follow the real speed. At a pause the shopper picks, the lady phones. A hit tints the body. With no model loaded the block people of `crowdView.js` come back.
 - `levels/lifeModels.js` loads what the zones name. A level without `model` or `models` loads nothing and looks as before (the training course's guards).
 - Cost, headless at 1280 x 720: 16.9 to 18.6 ms a frame, 197 to 219 draw calls, 0.96 to 1.23 M triangles.
-- Not done: no crouch clip, so a hiding shopper is lowered by scale. The blocks (shelves, tills, cars, ladders, goods) are still blocks.
+- A hiding shopper crouches: each of the seven bodies has a `Crouch` clip, the library's `Crouch_Idle_Loop` (UAL1) retargeted on its Meshy rig by `assets/generated/npc_export.py` (free; run with `NPC_ASSETS` set to the checkout's `assets/generated`). Squeeze check, share of crushed edges: 0.6 to 1.7 % in the crouch against 0.1 to 0.2 % in the walk, looked at in the game on each body. A body without the clip is still lowered by scale.
 
 ### The blocks dressed in code (user, 2026-12-03)
 

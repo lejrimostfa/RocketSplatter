@@ -3,7 +3,8 @@
 # Humans: the skinned body from the Meshy animate (or rig) GLB, Walk and Run
 # free with the Meshy rig, a procedural Idle built from the bind pose
 # (bp_idle, the skill's advice over UAL idles on Meshy rigs), and the Meshy
-# library clips of NPCS below, renamed. The dog: Walk and Run from its
+# library clips of NPCS below, renamed, and Crouch, the library's crouched
+# idle retargeted (retarget.py). The dog: Walk and Run from its
 # quadruped rig, Idle a still stance from the walk, Call a bark (head bobs).
 # Output: <name>/export/<name>.glb, copied to public/characters by hand.
 import os, sys, glob, json, math
@@ -15,7 +16,10 @@ for mod in ("bp_weights", "bp_idle"):
     exec(open(f"tools/assetgen/{mod}.py").read())
 exec(open(".claude/skills/blender-character-animation/scripts/retarget.py").read())
 
-G = "/Users/mostfa/RocketSplatter/assets/generated"
+G = os.environ.get("NPC_ASSETS", "/Users/mostfa/RocketSplatter/assets/generated")  # a worktree sets NPC_ASSETS to its own copy
+# A hiding shopper crouches (levels/crowdBodies.js): the library's crouched idle, retargeted on each Meshy rig. Free.
+UAL1 = "packs/quaternius/universal-animation-library/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
+CROUCH = "Crouch_Idle_Loop"
 # name: [(game clip, substring of the Meshy action name)], in the order of the library ids asked.
 NPCS = {
     "neighbour": [("Garden", "Crouch_Pick"), ("Call", "Wave_for_Help")],
@@ -161,6 +165,12 @@ def export_one(name):
             clips[game] = act
         if name == "oldman":
             align_hips(clips["Call"], clips["Sit"])
+        ual = import_model(UAL1)
+        clips["Crouch"] = retarget(ual, CROUCH, m, name=f"{name}_Crouch")
+        m["clips"] = clips
+        print("DEFORM", name, json.dumps({k: [round(float(x), 3) for x in v] for k, v in deformation_report(m, ["Walk", "Crouch"]).items()}))
+        for o in ual["objects"]:
+            bpy.data.objects.remove(o, do_unlink=True)
     m["clips"] = clips
     fix_materials(m)
     smooth_shading(m)
