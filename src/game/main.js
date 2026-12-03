@@ -606,8 +606,10 @@ export async function play( mode, prepared ) {
 
 	// Every shader is compiled before the curtain lifts, by real frames: the level's own warm-up, then one
 	// frame with the frustum culling off. renderer.compileAsync is not used: it builds pipelines without
-	// the post's outputs, which no frame uses, and the first real frame then waited behind them (30 s of
-	// a 40 s load, on every level).
+	// the post's outputs, which no frame uses (0.4 to 2.7 s a level, 18 to 81 pipelines).
+	// The long part of a load is not here: the GPU compiles each pipeline at its first draw, and the first
+	// load after a change of shaders pays it in full (about 100 s in the temple, 25 s once the browser has
+	// cached them).
 	await step( `Compiling shaders (${ stage.backend })` );
 	await run.warm?.( camera, { query, step, scene, post } );
 	await step( 'First frame' );
