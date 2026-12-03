@@ -19,7 +19,9 @@ import { createProducts, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
 import { mulberry32 } from '../../sim/rng.js';
 
-const FLOOR = { family: 'stone', mode: 'concrete', intent: 'smooth grey concrete of a training yard', color: '#a9a7a1', color2: '#989690', color3: '#b8b6b0', color4: '#8c8a85', bubbles: 0.1, aggregate: 0.3, formwork: 0, polish: 0.2, roughness: 0.7 };
+// aggregate 0: Infinitex draws the worn patches from a noise it fades with distance, under a threshold.
+// So they stop at a line about 5 m ahead on a long flat floor.
+const FLOOR = { family: 'stone', mode: 'concrete', intent: 'smooth grey concrete of a training yard', color: '#a9a7a1', color2: '#989690', color3: '#b8b6b0', color4: '#8c8a85', bubbles: 0.1, aggregate: 0, formwork: 0, polish: 0.2, roughness: 0.7 };
 const SINK = 9; // m/s a gate or a board goes down, and comes back
 
 export function createRuntime() {
