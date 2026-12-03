@@ -60,13 +60,15 @@
 //   playerPushed      { playerId, velocity, byId, t }            a bounce ball throws the body
 //   gravityChanged    { playerId, inverted, seconds, t }         a gravity ball inverts a body's gravity for a while.
 //                     A second one turns it back at once
-//   elementSelected   { playerId, element, stock }               the ball the next shot fires: an element, or null
+//   ballsChanged      { playerId, next, total, stack }            the balls a body carries (elements): next kind or null, stack: [ { kind, balls } ] top first
 //                     for the plain ball. stock: { frost, magma, bounce }, the special balls left
 //   groundEffectStarted { id, kind, point, radius, until, t }    a patch of ice, magma or bounce on a floor
 //   groundEffectEnded { id, reason: 'time' | 'steam' | 'covered' | 'reset' }
 //   steamRaised       { point, radius, t }                       magma met ice: both are gone
 //   groundBurn        { playerId, seconds }                      time just spent standing in magma
 //   bouncePad         { playerId, point, speed }                 a body stepped on a bounce patch: up at speed m/s
+//   reservoirSpawned  { spotId, kind, balls, pos, t }            a ball reservoir appears on its spot
+//   reservoirTaken    { spotId, playerId, kind, balls, pos, t }  a body walked over a reservoir and took it
 
 export function createBus() {
 

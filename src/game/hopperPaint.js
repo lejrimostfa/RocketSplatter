@@ -44,6 +44,8 @@ export function createHopperPaint( { seed = 1, paints = PAINTS } = {} ) {
 			return last;
 
 		},
+		/** Every ball in the hopper takes one colour (the elements mode: the reservoir being fired). */
+		recolor( color ) { for ( const id of byId.keys() ) byId.set( id, color ); pod = last = color; },
 		/** Colour of the last ball that left. */
 		get last() { return last; },
 		colorOf: ( id ) => byId.get( id ) ?? pod,

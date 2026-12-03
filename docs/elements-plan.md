@@ -1,6 +1,6 @@
 # Elements mode: plan
 
-Status: 2026-12-02. Step 1 done: `?elements` (key 6), in the temple.
+Status: 2026-12-03. Step 1 done, and the reservoirs of step 2: `?elements` (key 6), in the temple.
 
 ## Goal
 
@@ -11,7 +11,10 @@ A creative deathmatch. Balls are limited, found in chests or taken from fallen p
 - No health bar. A player is out when 20 % of his body is painted. The HUD draws his body with the painted cells: one figure in outline, arms out, in a circle and a square. It shows for 3 s after each hit, not all the time.
 - One ball paints about 5 % of the body. A hit on paint already there still counts 2 %. A mask hit counts 12 %.
 - A dead player comes back at a spawn point.
-- A marker fires plain pink paint. Special balls are rare: two of each per life for now, armed with 1, 2, 3 (the same key again goes back to paint). The HUD shows the colour of the next shot by the aim dot, and the stock.
+- Balls are limited and nobody reloads. Reservoirs glow at eleven spots of the temple (`game/templeSpots.js`), one of them up the gallery's ramp. A body that walks over one takes it. Seven in ten hold 30 balls of plain pink paint, the others 5 frost, magma or bounce balls or 3 gravity balls. A taken spot fills again after 15 s, with a new draw (`sim/reservoirs.js`).
+- Reservoirs stack on the body, six at most (`sim/ballStack.js`): the last one taken is fired first, the one under it comes back when it is empty. Two of the same kind in a row merge. A body comes in with 30 plain balls.
+- No key chooses a ball. The HUD shows, bottom centre, how many balls are left of the colour being fired, in that colour, then the reservoirs waiting. The balls in the hopper take that colour and the hopper glows with it, on rivals too.
+- A rival with nothing left walks to the nearest reservoir.
 - Water washes the shins and puts a fire out.
 
 ## Elements
@@ -30,13 +33,13 @@ Planned next: glue (yellow: no jump, a wall becomes climbable), ink (black: mark
 ## Steps
 
 1. Done. Three elements, the painted body, the floor patches, the HUD, in the temple. Code: `sim/elements.js`, `sim/bodyPaint.js`, `sim/rulesPaint.js`, `sim/groundEffects.js`, `game/elementGround.js`, `game/elementBursts.js`, `game/elementHud.js`, `game/bodyChart.js`, `levels/runtime/elements.js`.
-2. Limited balls: a stock per colour, chests, loot on fallen players, a weak plain ball that refills.
+2. Partly done: limited balls from reservoirs in the level. Left: loot on fallen players.
 3. Spawn points to capture (stand 5 s on one, alone), one point per held spawn and per second, a base per team that cannot be taken, the live map. Two teams of three.
 4. A level with several floors, and bots that route between floors.
 
 ## Not done yet in step 1
 
-- Plain paint is not limited: the usual hopper and pods. Special balls only come back at a respawn.
+- A fallen player does not drop his reservoirs. Rivals do not go for a reservoir before they are empty, and do not choose a colour.
 - One player against two rivals, not three against three.
 - The rivals do not avoid magma or ice. They change ball at random.
 - Frost on water gives ice to slip on, not a raised bridge.

@@ -3,7 +3,7 @@
 // the HUD (game/elementHud.js) and the picture, so a colour means the same
 // thing everywhere. Plain data, no three.js. Event bus: none.
 //
-//   key          1, 2, 3, 4: the key that selects it
+//   key          1, 2, 3, 4: its rank (no key selects a ball: they come from reservoirs, sim/reservoirs.js)
 //   color        the ball, its splat and its HUD chip
 //   ground       the surface its patch gives the floor (core/surfaces.js)
 //   groundRadius m, the patch a ball leaves on a floor
@@ -18,10 +18,12 @@ export const ELEMENTS = {
 	gravity: { key: 4, name: 'Gravity', color: 0x9a5cff, ground: null, groundRadius: 1.3, groundLife: 20, splat: 1.7 },
 };
 
-// The plain ball: paint and nothing else. It is what a marker fires unless a special ball is armed.
+// The plain ball: paint and nothing else. Most reservoirs hold it.
 export const PLAIN = { kind: 'paint', name: 'Paint', color: 0xff3fa4 };
-// Special balls a player carries when he comes in. They are rare: each one is a choice.
-export const START_STOCK = { frost: 2, magma: 2, bounce: 2, gravity: 2 };
+/** The colour of a ball of this kind ( 'paint' or an element ). */
+export const ballColor = ( kind ) => ELEMENTS[ kind ]?.color ?? PLAIN.color;
+/** Its name on the HUD. */
+export const ballName = ( kind ) => ELEMENTS[ kind ]?.name ?? PLAIN.name;
 
 export const ELEMENT_KINDS = Object.keys( ELEMENTS );
 export const isElement = ( kind ) => kind in ELEMENTS;

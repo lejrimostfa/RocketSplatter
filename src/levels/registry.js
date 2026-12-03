@@ -49,7 +49,7 @@ export const LEVELS = [
 	{ id: 'village', site: 'village', building: 'Building the street', beyond: 'village', outdoor: true, nets: false, rivals: 0, stature: 'child', keys: [ [ 'B', 'paint or soap' ] ], runtime: () => import( './runtime/village.js' ) },
 	{ id: 'temple', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], runtime: () => import( './runtime/temple.js' ) },
 	{ id: 'supermarket', site: 'supermarket', building: 'Building the supermarket', beyond: null, outdoor: false, nets: false, rivals: 2, teams: 'ffa', rules: { scoring: 'points', roundTime: 300 }, extraSteps: [ 'Warming the shop' ], runtime: () => import( './runtime/supermarket.js' ) },
-	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, keys: [ [ '1 2 3 4', 'arm a frost, magma, bounce or gravity ball. Again: back to paint' ] ], runtime: () => import( './runtime/elements.js' ) },
+	{ id: 'elements', site: 'temple', building: 'Building the temple', beyond: null, outdoor: false, nets: false, rivals: 2, ballLook: 'temple', extraSteps: [ 'Lighting the temple' ], paints: [ 0xff3fa4 ], pods: 0, rules: { scoring: 'points', damage: 'paint', roundTime: 300 }, runtime: () => import( './runtime/elements.js' ) },
 ];
 
 const DEFAULTS = { outdoor: true, nets: false, rivals: 0, stature: 'adult', history: false, ballLook: 'bodycam', extraSteps: [], keys: [] };
