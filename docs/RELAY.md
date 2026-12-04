@@ -1,0 +1,131 @@
+# RocketSplatter: relay document
+
+State on 2026-12-04, at commit `dba1114`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+
+## The project
+
+- First-person paintball in the browser. three r187 on WebGPU, WebGL2 fallback (`?webgl`).
+- Materials and room builders come from the sibling repo `../infinitex` (the user's own). The game imports it unmodified.
+- Public repo: https://github.com/lejrimostfa/RocketSplatter, branch `main`.
+- Live build: https://lejrimostfa.github.io/RocketSplatter/. `.github/workflows/pages.yml` rebuilds on every push to `main`, with infinitex at its `main`. So push infinitex first when a game commit needs new infinitex code.
+- Started 2026-11-28. 221 commits up to 2026-12-03.
+
+## Modes (title screen keys)
+
+| Key | URL | Mode | State |
+|---|---|---|---|
+| 1 | `/` | Outdoor match, 3 v 3 with bots | built, the first slice |
+| 2 | range | Target range | built |
+| 3 | `?village` | SPLAT!, stealth prank in a village street | built, played little |
+| 4 | `?temple` | Match in the Infinitex temple, full look | built |
+| 5 | `?supermarket` | Living level 1: free for all, staff, shoppers | built, first play test done |
+| 6 | `?elements` | Element balls, capture points, in the temple | steps 1 to 3 built |
+| 7 | `?training` | Training course, one stand per move | 15 stands |
+
+Other pages: `/proof.html` (paint persistence proof), `/field.html`.
+
+## What is done
+
+### Engine and feel
+- Paint: persistent surface-space layers over Infinitex, on rigid and deformable surfaces. Pigment mix, a new splat covers 75 %, plastic skin with a rim bead, oval splat from the impact angle, balls live 8 s.
+- Body: a Meshy paintballer, hands on the grips, reload ball by ball, a simulated hopper. Crouch, prone, slide, vault, speed vault, jump, ladders, lean as a sidestep, crawl under layers.
+- Movement rules: a body does not stand up under a hung block, a slide goes flat under a low passage, the axis never crosses a wall.
+- Bodies move less like machines: hips trail the aim, planted feet, damped springs (`mannequinFeet.js`, `villagerMotion.js`).
+- Bodycam look: lens and sensor (`lens.js`, `sensor.js`), GTAO, TRAA, motion blur, cascaded shadows, haze, sun shafts.
+- Sound: whizz, ricochets, materials, steps. Never heard by a person in game.
+- Loading: a paint ball tank in a worker. Pipelines are compiled in parallel (`parallelCompile.js`), shadow maps too. Cold loads 2 to 3 times shorter. `?serial` and `?serialshadows` give the old way.
+
+### SPLAT! (village)
+- A child prankster. Mission: paint 20 % of the mayor's car, then hide 60 s unseen.
+- Mayor and cop run the warden sentry automaton (`ai/warden.js`, 8 m, 74 degree cone, ? and !).
+- Ten Meshy villagers (`ai/folk.js`, `game/villageFolk.js`), four of them witnesses who call the adults.
+- Ditch, pipe, culvert, hedges, ladders, a 4x4 to crawl under.
+
+### Living levels (`docs/levels-plan.md`)
+- Steps 0 to 5 done: level registry (`src/levels/registry.js`), block kit, nav grid, points mode with respawn and cell, staff on the warden brain, a crowd of 30 shoppers, 4859 goods that fall.
+- Routes: roof and skylights, crawl bays in shelves, doors and windows, staff corridor, toilets, office, storage, outside (car park, yard, alleys), an air duct with ladders and grilles. Bots take the hidden routes (`ai/hiddenRoutes.js`).
+- Staff and shoppers wear Meshy bodies. A hiding shopper crouches. Blocks are dressed in code.
+- The first play test (2026-12-03) found freezes on the first look round. Fixed by shared block shaders and a warm frame.
+
+### Elements mode (`docs/elements-plan.md`)
+- Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
+- Balls come from reservoirs. A fallen body drops his.
+- Five capture points, two teams of three, a live map.
+
+### Training course
+- 15 stands in `src/levels/training/stands.js`, gates locked until done, K skips. Tested in `tests/levels/training.test.js`.
+- User rule: add a stand each time a move is added.
+
+### Media
+- Trailer v2 (`docs/captures/trailer.mp4`, scripts in `tools/trailer`). On hold until the game advances.
+- Captures in `docs/captures`, all labels in English.
+
+## Not verified
+
+- Play by a human with mouse and keyboard, except the supermarket and the training course (one session each).
+- Sound in game.
+- Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
+- The new body motion: never played by hand.
+- Frame time in a visible window. Most numbers come from headless Chrome.
+- WebGL2 fallback, other GPUs, other browsers.
+- Long matches, wet to dry over minutes.
+- Whether the match and village have first-look freezes like the supermarket had. Not measured.
+
+## What is left to do
+
+### Next, by the user
+1. Play test each mode and report: feel, sound, bot difficulty. Step 6 of the levels plan is mostly waiting on this.
+
+### Supermarket
+- Staff waiting at duct exits.
+- Bots past the first grille in the duct.
+- Staff hands still hold an invisible marker. Staff are not hit targets.
+- Crowd: no screams, no paint on a civilian.
+- Fallen goods are not colliders, take no paint, make no sound.
+- Truck, containers, walls are plain. A car is still one rounded box.
+
+### Living levels 2 to 6
+- High school, LA street, football pitch mid-match, yacht, mountain village. One per step, each with its twist. Each needs the warm step against first-look freezes.
+
+### Elements mode
+- Step 4: a level with several floors, bots that route between floors.
+- Planned balls: glue, ink, soap.
+- Rivals: pick reservoirs early, choose a colour, avoid magma and ice, know they are head down.
+- Frost on water gives ice, not a bridge. Balls do not bounce off a pad. The 8 m level in the halls is not drawn.
+
+### Training course
+- A fixed shooter over the trench, a lob over a wall, cutouts that rise by surprise, a medal time.
+
+### Temple
+- Marker and hands look dark there.
+
+### Other
+- Multiplayer: not started. The rules run from the bus alone, so it can come later.
+- Trailer: a new one once the game has advanced. Do not fix S09 or polish v2 meanwhile.
+- Meshy turn and stop clips for the characters (3 credits per clip per character): offered, not chosen.
+- `bevel.js` and `createAtlasBox` are unused, kept until the user says.
+- `tools/trailer/shoot.mjs` still points at the old Playwright Chromium path.
+- `.gitignore` has an uncommitted `.gstack/` line from another session.
+
+## How to work on it
+
+- Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (914 tests on 2026-12-03). Timing tests fail when the machine is loaded and pass alone.
+- Headless captures: use the system Chrome, `CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. The Playwright Chromium cache is gone.
+- Infinitex tests need `IX_CHROMIUM` set to the installed Chrome.
+- Compare two Infinitex versions: a git worktree of infinitex and `INFINITEX=../that-worktree`. Set `post.settings.autoExposure = false` and advance 8 s before capturing.
+- Load timing: `tools/perf/coldLoad.mjs` (a salt makes the GPU cache miss). Pipelines built in play: the count tool in `tools/perf`.
+- In `game.script()` mode the bots stand down, and the script must set `G.you.aim.yaw` itself.
+- A new level is a registry entry, a site and a runtime. Keep the registry's hook contract stable: other sessions use it.
+- Other sessions commit in the main folder. Never switch branch there. Add files by path.
+- A push with big Meshy assets once said "cannot lock ref" though it had landed. Check `git ls-remote` before retrying.
+
+## Paid assets: never delete
+
+- `assets/generated/` Meshy bodies: paintballer, mayor (38 credits), ten village folk (342 credits), socialite (46 credits), marker and gloves (60 credits), shopper, clerk, policeman and others. Raw outputs are committed.
+- `assets/generated/trailer`: three ElevenLabs music takes ($0.97) and six voice lines (194 credits).
+- An unused paid clip: Confident Strut.
+- In doubt, treat a file as paid and ask twice.
+
+## TLDR
+
+All seven modes run and are on GitHub Pages. The big gap is play by a human: most of it was checked by script. Next is the user's play test, then the supermarket leftovers and the second living level.
