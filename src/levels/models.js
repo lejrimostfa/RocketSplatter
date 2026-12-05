@@ -22,6 +22,17 @@ import { BLOCKS } from './kit.js';
 const PROFILE = { concrete: 'concrete', glass: 'glass', plastic: 'plastic', plywood: 'plywood' };
 const url = ( name ) => `${ import.meta.env?.BASE_URL ?? '/' }props/${ name }.glb`;
 
+/**
+ * The model a block is drawn as, or null. A static (a level's facade, its fence's posts) is no block's model,
+ * even when a block kind has its name: the fence's walls are blocks of kind `fence`, and the model `fence` is
+ * the posts of the whole lot. Taken for the walls' model, it was drawn four times, 24 m off, through the shop.
+ */
+export function modelOf( c, models, statics = [] ) {
+
+	return c.kind === 'block' && ! statics.includes( c.block ) ? models[ c.block ] ?? null : null;
+
+}
+
 /** Where a block's model stands: on the ground under the block, turned as it is. */
 export function modelPlace( c ) {
 
@@ -60,7 +71,7 @@ export function createBlockModels( { scene, painter, colliders, models, statics 
 	group.name = 'blockModels';
 	for ( const c of colliders ) {
 
-		const geo = c.kind === 'block' ? models[ c.block ] : null;
+		const geo = modelOf( c, models, statics );
 		if ( ! geo ) continue;
 		kinds.add( c.block );
 		const k = BLOCKS[ c.block ];

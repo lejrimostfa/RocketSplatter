@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { useSite, buildColliders } from '../../src/game/field.js';
-import { modelPlace } from '../../src/levels/models.js';
+import { modelPlace, modelOf } from '../../src/levels/models.js';
 
 useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
@@ -53,6 +53,21 @@ describe( 'outdoor models', () => {
 			expect( g.min[ 1 ], kind ).toBeGreaterThanOrEqual( under - 0.06 );
 
 		}
+
+	} );
+
+	it( 'draws a car, the truck and a container as their model, and never a wall of the fence as the lot\'s posts', () => {
+
+		const models = { car: 'CAR', truck: 'TRUCK', container: 'CONTAINER', facade: 'FACADE', fence: 'POSTS' }, statics = [ 'facade', 'fence' ];
+		const drawn = colliders.filter( ( c ) => modelOf( c, models, statics ) ), kinds = new Set( drawn.map( ( c ) => c.block ) );
+		expect( [ ...kinds ].sort() ).toEqual( [ 'car', 'container', 'truck' ] );
+		expect( drawn.filter( ( c ) => c.block === 'car' ).length ).toBe( colliders.filter( ( c ) => c.block === 'car' ).length );
+		// The four walls of the fence are blocks of kind `fence`: they keep their own box.
+		const walls = colliders.filter( ( c ) => c.block === 'fence' );
+		expect( walls ).toHaveLength( 4 );
+		for ( const c of walls ) expect( modelOf( c, models, statics ), c.id ).toBeNull();
+		// A model that did not load leaves its blocks to be drawn as boxes.
+		expect( modelOf( colliders.find( ( c ) => c.block === 'car' ), { truck: 'TRUCK' }, statics ) ).toBeNull();
 
 	} );
 
