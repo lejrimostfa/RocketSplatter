@@ -27,6 +27,7 @@ import { createAudio } from '../audio/index.js';
 import { buildColliders, groundAt, SPAWNS, siteNav, siteZones, useSite, FIELD } from './field.js';
 import { levelFor } from '../levels/registry.js';
 import { createLife } from '../levels/life.js';
+import { pickSpot, around } from './spawnPick.js';
 import { loadLifeModels } from '../levels/lifeModels.js';
 import { createVillagerBody } from './villager.js';
 import { createGround } from './ground.js';
@@ -231,13 +232,9 @@ export async function play( mode, prepared ) {
 		if ( p === you ) { you.bodyYaw = at.yaw; input.state.yaw = at.yaw; input.state.pitch = 0; bodycam.aim.reset(); }
 
 	};
-	const farthestSpawn = ( p ) => {
-
-		const others = players.filter( ( o ) => o !== p && o.alive ).map( ( o ) => o.mover.state.pos );
-		const room = ( s ) => Math.min( Infinity, ...others.map( ( o ) => Math.hypot( o.x - s.x, o.z - s.z ) ) );
-		return [ ...SPAWNS.home, ...SPAWNS.away ].reduce( ( a, b ) => ( room( b ) > room( a ) ? b : a ) );
-
-	};
+	// Never on somebody (game/spawnPick.js): a place is judged against every other body, up or down, and the staff.
+	const spawnRng = mulberry32( 77 ), everybody = ( p ) => [ ...players.filter( ( o ) => o !== p ), ...( life.staff?.members ?? [] ).map( ( m ) => m.player ) ].map( ( o ) => o.mover.state.pos );
+	const farthestSpawn = ( p ) => pickSpot( [ ...SPAWNS.home, ...SPAWNS.away ], everybody( p ), { rng: spawnRng, share: 0.8 } );
 	const cell = siteZones().cell, inCell = new Set();
 	bus.on( 'playerRespawned', ( e ) => { const p = byId[ e.playerId ]; if ( ! p ) return; p.alive = true; p.ammo.refill(); place( p, run.spawn?.( p ) ?? farthestSpawn( p ) ); } );
 	bus.on( 'playerJailed', ( e ) => {
@@ -245,11 +242,13 @@ export async function play( mode, prepared ) {
 		const p = byId[ e.playerId ];
 		if ( ! p || ! cell ) return;
 		p.ammo.cancel();
-		place( p, cell.inside[ inCell.size % cell.inside.length ] );
+		// The place in the cell with the most room from those already in it.
+		place( p, pickSpot( cell.inside, [ ...inCell ].map( ( id ) => byId[ id ].mover.state.pos ), { rng: spawnRng } ) );
 		inCell.add( p.id );
 
 	} );
-	bus.on( 'playerReleased', ( e ) => { const p = byId[ e.playerId ]; inCell.delete( e.playerId ); if ( p && cell ) place( p, cell.exit ); } );
+	// Out by the cell's door, or a step beside it when somebody stands there: two let out together do not come out on one spot.
+	bus.on( 'playerReleased', ( e ) => { const p = byId[ e.playerId ]; inCell.delete( e.playerId ); if ( p && cell ) place( p, pickSpot( around( cell.exit, { r: 1.1, ok: ( x, z ) => world.nav?.standable?.( x, z ) ?? true } ), everybody( p ).filter( ( o ) => Math.hypot( o.x - cell.exit.x, o.z - cell.exit.z ) < 3 ), { rng: () => 0 } ) ); } );
 	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out (level.pods). In SPLAT! they can be confiscated.
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: level.pods !== undefined ? { pods: level.pods } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):
