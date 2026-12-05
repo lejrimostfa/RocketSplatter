@@ -47,6 +47,8 @@
 //   adultNoticed      { adultId, name, type, ... }   what an inhabitant reports (splat.js, ai/warden.js)
 //   folkNoticed       { folkId, name, type, ... }    what the other people do: called, said (splat.js, ai/folk.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
+//   staffHit          { staffId, name, shooterId, bodyPart, seconds, points }   a ball stopped a staff member (levels/staff.js)
+//   goodsFell         { point, count, speed }      packs of a shelf struck the floor (levels/runtime/supermarket.js)
 //
 // Elements mode (sim/elements.js, sim/rulesPaint.js, sim/groundEffects.js). A ball's `kind` is an element there,
 // and paintballImpact on a player also carries segment (the bone of the hit capsule), along (0..1 from its

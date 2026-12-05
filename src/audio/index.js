@@ -14,6 +14,7 @@ export const AUDIO_EVENTS = [
 	'shotFired', 'paintballPassed', 'paintballImpact', 'footstep',
 	'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'coverTouched', 'postureChanged',
 	'markerEvent', 'playerEliminated', 'roundStarting', 'roundStarted', 'roundEnded',
+	'goodsFell', // packs of a shelf struck the floor (levels/runtime/supermarket.js)
 ];
 
 const v3 = ( v, d ) => ( v && Number.isFinite( v.x ) && Number.isFinite( v.y ) && Number.isFinite( v.z ) ? { x: v.x, y: v.y, z: v.z } : d );

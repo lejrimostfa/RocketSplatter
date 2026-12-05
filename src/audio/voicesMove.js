@@ -179,3 +179,20 @@ export function scrape( ac, dest, when, p, kit ) {
 	};
 
 }
+
+/** Packs of goods on a hard floor: p.count knocks over a quarter second, each a dull thud and a click of plastic or card. */
+export function clatter( ac, dest, when, p, kit ) {
+
+	let t = when, end = when;
+	for ( let i = 0; i < ( p.count || 1 ); i ++ ) {
+
+		const g = jitter( kit, 0.45, 1 );
+		end = Math.max( end, tone( ac, dest, t, { freq: jitter( kit, 150, 260 ), freqEnd: 110, sweep: 0.03, decay: 0.022, gain: 0.5 * g } ) );
+		end = Math.max( end, burst( ac, kit, dest, t, { type: 'bandpass', freq: jitter( kit, 1500, 3800 ), q: 1.6, decay: jitter( kit, 0.006, 0.014 ), gain: 0.6 * g } ) );
+		t += jitter( kit, 0.025, 0.07 );
+
+	}
+
+	return end;
+
+}

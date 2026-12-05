@@ -36,4 +36,5 @@ export const RECIPES = {
 	gear: move.gear,
 	slap: move.slap,
 	scrape: move.scrape,
+	clatter: move.clatter,
 };

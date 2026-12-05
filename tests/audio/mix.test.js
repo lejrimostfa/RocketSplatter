@@ -32,6 +32,7 @@ const EVENTS = {
 	roundStarting: { countdown: 3 },
 	roundStarted: { t: 0 },
 	roundEnded: { winner: 'red', reason: 'elimination', t: 60 },
+	goodsFell: { point: { x: 4, y: 0.1, z: - 6 }, count: 4, speed: 3.5 },
 };
 
 describe( 'voiceFor descriptors', () => {

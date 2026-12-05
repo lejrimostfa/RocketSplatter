@@ -23,6 +23,8 @@ const HELPERS = () => {
 	H.until = ( cond, max = 10, dt = 1 / 60 ) => { let t = 0; while ( t < max && ! cond() ) { g.advance( dt, dt ); t += dt; } return + t.toFixed( 2 ); };
 	H.cam = ( pos, target ) => g.spectate( pos, target );
 	H.steady = () => { g.post.settings.autoExposure = false; };
+	// The shoppers leave the picture: a scene about something else sends them out and keeps them there.
+	H.noCrowd = () => g.bus.on( 'matchClock', () => { for ( const a of g.crowd?.agents ?? [] ) a.state = 'out'; } );
 
 };
 
@@ -81,6 +83,61 @@ const SCENES = {
 		const after = await set( true );
 		await shot( '66-guard-hands-after.jpg' );
 		return { before, after };
+
+	} },
+
+	// Goods knocked off a shelf: they take the ball's paint, are heard, stop a ball once on the floor, and a body kicks them along.
+	goods: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game, P = g.products;
+			H.watch( 'goodsFell', 'propBroken' ); H.noCrowd();
+			g.bus.on( 'paintballImpact', ( e ) => { if ( e.playerId === 'goods' ) H.log.push( { n: 'ballOnPack', pack: e.segment, outcome: e.outcome } ); } );
+			g.start(); g.advance( 3.2 );
+			const c = g.colliders.filter( ( k ) => k.block === 'shelf' && k.half.z > 2 )[ 3 ], face = c.center.x + c.half.x;
+			H.place( g.you, face + 1.7, c.center.z, Math.PI / 2 );
+			// Three balls on the face, at three heights.
+			const spots = [ [ 0.9, - 0.5 ], [ 1.3, 0.1 ], [ 0.6, 0.6 ] ].map( ( [ y, z ] ) => ( { x: face, y, z: c.center.z + z } ) );
+			let i = 0, shots = 0;
+			g.bus.on( 'shotFired', ( e ) => { if ( e.shooterId === 'you' ) shots ++; } );
+			H.script( () => spots[ Math.min( i, 2 ) ], () => shots <= i && i < 3 );
+			for ( ; i < 3; i ++ ) { H.until( () => shots > i, 2 ); g.advance( 0.5 ); }
+			g.advance( 2.5 );
+			window.S = { c, face };
+			const fallen = P.fallen.length, painted = P.packs.filter( ( k ) => k.paint > 0 ).length;
+			// First person, looking at the packs on the floor.
+			H.script( () => ( { x: face + 0.5, y: 0.1, z: c.center.z } ) ); g.advance( 0.5 );
+			return { fallen, painted, tints: [ ...new Set( P.packs.filter( ( k ) => k.paint ).map( ( k ) => '#' + k.tint.toString( 16 ) ) ) ], clatters: H.log.filter( ( e ) => e.n === 'goodsFell' ).length, firstClatter: H.log.find( ( e ) => e.n === 'goodsFell' ) };
+
+		} );
+		await shot( '67-goods-fallen-painted.jpg' );
+		const b = await page.evaluate( () => {
+
+			const g = window.game, P = g.products, { c, face } = window.S;
+			// A ball on a pack that lies on the floor.
+			const k = P.fallen.reduce( ( a, q ) => ( Math.abs( q.x - face - 0.8 ) < Math.abs( a.x - face - 0.8 ) ? q : a ) ), was = { x: k.x, z: k.z };
+			const n0 = H.log.filter( ( e ) => e.n === 'ballOnPack' ).length;
+			H.script( () => ( { x: k.x, y: k.y, z: k.z } ), () => H.log.filter( ( e ) => e.n === 'ballOnPack' ).length === n0 );
+			const t = H.until( () => H.log.filter( ( e ) => e.n === 'ballOnPack' ).length > n0, 3 );
+			const struck = P.packs[ H.log.findLast( ( e ) => e.n === 'ballOnPack' )?.pack ];
+			g.advance( 2 );
+			const ball = { firedFor: t, struck: struck?.id ?? null, paint: struck?.paint, moved: struck ? + Math.hypot( struck.x - was.x, struck.z - was.z ).toFixed( 2 ) : null };
+			// Then the body walks through what lies there.
+			const before = P.fallen.map( ( q ) => [ q, q.x, q.z ] );
+			const y = g.you.mover.state.pos, near = P.fallen.reduce( ( a, q ) => ( Math.hypot( q.x - y.x, q.z - y.z ) < Math.hypot( a.x - y.x, a.z - y.z ) ? q : a ) ), goal = { x: near.x, y: 1.5, z: near.z };
+			H.script( () => ( Math.hypot( goal.x - y.x, goal.z - y.z ) > 0.3 ? goal : { x: face - 0.2, y: 1.5, z: goal.z } ), () => false, () => ( { moveZ: y.x > face + 0.6 ? 1 : 0 } ) );
+			g.advance( 1.6 );
+			H.script( () => ( { x: face, y: 1.2, z: c.center.z } ) );
+			g.advance( 2 );
+			const kicked = before.filter( ( [ q, x, z ] ) => Math.hypot( q.x - x, q.z - z ) > 0.05 ).length;
+			H.cam( [ face + 1.5, 1.5, c.center.z + 2.6 ], [ face + 0.6, 0.3, c.center.z ] );
+			g.advance( 1 / 60 );
+			return { ball, kicked, of: before.length, shapes: P.fallen.length, clatters: H.log.filter( ( e ) => e.n === 'goodsFell' ).length, err: window.errorCount };
+
+		} );
+		await shot( '68-goods-kicked-outside-view.jpg' );
+		return { ...a, ...b };
 
 	} },
 

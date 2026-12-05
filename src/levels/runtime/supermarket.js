@@ -7,8 +7,12 @@
 // Its site is
 // levels/supermarket/site.js; its staff and shoppers come through
 // levels/life.js. Hooks: see levels/registry.js.
-// Bus: listens to paintballImpact (a ball broke on a shelf) and emits
-// propBroken { colliderId, point, kind: 'products', count }.
+// The goods that fell are in the way (levels/productsFloor.js): a ball breaks
+// on one and paints it, a body that walks into them kicks them off, and
+// they are heard when they strike the floor.
+// Bus: listens to paintballImpact (a ball broke on a shelf, or on a pack on
+// the floor) and emits propBroken { colliderId, point, kind: 'products', count }
+// and goodsFell { point, count, speed } (packs struck the floor: audio/mixMove.js).
 
 import * as THREE from 'three/webgpu';
 import { float, vec3, abs, fract, max, mix, step, smoothstep } from 'three/tsl';
@@ -17,6 +21,7 @@ import { AISLES, BUILDING, CEILING } from '../supermarket/site.js';
 import { createBlocks } from '../blocks.js';
 import { createProducts, packRGB, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
+import { createGoodsFloor, GOODS } from '../productsFloor.js';
 import { mulberry32 } from '../../sim/rng.js';
 
 // Pale polished tiles, 60 cm, with grey joints.
@@ -24,13 +29,16 @@ const FLOOR = { family: 'stone', mode: 'concrete', intent: 'polished pale floor 
 const TILE = 0.6;
 // A pack that spills leaves a small splat of its colour on the floor.
 const SPILL = { speed: 30, scale: 0.45 };
+// The sound of packs on the floor: at most one event per `every` seconds.
+const CLATTER = { every: 0.07 };
 // The ceiling lights: what the strips look like, and the fill they stand for.
 const LAMPS = { color: 0xfff3e0, glow: 2.2, fill: 0.55, width: 0.25, length: 18 };
 
 export function createRuntime() {
 
 	const rng = mulberry32( 61 );
-	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null;
+	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null, floor = null, world = null, shapes = null, quiet = 0;
+	const walkers = []; // the staff and the shoppers, with where each stood a frame ago: they kick the goods too
 	const hex = ( k ) => packRGB( k ).reduce( ( n, v ) => n * 256 + Math.round( Math.min( 1, v ) * 255 ), 0 );
 
 	return {
@@ -68,17 +76,29 @@ export function createRuntime() {
 
 		},
 
-		players( { bus: b, marks: m, players } ) {
+		players( { bus: b, marks: m, players, world: w } ) {
 
-			marks = m; bodies = players; bus = b;
+			marks = m; bodies = players; bus = b; world = w;
+			floor = createGoodsFloor( { products } );
 			bus.on( 'paintballImpact', ( e ) => {
 
-				if ( e.outcome !== 'break' || ! e.colliderId ) return;
-				const fell = products.burst( e.colliderId, e.point, rng );
+				if ( e.outcome !== 'break' ) return;
+				// On a pack that lies on the floor: it takes the paint and is knocked away.
+				if ( e.playerId === GOODS ) { floor.hit( e.segment, e.color, e.velocity, rng ); return; }
+				if ( ! e.colliderId ) return;
+				const fell = products.burst( e.colliderId, e.point, rng, e.color );
 				if ( fell.length ) bus.emit( 'propBroken', { colliderId: e.colliderId, point: e.point, kind: 'products', count: fell.length } );
 
 			} );
 			return { products };
+
+		},
+
+		// The staff and the shoppers (levels/life.js): they kick what lies in their way, as the players do.
+		life( life ) {
+
+			for ( const m of life.staff?.members ?? [] ) walkers.push( { at: () => m.player.mover.state.pos, was: null, vel: { x: 0, z: 0 } } );
+			for ( const a of life.crowd?.agents ?? [] ) walkers.push( { at: () => ( a.state === 'out' ? null : a ), was: null, vel: { x: 0, z: 0 } } );
 
 		},
 
@@ -107,12 +127,35 @@ export function createRuntime() {
 
 			}
 
+			// Whoever walks into the goods on the floor kicks them along.
+			if ( products.fallen.length ) for ( const p of bodies ) { const s = p.mover.state; if ( s.mode === 'ground' ) floor.kick( s.pos, s.vel, rng ); }
+			for ( const k of walkers ) {
+
+				const at = k.at();
+				if ( at && k.was && dt > 0 && products.fallen.length ) { k.vel.x = ( at.x - k.was.x ) / dt; k.vel.z = ( at.z - k.was.z ) / dt; floor.kick( at, k.vel, rng ); }
+				k.was = at ? { x: at.x, z: at.z } : null;
+
+			}
+
 			for ( const k of products.step( dt, rng ) ) {
 
 				marks.stampImpact( { point: { x: k.x, y: 0, z: k.z }, normal: { x: 0, y: 1, z: 0 }, velocity: { x: k.vx, y: - 3, z: k.vz }, speed: SPILL.speed, outcome: 'break', colliderId: 'ground', surface: 'stone', color: hex( k ), seed: seed ++, scale: SPILL.scale } );
 
 			}
 
+			// Packs that struck the floor are heard: one event for the lot, where the hardest landed.
+			quiet -= dt;
+			if ( products.landed.length && quiet <= 0 ) {
+
+				const k = products.landed.reduce( ( a, b ) => ( b.struck > a.struck ? b : a ) );
+				bus.emit( 'goodsFell', { point: { x: k.x, y: 0.1, z: k.z }, count: products.landed.length, speed: k.struck } );
+				quiet = CLATTER.every;
+
+			}
+
+			// A ball breaks on what lies on the floor: the world has their shapes, set again when the set changes.
+			const caps = floor.shapes();
+			if ( caps !== shapes ) { shapes = caps; world.setPlayerShape( GOODS, caps.length ? caps : null ); }
 			view.update();
 
 		},

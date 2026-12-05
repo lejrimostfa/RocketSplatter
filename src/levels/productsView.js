@@ -7,6 +7,7 @@
 // round one shows its roundness in front of the shelf's face; the boards
 // under it are drawn by levels/dress.js. Once it falls it is drawn where it is.
 // Packs on a shelf are placed once; the frame only moves the ones that fell.
+// Paint on a pack (products.js `tint`, `paint`) shows as its colour drawn toward the ball's.
 // Event bus: none. The runtime calls update() after products.step().
 
 import * as THREE from 'three/webgpu';
@@ -81,7 +82,8 @@ export function createProductsView( { scene, products } ) {
 		return mesh;
 
 	} );
-	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), c2 = new THREE.Color();
+	const colour = ( k ) => meshes[ of[ k.id ] ].setColorAt( slot[ k.id ], c.setRGB( ...packRGB( k ) ).lerp( c2.set( k.tint ), k.paint ) );
 
 	const place = ( k ) => {
 
@@ -105,7 +107,7 @@ export function createProductsView( { scene, products } ) {
 	for ( const k of packs ) {
 
 		place( k );
-		meshes[ of[ k.id ] ].setColorAt( slot[ k.id ], c.setRGB( ...packRGB( k ) ) );
+		colour( k );
 
 	}
 
@@ -117,6 +119,14 @@ export function createProductsView( { scene, products } ) {
 
 		/** One frame: the packs that fell move. `all`: place every pack again (a new round). */
 		update( all = false ) {
+
+			if ( products.dirty.length ) {
+
+				for ( const k of products.dirty ) colour( k );
+				products.dirty.length = 0;
+				for ( const m of meshes ) if ( m.instanceColor ) m.instanceColor.needsUpdate = true;
+
+			}
 
 			if ( ! all && ! products.loose && ! moving ) return;
 			for ( const k of packs ) if ( all || k.state !== 'shelf' ) place( k );

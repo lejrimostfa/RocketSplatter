@@ -133,3 +133,13 @@ export function coverVoice( type, p, ctx ) {
 	return finish( type, PRIORITY.vault, layers, placed( ctx, { x: p.point.x, y: p.point.y + 1, z: p.point.z }, 0.26 * k, 1, 1.2, { reverb: 0.3 } ) );
 
 }
+
+// Goods of a shelf striking the floor: a clatter of plastic and card, one knock per pack up to six,
+// louder for a hard fall. Heard from where they land.
+export function goodsVoice( type, p, ctx ) {
+
+	if ( ! p.point ) return null;
+	const count = clamp( Math.round( p.count || 1 ), 1, 6 ), k = clamp( ( p.speed ?? 3 ) / 5, 0.25, 1 );
+	return finish( type, PRIORITY.vault, [ layer( 'clatter', 1, { count } ) ], placed( ctx, p.point, 0.34 * k * ( 0.7 + 0.05 * count ), 1.5, 1.1, { reverb: 0.35 } ) );
+
+}
