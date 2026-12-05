@@ -179,7 +179,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 
 ### Step 4 as built
 
-- `src/levels/crowd.js`, pure: civilians walk node to node on the nav graph, so never through a block. A shot within 20 m, a ball breaking within 6 m, or a frightened neighbour within 4 m (after 0.3 to 1 s) panics them. About two in three run to the exit farthest from the noise, down a distance map per exit; the others go down one distance map to every node beside a tall block, and crouch there. After 20 s of quiet the hidden stand up and the runners walk back in. Pushes keep them apart, with a step to the right so two who meet head on pass. 0.01 ms per update for 30.
+- `src/levels/crowd.js`, pure: civilians walk node to node on the nav graph, so never through a block. A shot within 20 m, a ball breaking within 6 m, or a frightened neighbour within 4 m (after 0.3 to 1 s) panics them. About two in three run to a refuge within 18 m of walking, away from the noise and not taken by another (since 2026-12-05: nobody leaves the level); the others go down one distance map to every node beside a tall block, and crouch there. After 20 s of quiet they all stand up and walk again. Pushes keep them apart, with a step to the right so two who meet head on pass. 0.01 ms per update for 30.
 - `src/levels/crowdView.js`: block people, a rounded body and a head, two instanced meshes. A hit tints the shirt toward the paint.
 - `src/levels/life.js`: staff and crowd from the site's zones, one call from `main.js`. Each civilian is one hit capsule in the world. A ball that breaks on one: `civilianHit`, a point off (`rules.penalize`), and every staff member searches for the shooter (`staff.alarm`).
 - The supermarket: 30 shoppers, the front door and an emergency exit at the back, east.
@@ -296,7 +296,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 - The player: everything.
 - Bots: open and flank routes at first (they never go prone or climb today). Later: crawl bays and ladders, as a route cost in the nav.
 - Staff: on foot only, never outside the shop and its corridor. They wait at a duct's exits when they saw the shooter go in (later).
-- Shoppers: the shop floor, and out by the doors to the car park, where they stay until calm.
+- Shoppers: the shop floor, and the car park when the refuge nearest is behind a car. They stay in sight until calm.
 
 ### Nav
 
