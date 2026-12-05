@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { createRules } from '../../src/sim/rules.js';
 import { createBus } from '../../src/core/bus.js';
-import { POINTS_DEFAULTS } from '../../src/sim/rulesPoints.js';
+import { POINTS_DEFAULTS, createPoints } from '../../src/sim/rulesPoints.js';
 
 let nextProj = 1;
 const EVENTS = [ 'hitAdjudicated', 'playerEliminated', 'roundEnded', 'scoreUpdated', 'playerRespawned', 'playerJailed', 'playerReleased', 'cellClock', 'respawnClock', 'matchClock' ];
@@ -109,6 +109,17 @@ describe( 'points mode', () => {
 		expect( rules.jail( 'a', 5 ) ).toBe( false );
 		expect( rules.isJailed( 'a' ) ).toBe( false );
 		expect( rules.scores() ).toEqual( {} );
+
+	} );
+
+	it( 'names a winner whose best score is below zero', () => {
+
+		const players = new Map( [ 'you', 'bot1', 'bot2' ].map( ( id ) => [ id, { id, alive: true } ] ) );
+		const pts = createPoints( { bus: { emit() {} }, cfg: {}, players } );
+		pts.penalty( 'you', 1 ); pts.penalty( 'bot1', 2 ); pts.penalty( 'bot2', 3 );
+		expect( pts.winner() ).toBe( 'you' );
+		pts.penalty( 'bot1', - 1 );
+		expect( pts.winner() ).toBe( 'draw' );
 
 	} );
 

@@ -112,7 +112,7 @@ export function createPoints( { bus, cfg, players } ) {
 		/** The player with the most points, or 'draw' when two share the top. */
 		winner() {
 
-			let best = - 1, win = 'draw';
+			let best = - Infinity, win = 'draw'; // scores go below zero (a civilian hit): the best may be negative
 			for ( const [ id, s ] of Object.entries( all() ) ) {
 
 				if ( s > best ) { best = s; win = id; } else if ( s === best ) win = 'draw';
