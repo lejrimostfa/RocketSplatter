@@ -1,6 +1,6 @@
 # RocketSplatter: relay document
 
-State on 2026-12-04, at commit `dba1114`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+State on 2026-12-05, at commit `b8b1f11`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
 
 ## The project
 
@@ -18,7 +18,7 @@ State on 2026-12-04, at commit `dba1114`. Read this first when you pick the proj
 | 2 | range | Target range | built |
 | 3 | `?village` | SPLAT!, stealth prank in a village street | built, played little |
 | 4 | `?temple` | Match in the Infinitex temple, full look | built |
-| 5 | `?supermarket` | Living level 1: free for all, staff, shoppers | built, first play test done |
+| 5 | `?supermarket` | Living level 1: free for all, staff, shoppers | built, first play test done, leftovers done 2026-12-05 |
 | 6 | `?elements` | Element balls, capture points, in the temple | steps 1 to 3 built |
 | 7 | `?training` | Training course, one stand per move | 15 stands |
 
@@ -46,6 +46,12 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Routes: roof and skylights, crawl bays in shelves, doors and windows, staff corridor, toilets, office, storage, outside (car park, yard, alleys), an air duct with ladders and grilles. Bots take the hidden routes (`ai/hiddenRoutes.js`).
 - Staff and shoppers wear Meshy bodies. A hiding shopper crouches. Blocks are dressed in code.
 - The first play test (2026-12-03) found freezes on the first look round. Fixed by shared block shaders and a warm frame.
+- The supermarket's leftovers, done 2026-12-05 (four commits, `85d708e` to `b8b1f11`):
+  - Staff are targets. A ball stops one for 3 s, scores a point (once per 12 s per member), and the others come. Their hands are empty: the mannequin has an unarmed pose (`staff.js`, `mannequin.js`). The training course's guards are no targets (`stunTime: 0`).
+  - Fallen goods are in the way (`productsFloor.js`). A ball breaks on a pack and paints it, a body kicks the packs along, and they clatter on the floor. A body is not stopped by them.
+  - A grille leaves a ledge on its north side. A body that hugs it crawls past the hole. Bots take it to the middle grille. Staff who are after a player gone into the duct wait at its ways out (`staffWait.js`, `zones.hides`).
+  - Each shopper has a small paint layer (1 MB, 26 MB for the thirty): a splat stays where the ball broke. A shopper hit cries out, frightened ones scream.
+  - Proof shots: `docs/captures/65` to `71`, taken by `tools/captures/supermarket.mjs`.
 
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
@@ -63,7 +69,9 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 ## Not verified
 
 - Play by a human with mouse and keyboard, except the supermarket and the training course (one session each).
-- Sound in game.
+- Sound in game. The new clatter of goods and the screams are synthesized and were never heard by anyone: only their events and voices are tested.
+- Staff as targets: the numbers (3 s stopped, a point once per 12 s) are a first guess, to tune at the play test.
+- The ledge past a grille: crossed by a bot and by a scripted body, not by a hand on the keys.
 - Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
 - The new body motion: never played by hand.
 - Frame time in a visible window. Most numbers come from headless Chrome.
@@ -77,12 +85,11 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 1. Play test each mode and report: feel, sound, bot difficulty. Step 6 of the levels plan is mostly waiting on this.
 
 ### Supermarket
-- Staff waiting at duct exits.
-- Bots past the first grille in the duct.
-- Staff hands still hold an invisible marker. Staff are not hit targets.
-- Crowd: no screams, no paint on a civilian.
-- Fallen goods are not colliders, take no paint, make no sound.
 - Truck, containers, walls are plain. A car is still one rounded box.
+- A staff member stopped by a ball only leans back: the Meshy bodies have no flinch clip (a clip costs 3 credits per character, not asked).
+- Staff walk to a way out of the duct. They do not run there.
+- Fallen goods do not stop a body, by choice. A pack takes a tint, not a splat.
+- Bots do not take the ledge past the middle grille, and the duct has no branch.
 
 ### Living levels 2 to 6
 - High school, LA street, football pitch mid-match, yacht, mountain village. One per step, each with its twist. Each needs the warm step against first-look freezes.
@@ -104,12 +111,15 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Trailer: a new one once the game has advanced. Do not fix S09 or polish v2 meanwhile.
 - Meshy turn and stop clips for the characters (3 credits per clip per character): offered, not chosen.
 - `bevel.js` and `createAtlasBox` are unused, kept until the user says.
+- `game/mannequin.js` (546 lines), `game/main.js` (680), `levels/staff.js` (248), `levels/products.js` (226) are over 200 lines: a split is to propose.
 - `tools/trailer/shoot.mjs` still points at the old Playwright Chromium path.
 - `.gitignore` has an uncommitted `.gstack/` line from another session.
 
 ## How to work on it
 
-- Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (914 tests on 2026-12-03). Timing tests fail when the machine is loaded and pass alone.
+- Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (953 tests on 2026-12-05). Timing tests fail when the machine is loaded and pass alone (`hopperSim` did on 2026-12-05, with a load of 18).
+- Do not chain a commit after `vitest | tail`: the pipe hides a failure. Read the result first.
+- Supermarket proof shots: `node tools/captures/supermarket.mjs <scene>` with the dev server on 5324. Scenes: `idle`, `staffHit`, `guardHands`, `goods`, `ductWatch`, `crowdPaint`. Each prints what it measured and the pipelines built in play.
 - Headless captures: use the system Chrome, `CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. The Playwright Chromium cache is gone.
 - Infinitex tests need `IX_CHROMIUM` set to the installed Chrome.
 - Compare two Infinitex versions: a git worktree of infinitex and `INFINITEX=../that-worktree`. Set `post.settings.autoExposure = false` and advance 8 s before capturing.
@@ -128,4 +138,4 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
 ## TLDR
 
-All seven modes run and are on GitHub Pages. The big gap is play by a human: most of it was checked by script. Next is the user's play test, then the supermarket leftovers and the second living level.
+All seven modes run. The supermarket's leftovers are done and tested, except its outdoor decor. The big gap is still play by a human: most of it was checked by script, and no sound was ever heard. Next is the user's play test, then the second living level.

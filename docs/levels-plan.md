@@ -175,7 +175,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - He hears every shot (22 m) and every breaking ball (9 m). A ball on him sets him on its shooter at once. A catch is `rules.jail( id, 8, staffId )`.
 - A bot chased by an alert staff member within 10 m sprints to the spot farthest from him, round the shelves, and holds its fire.
 - The supermarket has three: the security guard (front), the floor manager (cross aisle, east lane, back), the clerk (back aisle, behind the freezers).
-- Not done: the staff hold their hands as if on an invisible marker (the paintball body's pose). They are not hit targets for points.
+- Done 2026-12-05: the staff's hands are empty (`mannequin.js`, pose option `unarmed`: the arms hang and swing, the marker is no hit capsule). They are targets: a ball that breaks on one stops him for 3 s (`stunTime`), he sees and catches nobody, the shooter scores a point at most once per 12 s per member (`hitPoints`, `hitPointEvery`, `rules.award`), and the others come (`alarm`). Bus: `staffHit`. `stunTime: 0` (the training course) makes them no targets.
 
 ### Step 4 as built
 
@@ -183,7 +183,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - `src/levels/crowdView.js`: block people, a rounded body and a head, two instanced meshes. A hit tints the shirt toward the paint.
 - `src/levels/life.js`: staff and crowd from the site's zones, one call from `main.js`. Each civilian is one hit capsule in the world. A ball that breaks on one: `civilianHit`, a point off (`rules.penalize`), and every staff member searches for the shooter (`staff.alarm`).
 - The supermarket: 30 shoppers, the front door and an emergency exit at the back, east.
-- Not done: no sound for the crowd (screams), no paint layer on a civilian.
+- Done 2026-12-05: each civilian has a paint layer of 256 texels a side at 8 mm (1 MB, 26 MB for thirty) on his model's rest surface, taken once per model (`villagerPaint.js` `captureRest`, `crowdBodies.js`). They are made at the load: the first hit builds no shader. A civilian hit cries out; one who takes fright screams, half of those who could, never two within 0.35 s (`life.js`, bus `civilianScreamed`, `audio/voicesMove.js` `scream`).
 
 ### Step 5 as built
 
@@ -192,7 +192,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - The shelves' shader now draws only the dark back and the boards (`levels/blocks.js`).
 - A spill is a splat stamped straight into the floor's paint layer (`marks.stampImpact`), not a bus event, so it scores nothing and frightens nobody. The ball itself already frightens the shoppers.
 - The supermarket's runtime wires it: no change to `main.js`. Bus: `propBroken { colliderId, point, kind: 'products', count }`.
-- Not done: fallen packs are not colliders (a body walks through them) and do not take paint; no sound of falling goods.
+- Done 2026-12-05 (`productsFloor.js`): a pack on the floor has a hit capsule in the world (the newest 400), so a ball breaks on it, paints it and knocks it along. A body that walks into the packs kicks them along: players, bots, staff, shoppers. It is not stopped by them: they are 10 to 30 cm, and the nav is not rebuilt for them. The packs a ball knocks off take its colour as an instance tint. Packs that strike the floor emit `goodsFell`, and the audio plays a clatter there.
 
 ### The people as people (user, 2026-12-03)
 
@@ -291,7 +291,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 - The grid stays for the ground floor, over the larger bounds. About 1100 nodes at the current step is too many for the all-pairs table (`ai/waypoints.js`): use a 2 x coarser grid outdoors, or plan with A* on demand.
 - Ducts and crawl bays are hand-flagged links with a posture (`prone`, `climb`, `drop`), added to the graph when bots learn them.
 - Done 2026-12-03 (`ai/hiddenRoutes.js`, `ai/botRoutes.js`, `supermarket/site.js` `HIDDEN`). A hidden route is a link with an act: `prone` (crawl, and fall where the end is lower), `vault` (a window's sill), `ladder`. The supermarket has 42: the 14 crawl bays, the 4 windows, under each of the 22 cars, and the duct from each ladder to the first grille on its way. The plain routes do not change: the staff and the shoppers never take a hidden link. A bot takes them when it sneaks: one run in two (`botParams.js` `sneakChance`), and always while the staff chase it. The hidden links count shorter than they are (bay 0.6, window 0.5, duct 0.35, car 1), so a sneaking bot takes one that is near its way and does not walk across the shop for one. A crawl begun is always finished, whatever the bot wants next. Headless, 150 s of match: six crawls through shelves by the two bots, nobody stuck, 0 errors. A bot crawls at 0.8 m/s, so a crawling bot is an easy target for whoever sees it.
-- Not done: bots do not crawl past a grille (a body falls there), so the middle grille and the full length of the duct are the player's alone. The staff do not wait at the exits.
+- Done 2026-12-05. A grille's hole took the whole width of the duct, so nobody crawled past one, the player neither. Each hole now leaves a ledge 0.47 m wide on its north side (`kit.js` `duct`, `ledge`): a body that hugs that side passes, one in the middle or on the south side, where the ladders bring it up, still falls. Three more hidden stretches from each ladder take a bot over to the ledge, along it and on to the middle grille. The staff: one who is after a player gone into a hide (`zones.hides`: the duct, its landings, and its five ways out) walks to a way out and waits there, looking round, 40 s at most (`staffWait.js`). Nearest first from where the player went in, one member each. He catches a player who drops in front of him.
 - A test per level: from each key point to each other, count routes that share no link. Fail under three, or if a family is missing.
 
 ### Cost and order
@@ -301,7 +301,7 @@ Bounds grew from 32 x 44 m to 48 x 76 m.
 3. Windows, doors, the corridor and the toilets: done. No window gives outside yet: there is no outside.
 4. The outside: done. The ground's paint layer now covers 48 x 76 m at 4 to 5 cm a texel.
 5. Ducts, ladders, grilles: done.
-6. Bots on hidden routes: done. Staff waiting at exits: not done.
+6. Bots on hidden routes: done. Staff waiting at exits: done 2026-12-05.
 
 ## Risks
 
