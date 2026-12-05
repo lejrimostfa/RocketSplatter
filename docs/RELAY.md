@@ -1,6 +1,6 @@
 # RocketSplatter: relay document
 
-State on 2026-12-05, at commit `b8b1f11`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+State on 2026-12-05, evening, at commit `f64e5d3`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
 
 ## The project
 
@@ -20,7 +20,7 @@ State on 2026-12-05, at commit `b8b1f11`. Read this first when you pick the proj
 | 4 | `?temple` | Match in the Infinitex temple, full look | built |
 | 5 | `?supermarket` | Living level 1: free for all, staff, shoppers | built, first play test done, leftovers done 2026-12-05 |
 | 6 | `?elements` | Element balls, capture points, in the temple | steps 1 to 3 built |
-| 7 | `?training` | Training course, one stand per move | 15 stands |
+| 7 | `?training` | Training course, one stand per move | 17 stands, a medal |
 
 Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
@@ -52,6 +52,13 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - A grille leaves a ledge on its north side. A body that hugs it crawls past the hole. Bots take it to the middle grille. Staff who are after a player gone into the duct wait at its ways out (`staffWait.js`, `zones.hides`).
   - Each shopper has a small paint layer (1 MB, 26 MB for the thirty): a splat stays where the ball broke. A shopper hit cries out, frightened ones scream.
   - Proof shots: `docs/captures/65` to `71`, taken by `tools/captures/supermarket.mjs`.
+- The same day, second pass (commits `5d69832` to `f64e5d3`):
+  - Shelves are open racks (`levels/rack.js`): one sees the next aisle through them, a ball flies through an emptied row, and a pack struck from the front crosses the shelf and falls in the next aisle. A body and an eye still meet the shelf's box. The shelves take no paint: paint memory went from 474 MB to 306, then 322 with the outdoor models.
+  - Staff run after a shooter seven times in ten, at 3.8 m/s for 6 s, then drag until their breath is back (`levels/staffRun.js`).
+  - Staff flinch with a Meshy clip when a ball stops them (9 credits, see Paid assets).
+  - Bots cross the whole duct by the ledges and come down by any grille.
+  - Outdoors is dressed: the cars, the truck and the containers are models built by code in Blender, the facade and the fence too (`levels/models.js`, `assets/generated/supermarket_yard/build/build.py`, `public/props`). The block keeps the collider, the model is drawn and painted.
+  - Proof shots `72` to `80`.
 
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
@@ -59,7 +66,8 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Five capture points, two teams of three, a live map.
 
 ### Training course
-- 15 stands in `src/levels/training/stands.js`, gates locked until done, K skips. Tested in `tests/levels/training.test.js`.
+- 17 stands in `src/levels/training/stands.js`, gates locked until done, K skips. Tested in `tests/levels/training.test.js`.
+- Added 2026-12-05: a gun over the trench that hits a standing body, cutouts that rise by surprise (an armed one sometimes with an innocent one beside it), a lob over a wall, and a medal for the total time (gold under 200 s).
 - User rule: add a stand each time a move is added.
 
 ### Media
@@ -72,6 +80,9 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Sound in game. The new clatter of goods and the screams are synthesized and were never heard by anyone: only their events and voices are tested.
 - Staff as targets: the numbers (3 s stopped, a point once per 12 s) are a first guess, to tune at the play test.
 - The ledge past a grille: crossed by a bot and by a scripted body, not by a hand on the keys.
+- The open racks: the bots and the staff do not see through them, the player does. To judge at the play test.
+- The staff's run (3.8 m/s for 6 s, seven chases in ten) and the new training stands: numbers from scripts, not from a hand on the keys.
+- The outdoor models were looked at in four captures, not walked round. The yellow car's bonnet may read dark from a low angle.
 - Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
 - The new body motion: never played by hand.
 - Frame time in a visible window. Most numbers come from headless Chrome.
@@ -86,10 +97,10 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
 ### Supermarket
 - Truck, containers, walls are plain. A car is still one rounded box.
-- A staff member stopped by a ball only leans back: the Meshy bodies have no flinch clip (a clip costs 3 credits per character, not asked).
-- Staff walk to a way out of the duct. They do not run there.
 - Fallen goods do not stop a body, by choice. A pack takes a tint, not a splat.
-- Bots do not take the ledge past the middle grille, and the duct has no branch.
+- The duct has no branch. Bots do not climb down a ladder from it.
+- The outdoor models are plain low poly: no textures, flat colours. Parking lines, bollards and trolleys are not there (a thing with no collider must not stand in the way).
+- Proposed by the user on 2026-12-05, not built: shelves that a player or a bot pushes over and that fall like dominoes, and staff who stand them up and put the goods back one by one. It needs the nav of the staff, the shoppers and the bots to live with an aisle that closes. A plan is to agree first.
 
 ### Living levels 2 to 6
 - High school, LA street, football pitch mid-match, yacht, mountain village. One per step, each with its twist. Each needs the warm step against first-look freezes.
@@ -101,7 +112,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Frost on water gives ice, not a bridge. Balls do not bounce off a pad. The 8 m level in the halls is not drawn.
 
 ### Training course
-- A fixed shooter over the trench, a lob over a wall, cutouts that rise by surprise, a medal time.
+- Nothing asked is left. `course.js` (209 lines) and `stands.js` (236) are over 200 lines.
 
 ### Temple
 - Marker and hands look dark there.
@@ -112,14 +123,15 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Meshy turn and stop clips for the characters (3 credits per clip per character): offered, not chosen.
 - `bevel.js` and `createAtlasBox` are unused, kept until the user says.
 - `game/mannequin.js` (546 lines), `game/main.js` (680), `levels/staff.js` (248), `levels/products.js` (226) are over 200 lines: a split is to propose.
-- `tools/trailer/shoot.mjs` still points at the old Playwright Chromium path.
 - `.gitignore` has an uncommitted `.gstack/` line from another session.
 
 ## How to work on it
 
 - Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (953 tests on 2026-12-05). Timing tests fail when the machine is loaded and pass alone (`hopperSim` did on 2026-12-05, with a load of 18).
 - Do not chain a commit after `vitest | tail`: the pipe hides a failure. Read the result first.
-- Supermarket proof shots: `node tools/captures/supermarket.mjs <scene>` with the dev server on 5324. Scenes: `idle`, `staffHit`, `guardHands`, `goods`, `ductWatch`, `crowdPaint`. Each prints what it measured and the pipelines built in play.
+- Proof shots: `node tools/captures/supermarket.mjs <scene>` with the dev server on 5324. Scenes: `idle`, `staffHit`, `guardHands`, `goods`, `ductWatch`, `crowdPaint`, `rack`, `staffRun`, `yard`, and `training` for the course's new stands. Each prints what it measured and the pipelines built in play.
+- Outdoor models: `Blender -b --factory-startup --python assets/generated/supermarket_yard/build/build.py`, then copy `export/*.glb` to `public/props`. Three.js draws one side of a face: `build.py` winds each face away from its piece's middle, Blender's own recalculation fails on pieces that overlap.
+- A staff body with a new clip: add it to `assets/generated/npc_export.py` (or `mayor/build/export.py`), run it in Blender, copy the GLB to `public/characters`.
 - Headless captures: use the system Chrome, `CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. The Playwright Chromium cache is gone.
 - Infinitex tests need `IX_CHROMIUM` set to the installed Chrome.
 - Compare two Infinitex versions: a git worktree of infinitex and `INFINITEX=../that-worktree`. Set `post.settings.autoExposure = false` and advance 8 s before capturing.
@@ -134,8 +146,10 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - `assets/generated/` Meshy bodies: paintballer, mayor (38 credits), ten village folk (342 credits), socialite (46 credits), marker and gloves (60 credits), shopper, clerk, policeman and others. Raw outputs are committed.
 - `assets/generated/trailer`: three ElevenLabs music takes ($0.97) and six voice lines (194 credits).
 - An unused paid clip: Confident Strut.
+- 2026-12-05: Meshy clip 178, Hit Reaction, for the policeman, the mayor and the clerk: 9 credits (`meshy/03_animate` in each). Balance after: 639.
+- The Meshy `task.json` files in the repo, public since 2026-11-30, carry the account's Google id in their expired links. Not new, not cleaned: it would need a history rewrite, to ask first.
 - In doubt, treat a file as paid and ask twice.
 
 ## TLDR
 
-All seven modes run. The supermarket's leftovers are done and tested, except its outdoor decor. The big gap is still play by a human: most of it was checked by script, and no sound was ever heard. Next is the user's play test, then the second living level.
+All seven modes run. The supermarket's leftovers and its outdoor decor are done and tested, and the training course has 17 stands. The big gap is still play by a human: most of it was checked by script, and no sound was ever heard. Next is the user's play test, then the second living level.

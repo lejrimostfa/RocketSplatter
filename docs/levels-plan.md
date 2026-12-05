@@ -187,6 +187,8 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 
 ### Step 5 as built
 
+Since 2026-12-05 a shelf is an open rack (`levels/rack.js`): no box is drawn, a ball passes between its boards and its packs, and a pack struck from the front crosses to the next aisle. What follows describes the goods themselves, which did not change.
+
 - `src/levels/products.js`, pure: 4859 packs on the 14 shelves, seeded widths, heights and colours, standing 1 cm proud of each long face. `burst()` knocks off the packs within 24 cm of a ball that broke on a shelf, on its side only, pushed out of the face with spin. `step()` flies, bounces and lays them flat on the floor; at most 300 move at once. A new round puts them all back.
 - `src/levels/productsView.js`: one instanced box per pack, one draw call, a paler label band. Only the packs that fell are moved each frame.
 - The shelves' shader now draws only the dark back and the boards (`levels/blocks.js`).
@@ -210,7 +212,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - `blocks.js` look `car`: windows between pillars, a windscreen at each end, head and tail lights, painted on the block. Kit kinds with `bare` (ladder, wheel) get no box.
 - `productsView.js`: cartons, cans and bottles, one shape per row of a shelf side, each with a label. On its shelf a pack is drawn 7 cm proud of its place in the data, on the board. Three draw calls.
 - Cost, headless at 1280 x 720: 18.6 to 17.6 ms a frame (within the noise), 219 to 217 draw calls, 1.23 to 1.58 M triangles.
-- Not done: the truck, the containers and the walls are plain. A car is still one rounded box.
+- Done 2026-12-05: the cars, the truck, the containers, the facade and the fence are meshes built by code in Blender (`assets/generated/supermarket_yard/build/build.py`, `levels/models.js`). The block keeps the collider; the model is drawn and takes the paint.
 
 ### Shoppers keep off the blocks
 
@@ -357,4 +359,4 @@ Headless, in the real game: the demo does the 15 stands in 2 min 37 s, with real
 
 Found on the way: a slide on concrete carries under 2 m in play, so the slide stand has a strip of turf. A ladder needs a wall behind it (`sim/moveLadderFrame.js`).
 
-Not built: a fixed shooter over the trench, a lob over a wall, cutouts that rise by surprise, a medal time for the whole course. The end panel gives the total time.
+Built 2026-12-05: a gun over the trench (a rule of the course: a body with its eyes over 1.3 m at a shot starts again), the stand Surprise (cutouts that rise on a seeded timer or when the body comes near, an armed one sometimes with an innocent one beside it), the stand Lob over a wall (a board 70 m on that only counts for a ball coming down), and a medal for the total time (gold 200 s, silver 260, bronze 340, none with a skipped stand). 17 stands.
