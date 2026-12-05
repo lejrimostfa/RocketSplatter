@@ -69,6 +69,11 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - A run that goes over groans and crashes (`audio` creak, crash).
   - The staff put back what balls knocked off a run that stands, not only a run that lay, and work through a far fight.
   - The cars' bonnet had a hole (faces wound the wrong way in `build.py`); a test now looks at each model from five sides.
+- The night of 2026-12-05, after a second play (commits `8fc877e` and the next):
+  - Firing from cover (`game/riseToFire.js`). Crouched behind low cover, the sight or the trigger brings the body up on its knee until the bore clears, at most 0.35 m (`input.eyeLift`). The first shot waits for it, at most 0.6 s. A lean steps far enough for the marker, not only the eye. Bots do the same, and peek over low cover crouched. Measured for the player; the bots' shots were not counted (too few fights in a scripted match).
+  - A car is vaulted over, across or along: its block has `vaultTop: 1.5` above the walker's 1.25 (`kit.js`, `moveVault.js`).
+  - Only the guard sends to the cell. The manager and the clerk (`jails: false` in the crew) shout, shove the shooter off at 4.5 m/s and call the guard, who searches from where he stands (`staff.js` call, HUD lines).
+  - Shoppers are solid: a body is put out of one at once. Only a shopper who walks makes room; one who stands or crouches is in the way, one who runs barges through and shoves a body at 3 m/s (`bump.js`, `crowd.js` spread). In the real game 3 runners of 5 put in the way shoved the player; the bots still crossed the shop (150 to 250 m in 90 s).
 
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
