@@ -66,7 +66,7 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 	const nearBlock = ( n ) => tall.some( ( c ) => Math.max( Math.abs( n.x - c.center.x ) - c.half.x, Math.abs( n.z - c.center.z ) - c.half.z ) < P.hideReach );
 	const hides = nodes.filter( nearBlock );
 	const hideDist = distances( adj, nodes, hides.map( ( n ) => n.id ) );
-	const downhill = ( a, d ) => adj.get( a.node ).reduce( ( m, [ v ] ) => ( d.get( v ) < d.get( m ) ? v : m ), a.node );
+	const downhill = ( a, d ) => adj.get( a.node ).reduce( ( m, [ v ] ) => ( d.get( v ) < d.get( m ) && ! shut( v ) ? v : m ), a.node );
 	const between = ( [ a, b ] ) => a + ( b - a ) * rng();
 	const pick = ( list ) => list[ Math.floor( rng() * list.length ) ];
 
@@ -83,6 +83,10 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 
 	const index = new Map( agents.map( ( a ) => [ a.id, a ] ) );
 	let time = 0, lastNoise = - Infinity;
+	// Places closed for now (a shelf lies there: levels/topple.js). Nobody is sent to a node in one, and a civilian
+	// caught in one is put on the nearest node outside.
+	let blocked = null;
+	const shut = ( id ) => { const n = byId.get( id ); return !! blocked && blocked( n.x, n.z ); };
 
 	function panic( a, from ) {
 
@@ -109,8 +113,8 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 
 		if ( a.state === 'hide' ) { const n = downhill( a, hideDist ); return n === a.node ? null : n; }
 		if ( rng() < P.pause ) { a.wait = between( P.pauseFor ); return null; }
-		const ways = adj.get( a.node ).map( ( [ v ] ) => v ).filter( ( v ) => v !== a.prev );
-		return ways.length ? pick( ways ) : a.prev;
+		const ways = adj.get( a.node ).map( ( [ v ] ) => v ).filter( ( v ) => v !== a.prev && ! shut( v ) );
+		return ways.length ? pick( ways ) : a.prev !== null && ! shut( a.prev ) ? a.prev : null;
 
 	}
 
@@ -130,6 +134,14 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 	function step( a, dt ) {
 
 		if ( a.state === 'out' ) return;
+		// Where he stands or goes is closed: he is put on the nearest open node, and goes on from there.
+		if ( blocked && ( blocked( a.x, a.z ) || shut( a.to ) ) ) {
+
+			const n = joined.reduce( ( m, k ) => ( ! shut( k.id ) && ( ! m || flat( k, a ) < flat( m, a ) ) ? k : m ), null );
+			if ( n ) { if ( blocked( a.x, a.z ) ) { a.x = n.x; a.z = n.z; } a.node = a.to = n.id; a.prev = null; a.off = false; }
+
+		}
+
 		a.crouch += ( ( a.state === 'hide' && a.to === a.node && hideDist.get( a.node ) === 0 ? 1 : 0 ) - a.crouch ) * Math.min( 1, dt * 5 );
 		if ( a.wait > 0 ) { a.wait -= dt; return; }
 		if ( a.off ) rejoin( a );
@@ -172,6 +184,8 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 	return {
 
 		agents, params: P, hides, doors,
+		/** fn( x, z ) -> true where nobody may walk for now, or null. */
+		setBlocked( fn ) { blocked = fn; },
 		has: ( id ) => index.has( id ),
 		get: ( id ) => index.get( id ),
 

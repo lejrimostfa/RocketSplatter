@@ -17,6 +17,7 @@ import { createBlocks } from '../blocks.js';
 import { dressCutouts } from '../training/cutouts.js';
 import { createShooterView } from '../training/shooterView.js';
 import { createProducts, shoveBy } from '../products.js';
+import { createToppleWire } from '../toppleWire.js';
 import { createProductsView } from '../productsView.js';
 import { mulberry32 } from '../../sim/rng.js';
 
@@ -26,7 +27,7 @@ const SINK = 9; // m/s a gate or a board goes down, and comes back
 export function createRuntime() {
 
 	const rng = mulberry32( 73 );
-	let course = null, you = null, shooter = null, sceneRef = null, moving = [], products = null, view = null, life = null;
+	let course = null, you = null, shooter = null, sceneRef = null, moving = [], products = null, view = null, life = null, dress = null, topple = null;
 	return {
 
 		picture() { return { groundSite: { matter: FLOOR, profile: 'concrete', dense: [ 0, 0 ], mask: () => float( 1 ),
@@ -49,6 +50,7 @@ export function createRuntime() {
 			sceneRef = scene;
 			const blocks = createBlocks( { scene, painter, colliders } );
 			Object.assign( props.paintables, blocks.paintables );
+			dress = blocks.dress;
 			// The gates and the boards: each mesh follows its collider, which the course moves.
 			dressCutouts( { cutouts: COURSE.stands.flatMap( ( s ) => s.cutouts ), colliders, meshOf: ( id ) => blocks.group.getObjectByName( id ) } );
 			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets, ...s.spares ] ) );
@@ -67,7 +69,10 @@ export function createRuntime() {
 			bus.on( 'standFailed', () => life?.reset() );
 			// The trench's gun: a flash and a tracer for each shot it fires.
 			shooter = createShooterView( { scene: sceneRef, bus, stands: COURSE.stands } );
-			return { course, products };
+			// The stand `push`: its two runs of shelves go over. The other shelves of the course stand for good, and no
+			// guard is sent to put them right (wire.life is not called): a new round does.
+			topple = createToppleWire( { bus, colliders, products, dress, bodies: [ you ], rng, only: ( id ) => id.startsWith( 'push_' ) } );
+			return { course, products, topple };
 
 		},
 
@@ -75,10 +80,11 @@ export function createRuntime() {
 
 		edges( e ) { if ( e.skip ) course.skip(); if ( e.wipe ) course.note( 'wipe' ); },
 
-		newRound() { course.reset(); products.reset(); view.update( true ); },
+		newRound() { course.reset(); topple.reset(); products.reset(); view.update( true ); },
 
 		update( dt, live, t ) {
 
+			topple.update( dt, live );
 			if ( live && you.alive ) course.update( you.mover.state, t );
 			shoveBy( products, you.mover.state, rng );
 			products.step( dt, rng );

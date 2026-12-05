@@ -10,6 +10,9 @@
 //            the front slides across its board and falls in the next aisle (`through` of them),
 //            pushing the pack that faced it out first; the others, and one struck from behind,
 //            go out of their own face
+//   spill( shelfIds, dir, rng )  a run of shelves goes over (levels/topple.js): every pack still on
+//            those shelves is thrown the way it falls, the high ones farthest
+//   restore( p )  a pack is put back on its shelf; `returned` lists those the view must place again
 //   step( dt )  loose packs fly, spin, bounce on the floor and come to rest.
 //            At most `maxLoose` move at once: the oldest is laid on the floor.
 // A pack that lands for the first time may spill: step() returns those
@@ -62,13 +65,15 @@ export function createProducts( { colliders, rng, params = {} } ) {
 
 	const P = { ...PRODUCTS_DEFAULTS, ...params };
 	const { packs, byShelf, inBays } = stockShelves( colliders, rng, P );
-	const motion = createPackMotion( P ), { loose, fallen, landed, fling } = motion, dirty = [];
+	const motion = createPackMotion( P ), { loose, fallen, landed, fling } = motion, dirty = [], returned = [];
 
 	const paintPack = ( p, color, amount ) => { p.tint = color; p.paint = Math.max( p.paint, amount ); dirty.push( p ); };
 
 	return {
 
-		packs, params: P, fallen, landed, dirty, loosen: motion.loosen, paintPack,
+		packs, params: P, fallen, landed, dirty, returned, loosen: motion.loosen, paintPack,
+		/** The packs of one shelf (a collider id), wherever they are now. */
+		of: ( shelfId ) => byShelf.get( shelfId ) ?? [],
 		get loose() { return loose.length; },
 		/** Changes each time the set of packs lying on the floor does. */
 		get version() { return motion.version; },
@@ -126,6 +131,38 @@ export function createProducts( { colliders, rng, params = {} } ) {
 
 		},
 
+		/** The shelves `shelfIds` go over toward dir (+1 or -1 along x): their packs are thrown that way. Returns them. */
+		spill( shelfIds, dir, rng ) {
+
+			const out = [];
+			for ( const id of shelfIds ) for ( const p of byShelf.get( id ) ?? [] ) {
+
+				if ( p.state !== 'shelf' ) continue;
+				// A pack leaves at the speed of its place on the tipping shelf: the higher, the faster and the farther.
+				const push = 0.6 + 1.5 * p.y + rng() * 0.8;
+				p.vx = dir * push; p.vz = ( rng() - 0.5 ) * 1.2; p.vy = rng() * 0.8;
+				p.wx = ( rng() - 0.5 ) * 2 * P.spin; p.wy = ( rng() - 0.5 ) * P.spin; p.wz = ( rng() - 0.5 ) * 2 * P.spin;
+				p.state = 'loose'; p.since = motion.time; p.sliding = false;
+				loose.push( p ); out.push( p );
+
+			}
+
+			motion.trim();
+			return out;
+
+		},
+
+		/** Puts one pack back on its shelf, as it stood. False if it stands there already. */
+		restore( p ) {
+
+			if ( p.state === 'shelf' ) return false;
+			motion.take( p );
+			Object.assign( p, p.home, { down: false } );
+			returned.push( p );
+			return true;
+
+		},
+
 		/** One frame. Returns the packs that just touched the floor for the first time and spill (levels/productsMotion.js). */
 		step: motion.step,
 
@@ -139,7 +176,7 @@ export function createProducts( { colliders, rng, params = {} } ) {
 
 			}
 
-			motion.clear();
+			motion.clear(); returned.length = 0;
 
 		},
 

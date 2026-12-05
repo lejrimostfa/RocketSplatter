@@ -73,7 +73,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
 		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: look ? look.root : player.mannequin.root } ) : null;
 		if ( look ) look.root.rotation.order = 'YXZ'; // the flinch pitches him about his own side axis
-		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity, wait: null, waited: null, runner: createRunner( { rng, params: P.run } ), pace: 'plain', chasing: false };
+		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity, wait: null, waited: null, job: null, busy: null, runner: createRunner( { rng, params: P.run } ), pace: 'plain', chasing: false };
 
 	} );
 	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
@@ -108,6 +108,8 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 
 	const offs = [
 		bus.on( 'shotFired', ( e ) => { lastShot.set( e.shooterId, time ); sounds.push( { kind: 'shot', point: e.origin, loudness: P.shotLoud } ); } ),
+		// A shelf that goes over is heard through the whole shop.
+		bus.on( 'shelfLanded', ( e ) => sounds.push( { kind: 'impact', point: e.point, loudness: 40 } ) ),
 		bus.on( 'paintballImpact', ( e ) => {
 
 			if ( e.outcome === 'break' ) sounds.push( { kind: 'impact', point: e.point, loudness: P.breakLoud } );
@@ -129,6 +131,9 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 	const api = {
 
 		members,
+
+		/** This player is wanted as if he had just fired (he pushed a shelf over). */
+		wanted( id ) { lastShot.set( id, time ); },
 
 		/** One frame, after the players have moved. on: the round is on. */
 		update( dt, on ) {

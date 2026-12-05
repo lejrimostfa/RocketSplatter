@@ -50,6 +50,9 @@
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 //   staffHit          { staffId, name, shooterId, bodyPart, seconds, points }   a ball stopped a staff member (levels/staff.js)
 //   civilianScreamed  { civilianId, point, kind: 'hit' | 'fright', pitch }   a civilian cries out (levels/life.js)
+//   shelfToppled      { runId, byId, dir, point, knockedBy }   a run of shelves goes over (levels/toppleWire.js); knockedBy: the run that fell on it
+//   shelfLanded       { runId, byId, point, under }   it lies in the aisle; under: the bodies it fell on
+//   shelfRaised       { runId }, shelfRestocked { runId }   the staff stood it up, then put its last pack back
 //   goodsFell         { point, count, speed }      packs of a shelf struck the floor (levels/runtime/supermarket.js)
 //
 // Elements mode (sim/elements.js, sim/rulesPaint.js, sim/groundEffects.js). A ball's `kind` is an element there,

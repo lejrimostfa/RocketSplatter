@@ -128,6 +128,15 @@ export function createProductsView( { scene, products } ) {
 
 			}
 
+			// Packs put back on their shelf: placed once, where they stood.
+			if ( products.returned.length ) {
+
+				for ( const k of products.returned ) place( k );
+				products.returned.length = 0;
+				for ( const m of meshes ) m.instanceMatrix.needsUpdate = true;
+
+			}
+
 			if ( ! all && ! products.loose && ! moving ) return;
 			for ( const k of packs ) if ( all || k.state !== 'shelf' ) place( k );
 			for ( const m of meshes ) m.instanceMatrix.needsUpdate = true;

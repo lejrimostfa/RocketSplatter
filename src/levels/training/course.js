@@ -45,7 +45,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 	let k = 0, done = false, since = 0, runFrom = null, slid = false, t = 0, began = null, finished = false;
 	let lean = 0, shotLeaning = false, hinted = false, at = 0, shotBehind = true, hintedLine = false;
 	const noted = new Set(), felled = new Set();
-	let pops = null, nextShot = Infinity, skips = 0;
+	let pops = null, nextShot = Infinity, skips = 0, down = 0;
 	const cur = () => stands[ k ];
 	const startOf = ( s ) => ( { x: s.x0 + 1.2, y: 0, z: 0 } );
 
@@ -66,7 +66,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 	function begin( index ) {
 
-		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; hintedLine = false; noted.clear(); felled.clear();
+		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; hintedLine = false; noted.clear(); felled.clear(); down = 0;
 		const s = cur();
 		arm( s );
 		bus.emit( 'standChanged', { index: k, total: stands.length, title: s.title, text: s.text } );
@@ -108,6 +108,8 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 	}
 
 	const offs = [
+		// A stand with a rule `topple`: so many of its own runs of shelves must lie, pushed over by the body (levels/toppleWire.js).
+		bus.on( 'shelfLanded', ( e ) => { const s = cur(); if ( done || began === null || ! s.rule?.topple || e.byId !== playerId || ! e.runId.startsWith( s.id + '_' ) ) return; if ( ++ down >= s.rule.topple ) clear(); } ),
 		bus.on( 'slideStarted', ( e ) => { if ( e.playerId === playerId ) slid = true; } ),
 		bus.on( 'shotFired', ( e ) => { if ( e.shooterId === playerId ) { shotLeaning = Math.abs( lean ) > 0.3; shotBehind = ! cur().line || at <= cur().line + 0.25; } } ),
 		bus.on( 'reloadEnded', ( e ) => { if ( e.playerId === playerId && e.done ) note( 'reload' ); } ),

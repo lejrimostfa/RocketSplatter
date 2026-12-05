@@ -6,6 +6,7 @@
 //   Idle        standing still, calm (UAL Idle_Loop retargeted)
 //   LookAround  standing still while he searches or looks round
 //   Walk, Run   moving; the clip's pace follows his speed
+//   Pick        at work on a shelf (mood 'work': levels/toppleJobs.js), for a body that has the clip
 //   Flinch      once, when a ball stops him (mood 'stunned': levels/staff.js). Meshy's "Hit Reaction".
 //               A body without the clip keeps its Idle, and staff.js leans it back instead
 // The clips are mixed by weight and the body turns after its gaze, with
@@ -162,7 +163,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 			root.position.set( st.pos.x, st.pos.y, st.pos.z );
 			// The body comes round after the gaze, the feet step while it turns, the head leads.
 			root.rotation.y = carriage.turn( dt, yaw );
-			mix( mood === 'stunned' && has( 'Flinch' ) ? 'Flinch' : LOOKING.has( mood ) ? 'LookAround' : 'Idle', pace.update( dt, speed, carriage.step ) );
+			mix( mood === 'stunned' && has( 'Flinch' ) ? 'Flinch' : mood === 'work' && has( 'Pick' ) ? 'Pick' : LOOKING.has( mood ) ? 'LookAround' : 'Idle', pace.update( dt, speed, carriage.step ) );
 			mixer.update( dt );
 			carriage.look();
 

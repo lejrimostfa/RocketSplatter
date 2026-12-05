@@ -44,6 +44,11 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 	const scared = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, false ] ) );
 	const scream = ( a, kind ) => { lastScream = time; bus.emit( 'civilianScreamed', { civilianId: a.id, point: { x: a.x, y: 1.5, z: a.z }, kind, pitch: 0.85 + 0.5 * a.look } ); };
 
+	// A shelf pushed over (levels/topple.js): its crash frightens the shop, and whoever pushed it is wanted.
+	const offsShelf = [
+		bus.on( 'shelfToppled', ( e ) => { if ( live && e.byId && ! e.knockedBy ) staff?.wanted( e.byId ); } ),
+		bus.on( 'shelfLanded', ( e ) => { if ( live ) crowd?.hear( 'shot', e.point ); } ),
+	];
 	const offs = crowd ? [
 		bus.on( 'shotFired', ( e ) => { if ( live ) crowd.hear( 'shot', e.origin ); } ),
 		bus.on( 'paintballImpact', ( e ) => {
@@ -107,7 +112,7 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 
 		reset() { staff?.reset(); },
 
-		dispose() { offs.forEach( ( o ) => o() ); staff?.dispose(); view?.dispose(); },
+		dispose() { offs.forEach( ( o ) => o() ); offsShelf.forEach( ( o ) => o() ); staff?.dispose(); view?.dispose(); },
 
 	};
 

@@ -10,6 +10,8 @@
 // The goods that fell are in the way (levels/productsFloor.js): a ball breaks
 // on one and paints it, a body that walks into them kicks them off, and
 // they are heard when they strike the floor.
+// A run of shelves can be pushed over, and falls like a domino on the next (levels/toppleWire.js): the staff
+// stand it up and put its goods back.
 // Bus: listens to paintballImpact (a ball broke on a shelf, or on a pack on
 // the floor) and emits propBroken { colliderId, point, kind: 'products', count }
 // and goodsFell { point, count, speed } (packs struck the floor: audio/mixMove.js).
@@ -23,6 +25,7 @@ import { loadModels, createBlockModels } from '../models.js';
 import { createProducts, packRGB, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
 import { createGoodsFloor, GOODS } from '../productsFloor.js';
+import { createToppleWire } from '../toppleWire.js';
 import { mulberry32 } from '../../sim/rng.js';
 
 // Pale polished tiles, 60 cm, with grey joints.
@@ -38,7 +41,7 @@ const LAMPS = { color: 0xfff3e0, glow: 2.2, fill: 0.55, width: 0.25, length: 18 
 export function createRuntime() {
 
 	const rng = mulberry32( 61 );
-	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null, floor = null, world = null, shapes = null, quiet = 0;
+	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null, floor = null, world = null, shapes = null, quiet = 0, dress = null, blocks = null, topple = null;
 	const walkers = []; // the staff and the shoppers, with where each stood a frame ago: they kick the goods too
 	const hex = ( k ) => packRGB( k ).reduce( ( n, v ) => n * 256 + Math.round( Math.min( 1, v ) * 255 ), 0 );
 
@@ -67,7 +70,9 @@ export function createRuntime() {
 			// Outdoors, the cars, the truck and the containers are models, and the building and the fence are dressed
 			// (levels/models.js). What did not load is drawn as a block.
 			const models = createBlockModels( { scene, painter, colliders, models: await loadModels( [ 'car', 'truck', 'container', 'facade', 'fence' ] ), statics: [ 'facade', 'fence' ] } );
-			Object.assign( props.paintables, createBlocks( { scene, painter, colliders, skip: models.kinds } ).paintables, models.paintables );
+			const drawn = createBlocks( { scene, painter, colliders, skip: models.kinds } );
+			dress = drawn.dress; blocks = colliders;
+			Object.assign( props.paintables, drawn.paintables, models.paintables );
 			// A strip light under the roof over each aisle that has no skylight, and the fill.
 			const lamp = new THREE.MeshStandardNodeMaterial( { color: 0x202020, emissive: LAMPS.color, emissiveIntensity: LAMPS.glow } );
 			const strip = new THREE.BoxGeometry( LAMPS.width, 0.06, LAMPS.length );
@@ -84,6 +89,7 @@ export function createRuntime() {
 
 			marks = m; bodies = players; bus = b; world = w;
 			floor = createGoodsFloor( { products } );
+			topple = createToppleWire( { bus, colliders: blocks, products, dress, bodies: players, rng } );
 			bus.on( 'paintballImpact', ( e ) => {
 
 				if ( e.outcome !== 'break' ) return;
@@ -94,19 +100,20 @@ export function createRuntime() {
 				if ( fell.length ) bus.emit( 'propBroken', { colliderId: e.colliderId, point: e.point, kind: 'products', count: fell.length } );
 
 			} );
-			return { products };
+			return { products, topple };
 
 		},
 
 		// The staff and the shoppers (levels/life.js): they kick what lies in their way, as the players do.
 		life( life ) {
 
+			topple.life( life );
 			for ( const m of life.staff?.members ?? [] ) walkers.push( { at: () => m.player.mover.state.pos, was: null, vel: { x: 0, z: 0 } } );
 			for ( const a of life.crowd?.agents ?? [] ) walkers.push( { at: () => ( a.state === 'out' ? null : a ), was: null, vel: { x: 0, z: 0 } } );
 
 		},
 
-		newRound() { products.reset(); view.update( true ); },
+		newRound() { topple.reset(); products.reset(); view.update( true ); },
 
 		// Behind the curtain: draw one frame with nothing culled, so every shader of the level is compiled and every
 		// texture is on the GPU before play. Without it each block froze the picture the first time it came into view.
@@ -121,7 +128,10 @@ export function createRuntime() {
 
 		},
 
-		update( dt ) {
+		update( dt, live ) {
+
+			// Shelves pushed over, falling, lying, and the staff at work on them.
+			topple.update( dt, live );
 
 			// A prone body pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead.
 			for ( const p of bodies ) {

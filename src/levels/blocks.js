@@ -76,8 +76,9 @@ export function createBlocks( { scene, painter, colliders, skip = null } ) {
 
 	}
 
-	group.add( createDress( { scene: group, colliders, skip } ).group );
+	const dress = createDress( { scene: group, colliders, skip } );
+	group.add( dress.group );
 	scene.add( group );
-	return { group, paintables };
+	return { group, paintables, dress };
 
 }

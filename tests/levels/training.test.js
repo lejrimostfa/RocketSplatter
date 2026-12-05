@@ -15,6 +15,8 @@ import { MEDAL_SECONDS, medalFor } from '../../src/levels/training/medal.js';
 import { createWarden } from '../../src/ai/warden.js';
 import { STAFF_DEFAULTS } from '../../src/levels/staff.js';
 import { mulberry32 } from '../../src/sim/rng.js';
+import { createProducts } from '../../src/levels/products.js';
+import { createToppleWire } from '../../src/levels/toppleWire.js';
 
 vi.setConfig( { testTimeout: 60000 } );
 useSite( 'training' );
@@ -26,7 +28,10 @@ function setup() {
 	for ( const n of [ 'standChanged', 'standCleared', 'standFailed', 'courseFinished', 'shooterFired', 'cutoutRose', 'standHint' ] ) bus.on( n, ( e ) => events.push( { n, ...e } ) );
 	const course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: 'you', send: ( p ) => mover.teleport( p, mover.state.yaw ) } );
 	mover.teleport( course.startOf( 0 ), - Math.PI / 2 );
-	return { bus, colliders, world, mover, course, events };
+	// The shelves of the stand `push` go over, as in the game's runtime (levels/runtime/training.js).
+	const products = createProducts( { colliders, rng: mulberry32( 17 ) } ), rng = mulberry32( 73 );
+	const topple = createToppleWire( { bus, colliders, products, bodies: [ { id: 'you', local: true, alive: true, mover } ], rng, only: ( id ) => id.startsWith( 'push_' ) } );
+	return { bus, colliders, world, mover, course, events, topple, products };
 
 }
 
@@ -107,6 +112,7 @@ describe( 'training course', () => {
 			const input = here && ( run.step.aim || run.step.notes ) ? { moveX: 0, moveZ: 0, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: false, prone: false, lean: run.step.lean ?? 0, slide: false, vault: false } : run.input( o.mover.state, guard?.state ?? null );
 			if ( ! input ) break;
 			o.mover.step( 1 / 60, input );
+			o.topple.update( 1 / 60, true );
 			o.course.update( o.mover.state, t );
 
 		}
@@ -407,6 +413,38 @@ describe( 'training course', () => {
 		// A cutout a body walks up to rises sooner than its timer.
 		const d = mk(); d.mover.teleport( { x: s.x0 + 12, y: 0, z: 0 }, - Math.PI / 2 ); d.course.update( d.mover.state, T ); d.course.update( d.mover.state, T + 0.1 );
 		expect( d.events.some( ( e ) => e.n === 'cutoutRose' ) ).toBe( true );
+
+	} );
+
+	it( 'has a stand where a shelf is pushed over: a run at it or a lean topples both runs, a touch does not, and only its own shelves fall', () => {
+
+		const s = COURSE.stands.find( ( x ) => x.id === 'push' ), east = { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+		const play = ( o, seconds, keys, t0 ) => { for ( let t = 0; t < seconds; t += 1 / 60 ) { o.mover.step( 1 / 60, { ...east, ...keys } ); o.topple.update( 1 / 60, true ); o.course.update( o.mover.state, t0 + t ); } };
+		const lying = ( o ) => o.topple.topples.runs.filter( ( r ) => r.state === 'down' ).map( ( r ) => r.id );
+		// A walk up to it and a touch of half a second: it stands.
+		const a = setup(); reach( a, 'push', 100 );
+		a.mover.teleport( { x: s.x0 + 4.6, y: 0, z: 0 }, - Math.PI / 2 );
+		play( a, 0.8, { moveZ: 0.45, sprint: false }, 200 );
+		expect( lying( a ) ).toEqual( [] );
+		expect( a.course.done ).toBe( false );
+		// Leaning on: over, and the second with it. The stand is done when both lie.
+		play( a, 5, { moveZ: 0.45, sprint: false }, 201 );
+		expect( lying( a ) ).toEqual( [ 'push_row0', 'push_row1' ] );
+		expect( a.course.done ).toBe( true );
+		// A run at it from the start of the stand: over at the touch.
+		const b = setup(); reach( b, 'push', 100 );
+		b.mover.teleport( { x: s.x0 + 0.8, y: 0, z: 0 }, - Math.PI / 2 );
+		const log = []; b.bus.on( 'shelfToppled', ( e ) => log.push( e ) );
+		let touched = null, fell = null;
+		for ( let t = 0; t < 4 && fell === null; t += 1 / 60 ) { b.mover.step( 1 / 60, { ...east, sprint: true } ); b.topple.update( 1 / 60, true ); b.course.update( b.mover.state, 300 + t ); if ( touched === null && b.mover.state.pos.x > s.x0 + 4.9 ) touched = t; if ( log.length ) fell = t; }
+		expect( fell ).not.toBeNull();
+		expect( fell - touched ).toBeLessThan( 0.5 ); // not the second and a half of a lean
+		expect( log[ 0 ] ).toMatchObject( { runId: 'push_row0', byId: 'you', dir: 1 } );
+		// The crawl stand's shelf, before it, cannot be pushed over.
+		const c = setup(), sh = COURSE.stands.find( ( x ) => x.id === 'shelf' ); reach( c, 'shelf', 100 );
+		c.mover.teleport( { x: sh.x0 + 4.6, y: 0, z: 2 }, - Math.PI / 2 );
+		play( c, 4, { moveZ: 0.45, sprint: false }, 400 );
+		expect( lying( c ) ).toEqual( [] );
 
 	} );
 

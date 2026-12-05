@@ -420,6 +420,66 @@ const SCENES = {
 
 	} },
 
+	// A shelf pushed over: the player runs into it, the row goes like dominoes, the staff stand it up and restock it.
+	domino: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game, T = g.topple.topples;
+			H.watch( 'shelfToppled', 'shelfLanded', 'shelfRaised', 'shelfRestocked', 'staffNoticed', 'playerJailed' );
+			g.start(); g.advance( 3.2 );
+			const r = T.get( 'shelfS3' ), slant = - Math.PI / 2 - 1.05;
+			window.S = { r };
+			// He sprints down the aisle at a slant and meets the run's west face.
+			H.place( g.you, r.x - 2.4, r.z - 3.4, slant );
+			g.script( () => { g.you.aim.yaw = slant; g.you.aim.pitch = 0; return { move: H.still( { yaw: slant, moveZ: 1, sprint: true } ), edges: { fire: false, aim: false }, done: false }; } );
+			const t = H.until( () => H.log.some( ( e ) => e.n === 'shelfToppled' ), 4 );
+			g.script( () => ( { move: H.still(), edges: { fire: false, aim: false }, done: false } ) );
+			g.advance( 0.75 );
+			H.cam( [ r.x + 4.2, 3.3, 10.6 ], [ r.x + 3.4, 0.8, 4 ] ); // from the tills' side, over the row
+			g.advance( 1 / 60 );
+			return { ranFor: t, first: H.log.find( ( e ) => e.n === 'shelfToppled' ), angles: T.runs.filter( ( k ) => k.state !== 'up' ).map( ( k ) => `${ k.id } ${ k.state } ${ k.angle.toFixed( 2 ) }` ) };
+
+		} );
+		await shot( '81-shelves-falling.jpg' );
+		const b = await page.evaluate( () => {
+
+			const g = window.game, T = g.topple.topples;
+			g.advance( 5 );
+			return { toppled: H.log.filter( ( e ) => e.n === 'shelfToppled' ).map( ( e ) => e.runId ), landed: H.log.filter( ( e ) => e.n === 'shelfLanded' ).length, under: H.log.filter( ( e ) => e.n === 'shelfLanded' ).flatMap( ( e ) => e.under ), you: [ + g.you.mover.state.pos.x.toFixed( 1 ), + g.you.mover.state.pos.y.toFixed( 1 ) ], packsOff: g.products.packs.filter( ( k ) => k.state !== 'shelf' ).length, shoppersInTheAisles: g.crowd.agents.filter( ( k ) => k.state !== 'out' && T.blocked( k.x, k.z ) ).length };
+
+		} );
+		await shot( '82-shelves-down.jpg' );
+		const c = await page.evaluate( () => {
+
+			const g = window.game, T = g.topple.topples, J = g.topple.jobs, { r } = window.S;
+			// The player leaves by the front door: the staff calm down and come to work.
+			g.you.mover.teleport( { x: 0, y: 0, z: 34 }, 0 );
+			const busyAfter = H.until( () => g.staff.members.some( ( m ) => m.busy ), 90, 1 / 30 );
+			const m = g.staff.members.find( ( k ) => k.busy ), at = m?.player.mover.state.pos;
+			g.advance( 1.2, 1 / 30 );
+			if ( at ) { H.cam( [ at.x + 2.6, 2.3, at.z - Math.cos( m.busy?.yaw ?? 0 ) * - 2.2 ], [ at.x, 1.0, at.z ] ); g.advance( 1 / 60 ); }
+			window.S.m = m;
+			return { busyAfter, worker: m?.id ?? null, at: at ? [ + at.x.toFixed( 1 ), + at.z.toFixed( 1 ) ] : null, jobs: [ ...J.jobs.keys() ], modes: g.staff.members.map( ( k ) => `${ k.id }:${ k.brain.state.mode }${ k.job ? ' job ' + k.job.run : '' }` ) };
+
+		} );
+		await shot( '83-staff-raises-a-shelf.jpg' );
+		const d = await page.evaluate( () => {
+
+			const g = window.game, T = g.topple.topples;
+			const firstUp = H.until( () => H.log.some( ( e ) => e.n === 'shelfRaised' ), 60, 1 / 30 );
+			const off0 = g.products.packs.filter( ( k ) => k.state !== 'shelf' ).length;
+			g.advance( 20, 1 / 30 );
+			const off1 = g.products.packs.filter( ( k ) => k.state !== 'shelf' ).length, up = T.runs.find( ( k ) => k.id === H.log.find( ( e ) => e.n === 'shelfRaised' )?.runId );
+			if ( up ) { H.cam( [ up.x + 3.2, 2.2, up.z > 0 ? - 2.8 : - 14.5 ], [ up.x, 1.1, up.z ] ); g.advance( 1 / 60 ); }
+			return { firstRaisedAfter: firstUp, raised: H.log.filter( ( e ) => e.n === 'shelfRaised' ).map( ( e ) => e.runId ), packsBackIn20s: off0 - off1, stillOff: off1, err: window.errorCount };
+
+		} );
+		await shot( '84-staff-restocks.jpg' );
+		return { ...a, ...b, staff: c, ...d };
+
+	} },
+
 };
 
 const S = SCENES[ scene ];

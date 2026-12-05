@@ -1,6 +1,7 @@
 // The packs that move (levels/products.js): the loose ones, those that lie on the floor, and the clock.
 //   fling( p, way, push, out, rng )  a pack leaves its place, out of its face or into the shelf
 //   loosen( p )  a pack starts to move, from its shelf or from the floor
+//   take( p )    a pack is picked up, to be put back
 //   step( dt, rng )  loose packs fly, spin, bounce on the floor and come to rest.
 //            At most `maxLoose` move at once: the oldest is laid on the floor.
 // A pack that lands for the first time may spill: step() returns those landings.
@@ -91,6 +92,15 @@ export function createPackMotion( P ) {
 
 	}
 
+	/** A pack is taken up: it neither moves nor lies on the floor any more (somebody puts it back on its shelf). */
+	function take( p ) {
+
+		const i = loose.indexOf( p );
+		if ( i >= 0 ) loose.splice( i, 1 );
+		if ( p.down ) { p.down = false; fallen.splice( fallen.indexOf( p ), 1 ); version ++; }
+
+	}
+
 	/** Nothing moves and nothing lies on the floor any more (a new round). */
 	function clear() {
 
@@ -99,7 +109,7 @@ export function createPackMotion( P ) {
 	}
 
 	return {
-		loose, fallen, landed, layDown, trim, loosen, fling, step, clear,
+		loose, fallen, landed, layDown, trim, loosen, fling, step, clear, take,
 		get time() { return time; },
 		get version() { return version; },
 	};

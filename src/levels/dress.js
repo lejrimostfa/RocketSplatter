@@ -13,6 +13,8 @@
 //            the block itself: blocks.js, look 'car')
 // All the straight parts are one instanced box and all the wheels one
 // instanced cylinder: two draw calls for a level, two shaders.
+// pose( colliderId, { px, py, angle } ) turns every part of one block about the line along z through
+// ( px, py ), by `angle` radians: a run of shelves tipping over (levels/topple.js). null: as built.
 // Event bus: none. blocks.js calls it with the level's colliders.
 
 import * as THREE from 'three/webgpu';
@@ -104,14 +106,29 @@ export function createDress( { scene, colliders, skip = null } ) {
 	};
 
 	const boxes = instanced( new THREE.BoxGeometry( 1, 1, 1 ), new THREE.MeshStandardNodeMaterial( { roughness: 0.6 } ), bars.length, 'dressBars' );
+	// Each bar as built, and the bars of each block: a block that tips takes its bars with it.
+	const built = [], ofBlock = new Map();
 	bars.forEach( ( b, i ) => {
 
 		const c = b.c, cos = Math.cos( c.yaw ), sin = Math.sin( c.yaw ), under = c.center.y - c.half.y;
 		p.set( c.center.x + b.lx * cos + b.lz * sin, under + b.y, c.center.z - b.lx * sin + b.lz * cos );
-		boxes.setMatrixAt( i, m4.compose( p, q.setFromEuler( e.set( 0, c.yaw, 0 ) ), s.set( b.w, b.h, b.d ) ) );
+		built.push( new THREE.Matrix4().compose( p, q.setFromEuler( e.set( 0, c.yaw, 0 ) ), s.set( b.w, b.h, b.d ) ) );
+		boxes.setMatrixAt( i, built[ i ] );
 		boxes.setColorAt( i, col.set( b.color ) );
+		if ( ! ofBlock.has( c.id ) ) ofBlock.set( c.id, [] );
+		ofBlock.get( c.id ).push( i );
 
 	} );
+	const turn = new THREE.Matrix4(), back = new THREE.Matrix4();
+	function pose( colliderId, at ) {
+
+		const list = ofBlock.get( colliderId );
+		if ( ! list ) return;
+		if ( at ) turn.makeTranslation( at.px, at.py, 0 ).multiply( m4.makeRotationZ( at.angle ) ).multiply( back.makeTranslation( - at.px, - at.py, 0 ) );
+		for ( const i of list ) boxes.setMatrixAt( i, at ? m4.multiplyMatrices( turn, built[ i ] ) : built[ i ] );
+		boxes.instanceMatrix.needsUpdate = true;
+
+	}
 
 	// A wheel: its axle along the shorter side of its block (across a car, which is long in Z; across the truck, long in X).
 	// The tyre, and a hub a little wider and smaller.
@@ -130,6 +147,6 @@ export function createDress( { scene, colliders, skip = null } ) {
 	} );
 
 	scene.add( group );
-	return { group, dispose() { group.removeFromParent(); for ( const m of [ boxes, tyres ] ) { m.geometry.dispose(); m.material.dispose(); } } };
+	return { group, pose, dispose() { group.removeFromParent(); for ( const m of [ boxes, tyres ] ) { m.geometry.dispose(); m.material.dispose(); } } };
 
 }
