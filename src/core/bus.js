@@ -19,6 +19,7 @@
 //   roundStarted      { t }
 //   roundEnded        { winner, reason, t }
 //   roundReset        {}
+//   frameRate         { fps }                      frames a second, measured over half a second (game/main.js)
 //   footstep          { playerId, foot: 'L' | 'R', point, yaw, surface, speed,
 //                       kind: 'walk' | 'sprint' | 'crouch' | 'crawl' | 'land' }
 //   slideStarted      { playerId, kind: 'tactical' | 'knee', point, dir, speed, surface }

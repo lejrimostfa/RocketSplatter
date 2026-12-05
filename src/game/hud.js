@@ -13,6 +13,9 @@
 //   vaultHintChanged   "Space: vault", in the yellow of the bumpers
 //   crawlHintChanged   "Hold C: lie down to crawl under", same place
 
+// The body's parts in words. Also read by the camera's data (camOsd.js).
+export const PART = { head: 'head', mask: 'mask', torso: 'torso', pack: 'pack', armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg', marker: 'marker' };
+
 export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 	// The other modes are on the title screen (index.html), one click away.
@@ -45,7 +48,6 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 	const q = ( c ) => root.querySelector( c );
 	const top = q( '.top' ), feed = q( '.feed' ), banner = q( '.banner' ), stats = q( '.stats' ), start = q( '.start' );
 	const name = ( id ) => names[ id ] ?? id;
-	const PART = { head: 'head', mask: 'mask', torso: 'torso', pack: 'pack', armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg', marker: 'marker' };
 
 	function line( text, cls = '' ) {
 

@@ -190,9 +190,11 @@ export async function play( mode, prepared ) {
 	// The lens decides the field of view (post.js, lens.js).
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	run.life?.( life );
-	const hud = createHud( { bus, localId: you.id, names: { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names, ...( level.allies ? { home: 'Your team', away: 'The rival team' } : {} ) }, mode } );
-	// The camera's data, top right (camOsd.js). Bus: pausedChanged turns REC into STBY.
-	const camOsd = createCamOsd( { bus, parent: hud.root, canvas: renderer.domElement } );
+	const names = { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names, ...( level.allies ? { home: 'Your team', away: 'The rival team' } : {} ) };
+	const hud = createHud( { bus, localId: you.id, names, mode } );
+	// The camera's data, top right (camOsd.js): REC, the clock, the time played, the scores, the frames a second,
+	// and the body when it is hit. It listens to the bus only.
+	const camOsd = createCamOsd( { bus, parent: hud.root, canvas: renderer.domElement, localId: you.id, mine: [ you.id, you.side ], names } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
 
@@ -549,7 +551,7 @@ export async function play( mode, prepared ) {
 
 		post.render( dt );
 		frames ++; fpsT += dt;
-		if ( fpsT > 0.5 ) { fps = frames / fpsT; frames = 0; fpsT = 0; refreshHud(); }
+		if ( fpsT > 0.5 ) { fps = frames / fpsT; frames = 0; fpsT = 0; bus.emit( 'frameRate', { fps } ); refreshHud(); }
 
 	}
 
@@ -663,7 +665,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { run.paused?.( camera ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
+		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, camOsd, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },

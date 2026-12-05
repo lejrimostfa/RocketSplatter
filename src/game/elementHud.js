@@ -3,7 +3,8 @@
 //   bottom left    the local body, only for a few seconds after a hit: one
 //                  figure in outline, arms out, in a circle and a square, with
 //                  the painted cells in their real colours, and a bar of the
-//                  painted share up to the threshold (maths in game/bodyChart.js)
+//                  painted share up to the threshold (drawn by game/bodyChartDraw.js).
+//                  The camera's data (camOsd.js) shows the same body top right and hides this one
 //   bottom centre  the balls carried: how many of the colour being fired, in that colour, its
 //                  name, and a dot for each reservoir waiting under it. The
 //                  game's own ammunition line is hidden: there are no pods here
@@ -13,7 +14,7 @@
 // playerRespawned, roundReset. Emits nothing.
 
 import { ballColor, ballName } from '../sim/elements.js';
-import { chartCells, chartOutline, FRAME } from './bodyChart.js';
+import { drawBodyChart } from './bodyChartDraw.js';
 
 const W = 150, H = 150; // CSS px of the drawing
 const SHOWN = 3000; // ms the body stays on screen after a hit
@@ -59,7 +60,6 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 	canvasEl.width = Math.round( W * dpr ); canvasEl.height = Math.round( H * dpr );
 
 	let last = null; // the last bodyChanged of the local player
-	const trace = ( g, points ) => { g.moveTo( points[ 0 ][ 0 ] * W, points[ 0 ][ 1 ] * H ); for ( let i = 1; i < points.length; i ++ ) g.lineTo( points[ i ][ 0 ] * W, points[ i ][ 1 ] * H ); g.closePath(); };
 
 	function drawBody() {
 
@@ -68,25 +68,7 @@ export function createElementHud( { bus, localId, root = document.body } ) {
 		if ( g ) {
 
 			g.setTransform( canvasEl.width / W, 0, 0, canvasEl.height / H, 0, 0 );
-			g.clearRect( 0, 0, W, H );
-			// The circle and the square, faint.
-			const { circle, square } = FRAME;
-			g.strokeStyle = 'rgba(230,230,230,.3)'; g.lineWidth = 1;
-			g.strokeRect( square.x * W, square.y * H, square.w * W, square.h * H );
-			g.beginPath(); g.arc( circle.x * W, circle.y * H, circle.r * W, 0, 2 * Math.PI ); g.stroke();
-			// The body is the union of its parts. Stroked thick then emptied: only the outer line is left.
-			const body = () => { g.beginPath(); for ( const o of chartOutline() ) trace( g, o.points ); };
-			g.strokeStyle = 'rgba(244,232,200,.95)'; g.lineWidth = 3; g.lineJoin = 'round';
-			body(); g.stroke();
-			g.globalCompositeOperation = 'destination-out'; g.fill(); g.globalCompositeOperation = 'source-over';
-			// The paint, kept inside the line.
-			if ( last?.parts ) {
-
-				g.save(); body(); g.clip();
-				for ( const c of chartCells( last.parts ) ) { g.fillStyle = g.strokeStyle = hex( c.color ); g.lineWidth = 0.6; g.beginPath(); trace( g, c.points ); g.fill(); g.stroke(); }
-				g.restore();
-
-			}
+			drawBodyChart( g, W, H, last?.parts );
 
 		}
 
