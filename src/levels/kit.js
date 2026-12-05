@@ -11,6 +11,7 @@
 //   h          default height, m
 //   surface    core/surfaces.js key: how a ball breaks, a step sounds
 //   vaultable  low enough to vault (under the vault's 1.25 m)
+//   vaultTop   the highest rise a vault takes over it, when above the vault's 1.25 m (a car: 1.5)
 //   walkable   its top can be stood on
 //   color      blockout colour
 //   look       how blocks.js dresses it: 'plain', 'glass', 'car'. 'rack': an open shelf, drawn by dress.js alone
@@ -38,7 +39,8 @@ export const BLOCKS = {
 	ladder: { h: 3.1, surface: 'plastic', color: '#c9b458', look: 'plain', round: 0.01, texel: 0.05, cap: 64, paint: false, cover: false, ladder: true, bare: true },
 	// Outdoors. A car stands 0.5 m off the ground on its wheels: a prone body passes under it, between them.
 	fence: { h: 2.6, surface: 'concrete', color: '#9a978f', look: 'plain', round: 0.02, texel: 0.08, cap: 512 },
-	car: { h: 0.95, surface: 'plastic', color: '#2c4a7a', look: 'car', round: 0.12, texel: 0.025, cap: 256, walkable: true },
+	// Its roof is 1.45 m up, over a walker's vault (1.25): vaultTop lets a body vault it all the same, across or along.
+	car: { h: 0.95, surface: 'plastic', color: '#2c4a7a', look: 'car', round: 0.12, texel: 0.025, cap: 256, walkable: true, vaultable: true, vaultTop: 1.5 },
 	wheel: { h: 0.62, surface: 'plastic', color: '#151515', look: 'plain', round: 0.08, texel: 0.02, cap: 64, paint: false, bare: true },
 	truck: { h: 2.6, surface: 'plastic', color: '#d9d6cc', look: 'plain', round: 0.06, texel: 0.03, cap: 512, walkable: true },
 	container: { h: 2.6, surface: 'plastic', color: '#a3432e', look: 'plain', round: 0.04, texel: 0.03, cap: 512 },
@@ -66,7 +68,7 @@ export function blockCollider( o, y = 0 ) {
 		id: o.id, kind: 'block', block: o.kind, type: 'box',
 		center: { x: o.x, y: y + lift + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: o.yaw ?? 0,
 		size: [ o.w, h, o.d ], surface: k.surface, vaultable: !! k.vaultable, walkable: !! k.walkable, lift,
-		...( k.cover === false ? { cover: false } : {} ), ...( k.ladder ? { ladder: true } : {} ), ...( o.bay ? { bay: o.bay } : {} ), ...( o.color ? { color: o.color } : {} ),
+		...( k.vaultTop ? { vaultTop: k.vaultTop } : {} ), ...( k.cover === false ? { cover: false } : {} ), ...( k.ladder ? { ladder: true } : {} ), ...( o.bay ? { bay: o.bay } : {} ), ...( o.color ? { color: o.color } : {} ),
 	};
 
 }
