@@ -99,13 +99,16 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 			staff?.update( dt, on );
 			// Bodies that stand in the same place push each other apart. A hard meeting is told to the bus, once a moment.
 			const movers = [ ...players.map( ( p ) => ( { id: p.id, state: p.mover.state, on: on && p.alive && ! rules.isJailed( p.id ) } ) ), ...( staff?.members ?? [] ).map( ( m ) => ( { id: m.id, state: m.player.mover.state, on } ) ) ];
-			for ( const e of bump( movers, crowd?.agents ?? [] ) ) if ( time - lastBump > 0.4 ) { lastBump = time; bus.emit( 'bodiesBumped', e ); }
+			for ( const e of bump( movers, crowd?.agents ?? [], undefined, time ) ) if ( time - lastBump > 0.4 ) { lastBump = time; bus.emit( 'bodiesBumped', e ); }
 			if ( ! crowd ) return;
 			time += dt;
 			// The crowd makes room for every body that walks: the players, the bots and the staff.
+			// How each shopper moved this frame, for the next bump: one who runs shoves (levels/bump.js).
+			for ( const a of crowd.agents ) { a.px = a.x; a.pz = a.z; }
 			crowd.update( dt, [ ...players.map( ( p ) => p.mover.state.pos ), ...( staff?.members ?? [] ).map( ( m ) => m.player.mover.state.pos ) ] );
 			for ( const a of crowd.agents ) {
 
+				a.vx = dt > 0 ? ( a.x - a.px ) / dt : 0; a.vz = dt > 0 ? ( a.z - a.pz ) / dt : 0;
 				const now = a.state === 'flee' || a.state === 'hide';
 				if ( now && ! scared.get( a.id ) && time - lastScream >= SCREAM.every && rng() < SCREAM.share ) scream( a, 'fright' );
 				scared.set( a.id, now );

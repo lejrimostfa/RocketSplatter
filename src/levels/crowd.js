@@ -201,8 +201,11 @@ export function createCrowd( { graph, colliders, count, rng, standable = () => t
 			};
 			// One walking back to a node keeps his line: pushed off it by the others there, he would never stand on it.
 			// The step to the right is for one who walks: one who stands only makes room.
-			if ( ! a.exact ) for ( let j = 0; j < agents.length; j ++ ) if ( j !== i ) push( agents[ j ], P.gap, a.to === a.node || a.wait > 0 ? 0 : 0.8 );
-			for ( const p of players ) push( p, P.push, 0 );
+			const stands = a.to === a.node || a.wait > 0 || a.crouch > 0.5;
+			if ( ! a.exact ) for ( let j = 0; j < agents.length; j ++ ) if ( j !== i ) push( agents[ j ], P.gap, stands ? 0 : 0.8 );
+			// Only one who walks makes room for a body. One who stands or crouches is in the way, one who runs
+			// barges through: the body goes round the first, and is shoved by the second (levels/bump.js).
+			if ( ! stands && a.speed < P.run[ 0 ] ) for ( const p of players ) push( p, P.push, 0 );
 
 		}
 
@@ -234,7 +237,7 @@ export function createCrowd( { graph, colliders, count, rng, standable = () => t
 
 		},
 
-		/** One frame. players: positions { x, z } the crowd makes room for. */
+		/** One frame. players: positions { x, z } of the bodies a walking shopper makes room for (spread). */
 		update( dt, players = [] ) {
 
 			time += dt;

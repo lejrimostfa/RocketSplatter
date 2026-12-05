@@ -1,5 +1,5 @@
 // Bodies bump (src/levels/bump.js): two movers in the same place are pushed apart, a shopper in the
-// way holds a body back, and bodies that are not on the same floor or not in the round are left alone.
+// way stops a body, one who runs shoves it, and bodies that are not on the same floor or not in the round are left alone.
 // Then the crowd's own habits that go with it (src/levels/crowd.js): each shopper calms down on his
 // own, and a queue in a doorway does not go round and round.
 import { describe, it, expect, afterAll } from 'vitest';
@@ -40,18 +40,45 @@ describe( 'bodies bump', () => {
 
 	} );
 
-	it( 'holds a body back at a shopper in its way, without moving the shopper, and tells of a hard meeting', () => {
+	it( 'stops a body at a shopper in its way, without moving the shopper, and tells of a hard meeting', () => {
 
 		const a = body( 'a', 0, 0, { vx: 4 } ), shopper = { id: 's', x: 0.3, z: 0, state: 'wander' };
 		const met = bump( [ a ], [ shopper ] );
-		expect( a.state.pos.x ).toBeLessThan( 0 );
+		// Solid: put back out of him at once, and its way into him stops.
+		expect( Math.hypot( a.state.pos.x - 0.3, a.state.pos.z ) ).toBeCloseTo( B.withCivilian, 9 );
+		expect( a.state.vel.x ).toBeCloseTo( 0, 9 );
 		expect( shopper ).toMatchObject( { x: 0.3, z: 0 } );
 		expect( met ).toEqual( [ expect.objectContaining( { a: 'a', b: 's' } ) ] );
 		expect( met[ 0 ].speed ).toBeCloseTo( 4, 6 );
 		// A walk into him is no hard meeting.
 		expect( bump( [ body( 'b', 0, 0, { vx: 1.2 } ) ], [ shopper ] ) ).toEqual( [] );
+		// Running into him again and again never gets a body through.
+		const c = body( 'c', - 1, 0 );
+		for ( let i = 0; i < 120; i ++ ) { c.state.pos.x += 5 / 60; bump( [ c ], [ shopper ] ); }
+		expect( c.state.pos.x ).toBeLessThan( 0.3 );
 		// Two rivals who run into each other meet hard.
 		expect( bump( [ body( 'd', 0, 0, { vx: 3 } ), body( 'e', 0.4, 0, { vx: - 3 } ) ] )[ 0 ] ).toMatchObject( { a: 'd', b: 'e', speed: 6 } );
+
+	} );
+
+	it( 'is shoved off by a shopper who runs into it, once a moment, not by one who walks', () => {
+
+		const a = body( 'a', 0, 0 ), runner = { id: 'r', x: 0.4, z: 0, vx: - 4, vz: 0, state: 'flee' };
+		const met = bump( [ a ], [ runner ], B, 10 );
+		expect( a.state.vel.x ).toBeCloseTo( - B.shove, 9 );
+		expect( met[ 0 ] ).toMatchObject( { a: 'r', b: 'a', shove: true } );
+		// The same two a moment later: no second shove yet.
+		a.state.vel.x = 0; a.state.pos.x = 0;
+		bump( [ a ], [ runner ], B, 10 + B.shoveEvery / 2 );
+		expect( a.state.vel.x ).toBeCloseTo( 0, 9 );
+		a.state.pos.x = 0;
+		bump( [ a ], [ runner ], B, 10 + B.shoveEvery + 0.01 );
+		expect( a.state.vel.x ).toBeLessThan( 0 );
+		// One who walks into it, or runs away from it, shoves nobody.
+		const b = body( 'b', 0, 0 );
+		bump( [ b ], [ { id: 'w', x: 0.4, z: 0, vx: - 1.2, vz: 0 } ], B, 10 );
+		bump( [ b ], [ { id: 'o', x: 0.4, z: 0, vx: 4, vz: 0 } ], B, 10 );
+		expect( b.state.vel.x ).toBeCloseTo( 0, 9 );
 
 	} );
 
