@@ -23,7 +23,7 @@ import { rackParts } from './rack.js';
 
 const C = { rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
 
-export function createDress( { scene, colliders } ) {
+export function createDress( { scene, colliders, skip = null } ) {
 
 	const bars = [], wheels = [];
 	/** A box of size ( w, h, d ) at ( lx, y, lz ) in the frame of block c: x across, z along, y from the floor under it. */
@@ -78,7 +78,7 @@ export function createDress( { scene, colliders } ) {
 			for ( const s of [ - 1, 1 ] ) for ( const t of [ - 1, 0, 1 ] ) bar( c, t * ( hx - 0.05 ), 0.072, s * ( hz - 0.03 ), 0.12, 0.096, 0.1, C.wood );
 			for ( const t of [ - 0.25, 0.25 ] ) { bar( c, t * w, h / 2 + 0.08, 0, 0.035, h - 0.15, d + 0.012, C.strap ); bar( c, t * w, top + 0.004, 0, 0.035, 0.008, d + 0.012, C.strap ); }
 
-		} else if ( c.block === 'car' ) {
+		} else if ( c.block === 'car' && ! skip?.has( 'car' ) ) { // a car drawn as a model has its own bumpers and mirrors
 
 			for ( const s of [ - 1, 1 ] ) {
 
@@ -113,17 +113,18 @@ export function createDress( { scene, colliders } ) {
 
 	} );
 
-	// A wheel: its axle across the car (the block's X). The tyre, and a hub a little wider and smaller.
+	// A wheel: its axle along the shorter side of its block (across a car, which is long in Z; across the truck, long in X).
+	// The tyre, and a hub a little wider and smaller.
 	const round = new THREE.CylinderGeometry( 0.5, 0.5, 1, 18 ).rotateZ( Math.PI / 2 );
 	const tyres = instanced( round, new THREE.MeshStandardNodeMaterial( { roughness: 0.85 } ), wheels.length * 2, 'dressWheels' );
 	wheels.forEach( ( c, i ) => {
 
-		q.setFromEuler( e.set( 0, c.yaw, 0 ) );
+		const turned = c.size[ 0 ] > c.size[ 2 ], wide = turned ? c.size[ 2 ] : c.size[ 0 ], dia = Math.min( c.size[ 1 ], turned ? c.size[ 0 ] : c.size[ 2 ] );
+		q.setFromEuler( e.set( 0, c.yaw + ( turned ? Math.PI / 2 : 0 ), 0 ) );
 		p.set( c.center.x, c.center.y, c.center.z );
-		const dia = Math.min( c.size[ 1 ], c.size[ 2 ] );
-		tyres.setMatrixAt( i * 2, m4.compose( p, q, s.set( c.size[ 0 ], dia, dia ) ) );
+		tyres.setMatrixAt( i * 2, m4.compose( p, q, s.set( wide, dia, dia ) ) );
 		tyres.setColorAt( i * 2, col.set( C.tyre ) );
-		tyres.setMatrixAt( i * 2 + 1, m4.compose( p, q, s.set( c.size[ 0 ] + 0.02, dia * 0.55, dia * 0.55 ) ) );
+		tyres.setMatrixAt( i * 2 + 1, m4.compose( p, q, s.set( wide + 0.02, dia * 0.55, dia * 0.55 ) ) );
 		tyres.setColorAt( i * 2 + 1, col.set( C.hub ) );
 
 	} );

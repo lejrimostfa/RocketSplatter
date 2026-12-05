@@ -19,6 +19,7 @@ import { float, vec3, abs, fract, max, mix, step, smoothstep } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { AISLES, BUILDING, CEILING } from '../supermarket/site.js';
 import { createBlocks } from '../blocks.js';
+import { loadModels, createBlockModels } from '../models.js';
 import { createProducts, packRGB, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
 import { createGoodsFloor, GOODS } from '../productsFloor.js';
@@ -61,9 +62,12 @@ export function createRuntime() {
 
 		},
 
-		props( { scene, painter, colliders, props } ) {
+		async props( { scene, painter, colliders, props } ) {
 
-			Object.assign( props.paintables, createBlocks( { scene, painter, colliders } ).paintables );
+			// Outdoors, the cars, the truck and the containers are models, and the building and the fence are dressed
+			// (levels/models.js). What did not load is drawn as a block.
+			const models = createBlockModels( { scene, painter, colliders, models: await loadModels( [ 'car', 'truck', 'container', 'facade', 'fence' ] ), statics: [ 'facade', 'fence' ] } );
+			Object.assign( props.paintables, createBlocks( { scene, painter, colliders, skip: models.kinds } ).paintables, models.paintables );
 			// A strip light under the roof over each aisle that has no skylight, and the fill.
 			const lamp = new THREE.MeshStandardNodeMaterial( { color: 0x202020, emissive: LAMPS.color, emissiveIntensity: LAMPS.glow } );
 			const strip = new THREE.BoxGeometry( LAMPS.width, 0.06, LAMPS.length );

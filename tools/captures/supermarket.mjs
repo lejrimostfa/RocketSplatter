@@ -386,6 +386,40 @@ const SCENES = {
 
 	} },
 
+	// Outdoors: the cars, the truck and the containers as models, the facade and the fence dressed, and a ball's splat on a car.
+	yard: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game;
+			H.noCrowd();
+			g.start(); g.advance( 3.2 );
+			const car = g.colliders.find( ( c ) => c.block === 'car' && Math.abs( c.center.x + 0.1 ) < 4 && c.center.z < 30 ) ?? g.colliders.find( ( c ) => c.block === 'car' );
+			window.S = { car };
+			// Three balls on a car's side, from 4 m.
+			let hits = 0, shots = 0;
+			g.bus.on( 'paintballImpact', ( e ) => { if ( e.shooterId === 'you' && e.colliderId === car.id ) hits ++; } );
+			g.bus.on( 'shotFired', ( e ) => { if ( e.shooterId === 'you' ) shots ++; } );
+			// From between the two rows, on its nose and bonnet.
+			const s = car.center.z < 30 ? 1 : - 1;
+			H.place( g.you, car.center.x + 0.4, car.center.z + s * 5, s > 0 ? 0 : Math.PI );
+			H.script( () => ( { x: car.center.x - 0.5 + 0.5 * ( shots % 3 ), y: 0.85 + 0.1 * ( shots % 3 ), z: car.center.z + s * 2.0 } ), () => shots < 3 );
+			H.until( () => shots >= 3, 4 ); g.advance( 1.2 );
+			const P = g.props.paintables[ car.id ];
+			H.cam( [ car.center.x - 3.6, 1.6, car.center.z + s * 5.2 ], [ car.center.x, 0.9, car.center.z ] );
+			g.advance( 1 / 60 );
+			return { car: car.id, shots, onTheCar: hits, stamps: P?.layer.stamps, layer: P ? P.layer.width + 'x' + P.layer.height : null, models: g.scene.getObjectByName( 'blockModels' )?.children.length, paintMB: Math.round( g.painter.stats().bytes / 1048576 ), layers: g.painter.stats().layers };
+
+		} );
+		await shot( '77-car-park-models.jpg' );
+		const view = ( pos, at ) => page.evaluate( ( [ pos, at ] ) => { H.cam( pos, at ); window.game.advance( 1 / 60 ); }, [ pos, at ] );
+		await view( [ 17, 2.2, - 25.5 ], [ 7, 1.8, - 32.5 ] ); await shot( '78-yard-truck.jpg' );
+		await view( [ - 2.5, 2.0, - 26 ], [ - 8, 1.3, - 30 ] ); await shot( '79-yard-containers-back-wall.jpg' );
+		await view( [ 9, 2.2, 33 ], [ - 1, 2.6, 22 ] ); await shot( '80-facade-front.jpg' );
+		return { ...a, err: await page.evaluate( () => window.errorCount ) };
+
+	} },
+
 };
 
 const S = SCENES[ scene ];

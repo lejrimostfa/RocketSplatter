@@ -45,7 +45,8 @@ function carColor( base, size ) {
 
 }
 
-export function createBlocks( { scene, painter, colliders } ) {
+/** skip: block kinds drawn elsewhere, as models (levels/models.js): no box, and none of their dress. */
+export function createBlocks( { scene, painter, colliders, skip = null } ) {
 
 	const paintables = {}, group = new THREE.Group();
 	group.name = 'blocks';
@@ -54,7 +55,7 @@ export function createBlocks( { scene, painter, colliders } ) {
 
 		if ( c.kind !== 'block' ) continue;
 		const k = BLOCKS[ c.block ], [ w, h, d ] = c.size;
-		if ( k.bare ) continue;
+		if ( k.bare || skip?.has( c.block ) ) continue;
 		const box = createRoundedAtlasBox( w, h, d, { radius: k.round } );
 		// A block with paint: false (a roof) has no layer: a ball breaks on it and leaves nothing.
 		const layer = k.paint === false ? null : painter.createLayer( { name: c.id, geometry: box.geometry, ...atlasSize( box.metres, k.texel, k.cap ) } );
@@ -75,7 +76,7 @@ export function createBlocks( { scene, painter, colliders } ) {
 
 	}
 
-	group.add( createDress( { scene: group, colliders } ).group );
+	group.add( createDress( { scene: group, colliders, skip } ).group );
 	scene.add( group );
 	return { group, paintables };
 
