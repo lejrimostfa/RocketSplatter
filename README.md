@@ -241,6 +241,7 @@ The scripted acceptance run (`play the acceptance run` in the settings, or `game
 - A shot has the colour of the ball it takes from the hopper (`src/game/hopperPaint.js`, unit tested). A round starts with a mixed hopper. A pod holds one colour, and each pod its own. So after a reload the old balls still in the heap come out in their colours, among the new ones, and then every shot is the pod's colour.
 - The mouse is captured on the first click. Where the window refuses it (an embedded browser pane), the game plays with a free mouse and says so.
 - Elimination banner and a minimal HUD, with the keys for the sight, the lean and the crouch at the bottom of the screen.
+- The camera's data on the picture, top right, as in the trailer: a blinking REC, the unit, the date and the real clock, then the picture's height (`src/game/camOsd.js`, unit tested; `docs/captures/77-camera-data-top-right.jpg`). Paused, it says STBY and the dot stops blinking. Settings, Camera, "camera data" turns it off.
 
 **Approximations**
 - The body is a generated character (`assets/generated/paintballer`, Meshy: 35 credits and one OpenAI image) drawn on the game's own 18 bones (`src/game/paintballer.js`, `src/game/skinFit.js`, unit tested). The poser and the two-bone IK still make every pose: no animation clip is played. Each of the character's 24 joints rides the logical bone it stands for, with its fit as bind matrix, so the skin goes in one step from its modelled pose to the pose of the frame. `?mannequin` brings back the tubes.

@@ -45,6 +45,7 @@ import { createBalls } from './balls.js';
 import { BODYCAM, TEMPLE } from './ballSize.js';
 import { createBodycam } from './bodycam.js';
 import { createHud } from './hud.js';
+import { createCamOsd } from './camOsd.js';
 import { createPauseMenu } from './pauseMenu.js';
 import { createAutoWipe } from './autoWipe.js';
 import { createInput } from './input.js';
@@ -190,6 +191,8 @@ export async function play( mode, prepared ) {
 	const bodycam = createBodycam( { camera, bus, playerId: you.id, world, markerLength: markerLength( you ), stockLength: stockLength( you ), settings: { fov: post.setLens( post.settings.lens ).fov } } );
 	run.life?.( life );
 	const hud = createHud( { bus, localId: you.id, names: { ...Object.fromEntries( players.map( ( p ) => [ p.id, p.name ] ) ), ...life.names, ...( level.allies ? { home: 'Your team', away: 'The rival team' } : {} ) }, mode } );
+	// The camera's data, top right (camOsd.js). Bus: pausedChanged turns REC into STBY.
+	const camOsd = createCamOsd( { bus, parent: hud.root, canvas: renderer.domElement } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
 
@@ -584,6 +587,7 @@ export async function play( mode, prepared ) {
 	const sunHeight = fCam.add( settings, 'sun', 5, 80, 1 ).name( 'sun height' ).onChange( ( v ) => daylight.set( { elevation: v } ) );
 	if ( daylight.photo || ! outdoor ) sunHeight.disable(); // the picture of the sky fixes it; indoor rooms have their own sun
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
+	fCam.add( camOsd.settings, 'on' ).name( 'camera data (REC, clock)' ).onChange( camOsd.refresh );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
 	fBall.add( marks.settings, 'size', 0.6, 2.5, 0.05 ).name( 'splash size (1 is real)' );
