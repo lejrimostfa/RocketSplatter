@@ -1,6 +1,6 @@
 # RocketSplatter: relay document
 
-State on 2026-12-05, late, after the shelves that fall. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+State on 2026-12-05, night, after the fixes of the user's play. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
 
 ## The project
 
@@ -61,6 +61,15 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - Proof shots `72` to `80`.
 - The same evening, the user's idea: a run of shelves can be pushed over and falls like a domino on the next (`levels/topple.js`, `toppleWire.js`). The player runs into it or leans on it 1.4 s; a bot pushes one onto a rival in the next aisle. The staff walk to an end of the run, lift it, then put its packs back one by one (`levels/toppleJobs.js`): it keeps them busy for minutes, a diversion. Shoppers keep out of an aisle where a run lies. Proof shots `81` to `84`. The runs are 0.9 m deep (1.2 m before, too wide), the aisles 2.5 m.
 
+- After the user's play of 2026-12-05 (commits `fceff75` to `0300b90`), seven things he reported:
+  - Bodies bump (`levels/bump.js`): nobody walks through a guard, a rival or a shopper.
+  - Each shopper calms down on his own, 20 s after the last noise he heard. Before, the crowd waited for quiet everywhere, which a fight never gives.
+  - No more queue going round in a doorway: a door is no hiding place, and one who stands at his node stays where he was pushed.
+  - Nobody comes back on somebody (`game/spawnPick.js`): spawns, the cell's places, the cell's door.
+  - A run that goes over groans and crashes (`audio` creak, crash).
+  - The staff put back what balls knocked off a run that stands, not only a run that lay, and work through a far fight.
+  - The cars' bonnet had a hole (faces wound the wrong way in `build.py`); a test now looks at each model from five sides.
+
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
 - Balls come from reservoirs. A fallen body drops his.
@@ -84,6 +93,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - The open racks: the bots and the staff do not see through them, the player does. To judge at the play test.
 - The staff's run (3.8 m/s for 6 s, seven chases in ten) and the new training stands: numbers from scripts, not from a hand on the keys.
 - Shelves pushed over: the numbers are a first guess (a run at 4.5 m/s or a lean of 1.4 s, a lift of 2.5 s, a pack back every 0.3 s, a bot pushing six times in ten). A whole row down is about 1600 packs on the floor: the frame time with that many was not measured in a visible window.
+- The fixes of the user's play (bumps, calm, doorways, spawns, the crash, restocking): checked by tests and by scripted matches of 150 to 200 s, not by a hand on the keys. The crash and the groan were never heard. Three shoppers in 200 s still paced in a small room.
 - The outdoor models were looked at in four captures, not walked round. The yellow car's bonnet may read dark from a low angle.
 - Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
 - The new body motion: never played by hand.
@@ -134,6 +144,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Do not chain a commit after `vitest | tail`: the pipe hides a failure. Read the result first.
 - Proof shots: `node tools/captures/supermarket.mjs <scene>` with the dev server on 5324. Scenes: `idle`, `staffHit`, `guardHands`, `goods`, `ductWatch`, `crowdPaint`, `rack`, `staffRun`, `yard`, and `training` for the course's new stands. Each prints what it measured and the pipelines built in play.
 - Outdoor models: `Blender -b --factory-startup --python assets/generated/supermarket_yard/build/build.py`, then copy `export/*.glb` to `public/props`. Three.js draws one side of a face: `build.py` winds each face away from its piece's middle, Blender's own recalculation fails on pieces that overlap.
+- To find an oddity the user describes, play a real match by script and measure it (who walks far in a small box, who comes back how near to whom): a pure test of the crowd alone did not show the queue in the doorway, the real game did.
 - A static model (`facade`, `fence`) must never be looked up as a block's model: the fence's walls are blocks of kind `fence`. That name clash drew the lot's posts four times, 24 m off, through the shop, with no collider, and left the fence's walls undrawn, from `0115753` to the fix (`models.js` `modelOf`). The user saw it: shelves fell through posts. Look at a capture for what should not be there, not only for what should.
 - A staff body with a new clip: add it to `assets/generated/npc_export.py` (or `mayor/build/export.py`), run it in Blender, copy the GLB to `public/characters`.
 - Headless captures: use the system Chrome, `CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. The Playwright Chromium cache is gone.
