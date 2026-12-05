@@ -196,6 +196,15 @@ Since 2026-12-05 a shelf is an open rack (`levels/rack.js`): no box is drawn, a 
 - The supermarket's runtime wires it: no change to `main.js`. Bus: `propBroken { colliderId, point, kind: 'products', count }`.
 - Done 2026-12-05 (`productsFloor.js`): a pack on the floor has a hit capsule in the world (the newest 400), so a ball breaks on it, paints it and knocks it along. A body that walks into the packs kicks them along: players, bots, staff, shoppers. It is not stopped by them: they are 10 to 30 cm, and the nav is not rebuilt for them. The packs a ball knocks off take its colour as an instance tint. Packs that strike the floor emit `goodsFell`, and the audio plays a clatter there.
 
+### Shelves that go over (user, 2026-12-05)
+
+- `levels/topple.js`, pure: the 14 runs, each of three pieces. `push( run, dir, by )` sends one over about the foot of its far face, flat in 1.15 s. A run is 2.2 m high and an aisle 2.2 m wide: past 1.15 rad it knocks the next run of its row, which falls the same way. Down, a run is one slab 2.2 x 1.2 x 8 m, vaultable and walkable; its colliders are changed in place and come back as they were when it is raised.
+- `levels/toppleWire.js`: who pushes (the player by a run at it or a lean, a bot onto a rival in the next aisle), the goods thrown (`products.spill`), the parts drawn turning (`dress.js` `pose`), the bodies put on top at the landing, the bus (`shelfToppled`, `shelfLanded`, `shelfRaised`, `shelfRestocked`).
+- `levels/toppleJobs.js`: the staff. The nearest member on his round takes a run that lies, stands at its end in the cross aisle, lifts it in 2.5 s, then restores one pack every 0.3 s (`products.restore`), two members at most per run. His brain is held in its check while calm, and still sees and hears.
+- The shoppers: `crowd.js` `setBlocked` keeps them off the nodes where a run lies.
+- The training course's stand `push` uses the same wire, for its own two runs only.
+- Not done: no nav change for the bots and the staff, no point for a rival under a run, no lifting clip.
+
 ### The people as people (user, 2026-12-03)
 
 - The supermarket's people are drawn with the Meshy bodies made for the village (`public/characters`). No new asset.

@@ -1,6 +1,6 @@
 # RocketSplatter: relay document
 
-State on 2026-12-05, evening, at commit `f64e5d3`. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+State on 2026-12-05, late, after the shelves that fall. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
 
 ## The project
 
@@ -20,7 +20,7 @@ State on 2026-12-05, evening, at commit `f64e5d3`. Read this first when you pick
 | 4 | `?temple` | Match in the Infinitex temple, full look | built |
 | 5 | `?supermarket` | Living level 1: free for all, staff, shoppers | built, first play test done, leftovers done 2026-12-05 |
 | 6 | `?elements` | Element balls, capture points, in the temple | steps 1 to 3 built |
-| 7 | `?training` | Training course, one stand per move | 17 stands, a medal |
+| 7 | `?training` | Training course, one stand per move | 18 stands, a medal |
 
 Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
@@ -59,6 +59,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - Bots cross the whole duct by the ledges and come down by any grille.
   - Outdoors is dressed: the cars, the truck and the containers are models built by code in Blender, the facade and the fence too (`levels/models.js`, `assets/generated/supermarket_yard/build/build.py`, `public/props`). The block keeps the collider, the model is drawn and painted.
   - Proof shots `72` to `80`.
+- The same evening, the user's idea: a run of shelves can be pushed over and falls like a domino on the next (`levels/topple.js`, `toppleWire.js`). The player runs into it or leans on it 1.4 s; a bot pushes one onto a rival in the next aisle. The staff walk to an end of the run, lift it, then put its packs back one by one (`levels/toppleJobs.js`): it keeps them busy for minutes, a diversion. Shoppers keep out of an aisle where a run lies. Proof shots `81` to `84`.
 
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
@@ -66,8 +67,8 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Five capture points, two teams of three, a live map.
 
 ### Training course
-- 17 stands in `src/levels/training/stands.js`, gates locked until done, K skips. Tested in `tests/levels/training.test.js`.
-- Added 2026-12-05: a gun over the trench that hits a standing body, cutouts that rise by surprise (an armed one sometimes with an innocent one beside it), a lob over a wall, and a medal for the total time (gold under 200 s).
+- 18 stands in `src/levels/training/stands.js`, gates locked until done, K skips. Tested in `tests/levels/training.test.js`.
+- Added 2026-12-05: a stand where a shelf is pushed over and knocks the next, a gun over the trench that hits a standing body, cutouts that rise by surprise (an armed one sometimes with an innocent one beside it), a lob over a wall, and a medal for the total time (gold under 200 s).
 - User rule: add a stand each time a move is added.
 
 ### Media
@@ -82,6 +83,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - The ledge past a grille: crossed by a bot and by a scripted body, not by a hand on the keys.
 - The open racks: the bots and the staff do not see through them, the player does. To judge at the play test.
 - The staff's run (3.8 m/s for 6 s, seven chases in ten) and the new training stands: numbers from scripts, not from a hand on the keys.
+- Shelves pushed over: the numbers are a first guess (a run at 4.5 m/s or a lean of 1.4 s, a lift of 2.5 s, a pack back every 0.3 s, a bot pushing six times in ten). A whole row down is about 1600 packs on the floor: the frame time with that many was not measured in a visible window.
 - The outdoor models were looked at in four captures, not walked round. The yellow car's bonnet may read dark from a low angle.
 - Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
 - The new body motion: never played by hand.
@@ -100,7 +102,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Fallen goods do not stop a body, by choice. A pack takes a tint, not a splat.
 - The duct has no branch. Bots do not climb down a ladder from it.
 - The outdoor models are plain low poly: no textures, flat colours. Parking lines, bollards and trolleys are not there (a thing with no collider must not stand in the way).
-- Proposed by the user on 2026-12-05, not built: shelves that a player or a bot pushes over and that fall like dominoes, and staff who stand them up and put the goods back one by one. It needs the nav of the staff, the shoppers and the bots to live with an aisle that closes. A plan is to agree first.
+- Shelves pushed over: the bots and the staff do not plan a way round a run that lies. A bot vaults it; a staff member who meets one on a chase gives up that way. A body under a run that lands is put on top of it and takes no hit: scoring a point for it was not asked. A staff member has no clip for lifting or stocking, he stands and faces the run (the clerk plays his Pick).
 
 ### Living levels 2 to 6
 - High school, LA street, football pitch mid-match, yacht, mountain village. One per step, each with its twist. Each needs the warm step against first-look freezes.
