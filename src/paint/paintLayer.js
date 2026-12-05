@@ -203,8 +203,20 @@ export class Painter {
 			// pixel saw the new colour over the old coverage, or the reverse,
 			// and with the camera's subpixel jitter fresh paint flickered until
 			// the second one caught up (it never did while shots kept coming).
-			if ( l.mipsDirty & 1 ) this.renderer.backend.generateMipmaps( l.color.texture );
-			if ( l.mipsDirty & 2 ) this.renderer.backend.generateMipmaps( l.state.texture );
+			// Safari threw from inside three's mip passes (createView) and stopped the start. A layer whose
+			// chain cannot be rebuilt keeps its old mips: far paint shows late, the game goes on. Said once.
+			try {
+
+				if ( l.mipsDirty & 1 ) this.renderer.backend.generateMipmaps( l.color.texture );
+				if ( l.mipsDirty & 2 ) this.renderer.backend.generateMipmaps( l.state.texture );
+
+			} catch ( e ) {
+
+				if ( ! l.mipsFailed ) console.error( `Paint layer ${ l.name } ${ l.width }x${ l.height }: mips not rebuilt. ${ e.name }: ${ e.message }` );
+				l.mipsFailed = true;
+
+			}
+
 			l.mipsDirty = 0;
 			l.mipFrame = this.frame;
 			break;

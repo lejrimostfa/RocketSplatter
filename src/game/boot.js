@@ -34,7 +34,7 @@ function showProgress( mode ) {
 	window.bootDone = () => { tank.done(); tank.stop(); saveWeights( window.bootTimes ?? [] ); done?.(); };
 
 }
-const fail = ( e ) => window.showError?.( 'RocketSplatter could not start.\n\n' + ( e?.stack ?? e ) );
+const fail = ( e ) => window.showError?.( 'RocketSplatter could not start.\n\n' + ( window.describeError?.( e ) ?? e?.stack ?? e ) );
 // The code and the shared part load together. A failure waits for a choice to be shown.
 const ready = Promise.all( [ import( './prepare.js' ), import( './main.js' ) ] ).then( ( [ P, M ] ) => P.prepare( { query } ).then( ( prepared ) => ( { prepared, play: M.play } ) ) );
 ready.catch( () => {} );

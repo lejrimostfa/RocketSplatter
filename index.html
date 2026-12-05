@@ -70,8 +70,17 @@
 	window.bootStep = ( text ) => { document.getElementById( 'bootStep' ).textContent = text; };
 	window.bootDone = () => { document.getElementById( 'boot' ).style.display = 'none'; };
 	window.errorCount = 0;
-	addEventListener( 'error', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + ( e.error?.stack ?? e.message ) ) );
-	addEventListener( 'unhandledrejection', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + ( e.reason?.stack ?? e.reason ) ) );
+	// Safari's stack holds the frames only, not the message: the name and the message go first, then
+	// the first renderer error logged before (a WebGPU validation message often says why a call failed).
+	const describeError = window.describeError = ( e ) => {
+
+		if ( ! ( e instanceof Error ) ) return String( e );
+		const head = `${ e.name }: ${ e.message }`, stack = e.stack ?? '';
+		return ( stack.includes( e.message ) ? stack : head + '\n' + stack ) + ( window.firstError ? '\n\nFirst renderer error: ' + window.firstError : '' );
+
+	};
+	addEventListener( 'error', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + ( e.error ? describeError( e.error ) : e.message ) ) );
+	addEventListener( 'unhandledrejection', ( e ) => showError( 'RocketSplatter stopped on an error.\n\n' + describeError( e.reason ) ) );
 	const consoleError = console.error.bind( console );
 	console.error = ( ...a ) => { consoleError( ...a ); window.errorCount ++; window.firstError ??= a.map( String ).join( ' ' ).slice( 0, 400 ); document.getElementById( 'warn' ).textContent = window.errorCount + ' renderer error(s). First: ' + window.firstError; };
 	// No mode in the address: the title screen. A mode keeps the other
