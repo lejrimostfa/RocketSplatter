@@ -67,15 +67,15 @@ export const STANDS = [
 		id: 'shelf', title: 'Through a shelf', length: 12,
 		text: 'Some shelves have a way under them, full of goods. Lie down and crawl through: your body pushes the goods out.',
 		// A run of shelves across the whole lane, its crawl bay in the middle, full.
-		blocks: ( b ) => b.local( shelfRun( { id: 'run', x: 6, z: 0, w: 1.2, d: 2 * LANE.half }, 0, true ) ),
+		blocks: ( b ) => b.local( shelfRun( { id: 'run', x: 6, z: 0, w: 0.9, d: 2 * LANE.half }, 0, true ) ),
 		demo: [ { to: [ 4.3, 0 ] }, { to: [ 8, 0 ], prone: true }, { to: [ 11, 0 ] } ],
 	},
 	{
 		id: 'push', title: 'Push a shelf over', length: 18, rule: { topple: 2 },
 		text: 'Run into the shelf, or lean on it for a second and a half: it goes over and knocks the next one down, like dominoes. Both must lie. Then climb over them: a run at one vaults it.',
 		// Two runs of shelves across the lane, an aisle apart: the first falls on the second (levels/toppleWire.js).
-		blocks: ( b ) => [ ...b.local( shelfRun( { id: 'row0', x: 6, z: 0, w: 1.2, d: 2 * LANE.half }, 2.6, false ) ), ...b.local( shelfRun( { id: 'row1', x: 9.4, z: 0, w: 1.2, d: 2 * LANE.half }, - 2.6, false ) ) ],
-		demo: [ { to: [ 5.0, 0 ], sprint: true, within: 0.45 }, { to: [ 7.7, 0 ], sprint: true, vault: true, y: 1.2 }, { to: [ 9.4, 0 ] }, { to: [ 11.1, 0 ], sprint: true, vault: true, y: 1.2 }, { to: [ 15.5, 0 ] } ],
+		blocks: ( b ) => [ ...b.local( shelfRun( { id: 'row0', x: 6, z: 0, w: 0.9, d: 2 * LANE.half }, 2.6, false ) ), ...b.local( shelfRun( { id: 'row1', x: 9.4, z: 0, w: 0.9, d: 2 * LANE.half }, - 2.6, false ) ) ],
+		demo: [ { to: [ 5.0, 0 ], sprint: true, within: 0.45 }, { to: [ 7.6, 0 ], sprint: true, vault: true, y: 0.9 }, { to: [ 9.3, 0 ] }, { to: [ 11.0, 0 ], sprint: true, vault: true, y: 0.9 }, { to: [ 15.5, 0 ] } ],
 	},
 	{
 		id: 'slide', title: 'Slide', length: 22, rule: { slide: true },

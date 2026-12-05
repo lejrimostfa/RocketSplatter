@@ -28,7 +28,7 @@ describe( 'shelves pushed over', () => {
 
 		const { topples } = setup();
 		expect( topples.runs ).toHaveLength( 14 );
-		expect( topples.runs.every( ( r ) => r.pieces.length === 3 && r.height === 2.2 && r.halfX === 0.6 && r.halfZ === 4 ) ).toBe( true );
+		expect( topples.runs.every( ( r ) => r.pieces.length === 3 && r.height === 2.2 && r.halfX === 0.45 && r.halfZ === 4 ) ).toBe( true );
 		expect( new Set( topples.runs.map( ( r ) => r.row ) ).size ).toBe( 2 );
 		expect( topples.of( 'shelfN3t' ).id ).toBe( 'shelfN3' );
 		expect( topples.of( 'wallN' ) ).toBeNull();
@@ -50,6 +50,21 @@ describe( 'shelves pushed over', () => {
 		// Each one is knocked while the one before still falls.
 		const t = ( type, id ) => log.findIndex( ( e ) => e.type === type && e.run.id === id );
 		expect( t( 'toppled', 'shelfN3' ) ).toBeLessThan( t( 'landed', 'shelfN2' ) );
+
+	} );
+
+	it( 'still reaches the next run: an aisle is 2.5 m wide, a run 2.2 m high, and the reach makes up the rest', () => {
+
+		const { topples } = setup(), [ a, b ] = topples.runs.filter( ( r ) => r.row === 'shelfN' ).sort( ( p, q ) => p.x - q.x );
+		const aisle = b.x - a.x - a.halfX - b.halfX;
+		expect( aisle ).toBeCloseTo( 2.5, 6 );
+		expect( aisle ).toBeLessThanOrEqual( a.height + T.reach );
+		expect( aisle - a.height ).toBeLessThan( 0.35 ); // what the fall does not cover, under the 0.35 m of reach
+		// A row too far apart does not go like dominoes: with no reach, only the run pushed falls.
+		const { topples: far, run } = ( () => { const s = setup(); return s; } )();
+		far.params.reach = 0;
+		far.push( 'shelfN0', 1 );
+		expect( run( 6 ).filter( ( e ) => e.type === 'toppled' ).map( ( e ) => e.run.id ) ).toEqual( [ 'shelfN0' ] );
 
 	} );
 
@@ -77,19 +92,19 @@ describe( 'shelves pushed over', () => {
 		// At eye height nothing is in the way any more, for an eye or a ball.
 		expect( world.segmentCast( ...through ) ).toBeNull();
 		expect( world.segmentCast( ...through, BALL ) ).toBeNull();
-		// It lies east of where it stood: 2.2 m out, 1.2 m high.
+		// It lies east of where it stood: its height (2.2 m) out from its east face, its depth (0.9 m) high.
 		const k = topples.zone( r );
-		expect( k.x0 ).toBeCloseTo( r.x + 0.6, 6 ); expect( k.x1 ).toBeCloseTo( r.x + 2.8, 6 ); expect( k.top ).toBeCloseTo( 1.2, 6 );
-		const low = world.segmentCast( { x: r.x - 3, y: 0.6, z: r.z }, { x: r.x + 5, y: 0.6, z: r.z }, BALL );
+		expect( k.x0 ).toBeCloseTo( r.x + r.halfX, 6 ); expect( k.x1 ).toBeCloseTo( r.x + r.halfX + 2.2, 6 ); expect( k.top ).toBeCloseTo( 2 * r.halfX, 6 ); expect( k.top ).toBeCloseTo( 0.9, 6 );
+		const low = world.segmentCast( { x: r.x - 3, y: 0.45, z: r.z }, { x: r.x + 5, y: 0.45, z: r.z }, BALL );
 		expect( low.colliderId ).toBe( 'shelfN6a' );
 		expect( low.point.x ).toBeCloseTo( k.x0, 2 );
-		expect( world.supportAt( r.x + 1.7, r.z, 3 ) ).toMatchObject( { y: 1.2, colliderId: 'shelfN6a' } );
+		expect( world.supportAt( r.x + 1.7, r.z, 3 ) ).toMatchObject( { y: 0.9, colliderId: 'shelfN6a' } );
 		expect( world.supportAt( r.x, r.z, 3 ).y ).toBe( 0 ); // where it stood: the bare floor
 		// A body walks across where it stood, and is stopped by the slab.
 		const mover = createMover( { id: 'w', world } ), s = mover.state;
 		mover.teleport( { x: r.x - 2, y: 0, z: r.z + 2 }, - Math.PI / 2 );
 		for ( let t = 0; t < 3; t += 1 / 60 ) mover.step( 1 / 60, { moveX: 0, moveZ: 0.5, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false } );
-		expect( s.pos.x ).toBeGreaterThan( r.x ); expect( s.pos.x ).toBeLessThan( k.x0 );
+		expect( s.pos.x ).toBeGreaterThan( r.x - r.halfX ); expect( s.pos.x ).toBeLessThan( k.x0 ); // inside where it stood, short of where it lies
 		expect( topples.blocked( r.x + 1.7, r.z ) ).toBe( true );
 		expect( topples.blocked( r.x - 1.7, r.z ) ).toBe( false );
 

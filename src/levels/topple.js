@@ -5,7 +5,7 @@
 //             the foot of its far face and is flat on the floor after `fallTime`.
 //   domino    past `knockAt` radians it knocks the next run of its row, if that one stands within
 //             its own height plus `reach` of it. That one falls the same way, and so on.
-//   down      it lies in the aisle: one low slab, 1.2 m high, that a body vaults or stands on.
+//   down      it lies in the aisle: one low slab, as high as the run is deep (0.9 m), that a body vaults or stands on.
 //             Its upright pieces are gone from the world until it is raised.
 //   raise( runId )  it is stood up again in `riseTime`; its pieces are back at once.
 // The colliders are changed in place, so the world, the movers and the balls see the change with
@@ -15,7 +15,8 @@
 // update( dt ) returns what happened: [ { type: 'toppled' | 'landed' | 'raised', run, by } ].
 // Event bus: none. The level's wiring (levels/toppleWire.js) emits shelfToppled, shelfLanded, shelfRaised.
 
-export const TOPPLE_DEFAULTS = { fallTime: 1.15, riseTime: 1.6, knockAt: 1.15, reach: 0.25 };
+// reach: the supermarket's runs are 2.2 m high and 2.5 m apart, so a run needs 0.3 m more than its height to knock the next.
+export const TOPPLE_DEFAULTS = { fallTime: 1.15, riseTime: 1.6, knockAt: 1.15, reach: 0.35 };
 
 const runOf = ( id ) => id.slice( 0, - 1 ), rowOf = ( run ) => run.replace( /\d+$/, '' );
 const AWAY = - 50; // a piece out of the world: far under the floor

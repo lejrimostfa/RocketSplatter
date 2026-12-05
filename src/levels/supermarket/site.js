@@ -49,7 +49,8 @@ const ROOMS = { walls: [ - 6, 6 ], lane: 16.9, x0: SHOP.halfX + 0.15, x1: BUILDI
 const OUT = { entrance: - 0.1, corridor: - 17.1, storage: ROOMS.lane, wallZ: BUILDING.halfZ - 0.15 };
 // The car park: cars every 3.4 m, between the nav's columns, in two rows.
 const PARK = { rows: [ 27.2, 34 ], first: - 20.5, pitch: 3.4, empty: [ [ 6 ], [ 2, 6, 9 ] ] };
-const PITCH = 3.4, SHELF = { w: 1.2, run: 8 };
+// A run is 0.9 m deep, as a real two-sided gondola (it was 1.2 m: too wide, said the user). The aisles are 2.5 m.
+const PITCH = 3.4, SHELF = { w: 0.9, run: 8 };
 const FIRST = - 12; // x of the westmost run of shelves
 const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
 // Skylights over the 2nd, 4th and 6th aisles. The slabs between them, as [ x from, x to ].

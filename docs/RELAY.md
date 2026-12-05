@@ -59,7 +59,7 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - Bots cross the whole duct by the ledges and come down by any grille.
   - Outdoors is dressed: the cars, the truck and the containers are models built by code in Blender, the facade and the fence too (`levels/models.js`, `assets/generated/supermarket_yard/build/build.py`, `public/props`). The block keeps the collider, the model is drawn and painted.
   - Proof shots `72` to `80`.
-- The same evening, the user's idea: a run of shelves can be pushed over and falls like a domino on the next (`levels/topple.js`, `toppleWire.js`). The player runs into it or leans on it 1.4 s; a bot pushes one onto a rival in the next aisle. The staff walk to an end of the run, lift it, then put its packs back one by one (`levels/toppleJobs.js`): it keeps them busy for minutes, a diversion. Shoppers keep out of an aisle where a run lies. Proof shots `81` to `84`.
+- The same evening, the user's idea: a run of shelves can be pushed over and falls like a domino on the next (`levels/topple.js`, `toppleWire.js`). The player runs into it or leans on it 1.4 s; a bot pushes one onto a rival in the next aisle. The staff walk to an end of the run, lift it, then put its packs back one by one (`levels/toppleJobs.js`): it keeps them busy for minutes, a diversion. Shoppers keep out of an aisle where a run lies. Proof shots `81` to `84`. The runs are 0.9 m deep (1.2 m before, too wide), the aisles 2.5 m.
 
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.

@@ -118,18 +118,19 @@ describe( 'a shelf pushed over in the supermarket', () => {
 
 		const { wire, me, rival, log, step } = setup(), r = wire.topples.get( 'shelfS2' );
 		// The bot at the run's west face, the player far away: nothing in 20 s.
-		rival.mover.teleport( { x: r.x - 0.6 - 0.5, y: 0, z: r.z + 1 }, - Math.PI / 2 );
+		rival.mover.teleport( { x: r.x - r.halfX - 0.5, y: 0, z: r.z + 1 }, - Math.PI / 2 );
 		me.mover.teleport( { x: 0, y: 0, z: 35 }, 0 );
 		step( 20 );
 		expect( log.filter( ( e ) => e.n === 'shelfToppled' ) ).toHaveLength( 0 );
 		// The player steps into the aisle east of it: the bot sends the run over onto him, within a few tries.
-		me.mover.teleport( { x: r.x + 0.6 + 1.1, y: 0, z: r.z - 1 }, 0 );
-		step( 30 );
+		me.mover.teleport( { x: r.x + r.halfX + 1.1, y: 0, z: r.z - 1 }, 0 );
+		let onTop = null; // his height a moment after it lands: later the staff stand the run up and he is on the floor again
+		step( 30, () => { if ( onTop === null && log.some( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' ) ) onTop = me.mover.state.pos.y; } );
 		expect( log.find( ( e ) => e.n === 'shelfToppled' ) ).toMatchObject( { runId: 'shelfS2', byId: 'bot1', dir: 1 } );
 		// He was where it fell: he is on top of it, not inside it.
 		const landed = log.find( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' );
 		expect( landed.under ).toContain( 'you' );
-		expect( me.mover.state.pos.y ).toBeCloseTo( 1.2, 1 );
+		expect( onTop ).toBeCloseTo( 2 * r.halfX, 1 ); // the run's depth: 0.9 m
 
 	} );
 
