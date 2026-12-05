@@ -5,7 +5,7 @@
 // of post.js (settings.flatFrame) while it is on.
 //   shape    the opening is the flat frame's own outline (brow, sides, nose, chin), put
 //            back through the lens (lens.js warp) so that it lands on screen where the
-//            flat frame was. From the opening a rounded lip, then a wall that widens
+//            flat frame was. From the opening a blurred band, a rounded lip, then a wall that widens
 //            toward the eye and leaves the view
 //   motion   it follows the camera with the lag of maskSway.js: a millimetre late when
 //            the head turns, stops or lands
@@ -18,9 +18,9 @@ import { createMaskSway } from './maskSway.js';
 const DEPTH = 0.06; // metres from the eye to the opening
 const END = 0.034; // the wall stops here, just past the camera's near plane
 const LIP = 0.004; // metres the rounded lip comes back toward the eye
-const LIP_OUT = 0.04, FLARE = 0.55;
+const LIP_OUT = 0.04, FLARE = 0.55; // how far the lip and the wall go outward, in half screens
 const OPENING = 0.94; // the opening against the flat frame's: a little smaller, so the plastic is seen
-const FADE_ROWS = 3; // rows of the lip over which its edge fades in // how far the lip and the wall go outward, in half screens
+const FADE_ROWS = 6, FADE_OUT = 0.05; // the blurred edge: a flat band this wide, in half screens, that fades in before the lip
 const AROUND = 144, LIP_ROWS = 8, WALL_ROWS = 6;
 
 // The flat frame of post.js, in its own coordinates: cx, cy from the middle of the screen,
@@ -54,8 +54,9 @@ export function openingContour( n = AROUND ) {
 function profile() {
 
 	const rows = [];
-	for ( let j = 0; j <= LIP_ROWS; j ++ ) { const f = j / LIP_ROWS * Math.PI / 2; rows.push( [ LIP_OUT * ( 1 - Math.cos( f ) ), - DEPTH + LIP * Math.sin( f ) ] ); }
-	for ( let j = 1; j <= WALL_ROWS; j ++ ) { const t = j / WALL_ROWS; rows.push( [ LIP_OUT + FLARE * t, - DEPTH + LIP + ( DEPTH - LIP - END ) * t ] ); }
+	for ( let j = 0; j < FADE_ROWS; j ++ ) rows.push( [ FADE_OUT * j / FADE_ROWS, - DEPTH ] );
+	for ( let j = 0; j <= LIP_ROWS; j ++ ) { const f = j / LIP_ROWS * Math.PI / 2; rows.push( [ FADE_OUT + LIP_OUT * ( 1 - Math.cos( f ) ), - DEPTH + LIP * Math.sin( f ) ] ); }
+	for ( let j = 1; j <= WALL_ROWS; j ++ ) { const t = j / WALL_ROWS; rows.push( [ FADE_OUT + LIP_OUT + FLARE * t, - DEPTH + LIP + ( DEPTH - LIP - END ) * t ] ); }
 	return rows;
 
 }
@@ -86,12 +87,12 @@ export function createMaskFrame( { scene, camera, post } ) {
 	geometry.setIndex( index );
 	geometry.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( n * rows * 3 ), 3 ) );
 	geometry.setAttribute( 'uv', new THREE.BufferAttribute( new Float32Array( n * rows * 2 ), 2 ) );
-	// The lip fades in from the opening: so close to the eye, its edge is far out of focus.
+	// The edge fades in from the opening over the flat band: so close to the eye, it is far out of focus.
 	const fade = new Float32Array( n * rows * 4 ).fill( 1 );
 	for ( let j = 0; j < FADE_ROWS; j ++ ) for ( let i = 0; i < n; i ++ ) { const t = j / FADE_ROWS; fade[ ( j * n + i ) * 4 + 3 ] = t * t * ( 3 - 2 * t ); }
 	geometry.setAttribute( 'color', new THREE.BufferAttribute( fade, 4 ) );
-	// Moulded black plastic with a light varnish: dark, but it shows the sun and the sky.
-	const material = new THREE.MeshPhysicalMaterial( { color: 0x17181b, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.22, side: THREE.DoubleSide, vertexColors: true, transparent: true, depthWrite: false } );
+	// Moulded dark grey plastic with a light varnish: it shows the sun, the shadows and the sky.
+	const material = new THREE.MeshPhysicalMaterial( { color: 0x3b3e44, roughness: 0.46, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.22, side: THREE.DoubleSide, vertexColors: true, transparent: true, depthWrite: false } );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 1000; // over everything: nothing comes between the eye and its mask
 	// group: the camera's pose. rig: the lag, and the size of the picture at DEPTH.
