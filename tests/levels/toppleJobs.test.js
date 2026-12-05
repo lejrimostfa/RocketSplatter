@@ -81,7 +81,7 @@ describe( 'a shelf pushed over in the supermarket', () => {
 		expect( life.staff.members.some( ( m ) => m.brain.state.mode !== 'patrol' || m.job ) ).toBe( true );
 		// No shopper stands where a run lies, and none is walking to a node there.
 		step( 4 );
-		for ( const a of life.crowd.agents ) if ( a.state !== 'out' ) expect( wire.topples.blocked( a.x, a.z ), a.id ).toBe( false );
+		for ( const a of life.crowd.agents ) expect( wire.topples.blocked( a.x, a.z ), a.id ).toBe( false );
 
 	} );
 

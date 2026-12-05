@@ -26,7 +26,7 @@ const SCREAM = { every: 0.35, share: 0.5 };
 
 /**
  * @param {object} o
- * @param {object} o.zones  site zones: staff (crew), staffParams, hides (levels/staffWait.js), crowd ({ count, exits })
+ * @param {object} o.zones  site zones: staff (crew), staffParams, hides (levels/staffWait.js), crowd ({ count })
  * @param {( o: object ) => object} o.makeBody  a full body for a staff member
  * @param {( o: object ) => object|null} [o.makeLook]  the person a staff member is drawn as (levels/staff.js)
  * @param {object} [o.painter]  with it, each civilian drawn as a person has a paint layer (levels/crowdBodies.js)
@@ -38,7 +38,7 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 
 	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, makeLook, rng, scene, params: zones.staffParams, hides: zones.hides } ) : null;
 	const graph = world.nav?.graph;
-	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, exits: zones.crowd.exits, count: zones.crowd.count, rng, standable: world.nav.standable, walkable: world.nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: zones.crowd.kind ?? 'civ' } ) : null;
+	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, count: zones.crowd.count, rng, standable: world.nav.standable, walkable: world.nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: zones.crowd.kind ?? 'civ' } ) : null;
 	const gltfs = ( zones.crowd?.models ?? [] ).map( ( id ) => [ id, models[ id ] ] ).filter( ( [ , g ] ) => g );
 	const view = ! crowd || ! scene ? null : gltfs.length ? createCrowdBodies( { scene, crowd, gltfs, painter, paintable } ) : createCrowdView( { scene, crowd } );
 	// One capsule per civilian, moved in place each frame.
@@ -74,7 +74,6 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 
 		for ( const a of crowd.agents ) {
 
-			if ( a.state === 'out' ) { world.setPlayerShape( a.id, null ); continue; }
 			const k = caps.get( a.id ), [ c ] = k, top = CAP.high + ( CAP.crouched - CAP.high ) * a.crouch;
 			c.a.x = c.b.x = a.x; c.a.z = c.b.z = a.z; c.a.y = CAP.low; c.b.y = top;
 			world.setPlayerShape( a.id, k );
@@ -109,7 +108,7 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 
 				const now = a.state === 'flee' || a.state === 'hide';
 				if ( now && ! scared.get( a.id ) && time - lastScream >= SCREAM.every && rng() < SCREAM.share ) scream( a, 'fright' );
-				scared.set( a.id, now || a.state === 'out' );
+				scared.set( a.id, now );
 
 			}
 

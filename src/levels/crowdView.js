@@ -1,7 +1,7 @@
 // Draws the crowd (levels/crowd.js) as block people: a rounded body and a
 // head, two instanced meshes for the whole crowd, so two draw calls. Each
 // civilian has a shirt colour and a skin tone. Walking bobs, running bobs
-// more and leans forward, hiding crouches, out is not drawn. A turn and a
+// more and leans forward, hiding crouches. A turn and a
 // lean are eased: the crowd's own yaw snaps to each new way, the drawn one comes round. A ball that
 // broke on one tints his shirt toward the paint (he has no paint layer).
 // Event bus: none. levels/life.js updates it after the crowd.
@@ -37,7 +37,7 @@ export function createCrowdView( { scene, crowd } ) {
 			time += dt;
 			crowd.agents.forEach( ( a, i ) => {
 
-				const out = a.state === 'out', running = a.state === 'flee' || ( a.state === 'hide' && a.crouch < 0.5 );
+				const running = a.state === 'flee' || ( a.state === 'hide' && a.crouch < 0.5 );
 				const bob = a.wait > 0 || a.crouch > 0.5 ? 0 : Math.abs( Math.sin( time * ( running ? 11 : 6 ) + i ) ) * ( running ? 0.07 : 0.03 );
 				const squat = 1 - 0.42 * a.crouch;
 				const sh = shown[ i ], k = 1 - Math.exp( - dt / 0.12 );
@@ -46,13 +46,13 @@ export function createCrowdView( { scene, crowd } ) {
 				e.set( sh.lean, sh.yaw, 0, 'YXZ' );
 				q.setFromEuler( e );
 				p.set( a.x, bob, a.z );
-				s.set( 1, out ? 0 : squat, 1 ).multiplyScalar( out ? 0 : 1 );
+				s.set( 1, squat, 1 );
 				body.setMatrixAt( i, m4.compose( p, q, s ) );
 				// The head sits on the body, forward when he runs bent over.
 				const top = BODY.h * squat + HEAD * 0.9;
 				const fwd = - sh.lean * 0.48;
 				p.set( a.x - Math.sin( sh.yaw ) * fwd, bob + top, a.z - Math.cos( sh.yaw ) * fwd );
-				s.setScalar( out ? 0 : 1 );
+				s.setScalar( 1 );
 				head.setMatrixAt( i, m4.compose( p, q, s ) );
 				c.copy( shirt[ i ] );
 				if ( a.paint != null ) c.lerp( new THREE.Color( a.paint ), Math.min( 0.8, 0.45 * a.hits ) );

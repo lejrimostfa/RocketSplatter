@@ -64,9 +64,7 @@ export function createCrowdBodies( { scene, crowd, gltfs, painter = null, painta
 
 			crowd.agents.forEach( ( a, i ) => {
 
-				const p = people[ i ], out = a.state === 'out';
-				p.body.root.visible = ! out;
-				if ( out ) { p.x = a.x; p.z = a.z; p.speed = 0; return; }
+				const p = people[ i ];
 				// His speed is read off his steps, eased: the crowd moves him by position.
 				const v = dt > 0 ? Math.hypot( a.x - p.x, a.z - p.z ) / dt : 0;
 				p.speed += ( Math.min( v, 6 ) - p.speed ) * ( 1 - Math.exp( - dt / 0.15 ) );

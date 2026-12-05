@@ -48,11 +48,8 @@ describe( 'bodies bump', () => {
 		expect( shopper ).toMatchObject( { x: 0.3, z: 0 } );
 		expect( met ).toEqual( [ expect.objectContaining( { a: 'a', b: 's' } ) ] );
 		expect( met[ 0 ].speed ).toBeCloseTo( 4, 6 );
-		// A walk into him is no hard meeting; a shopper who left the shop is nobody.
+		// A walk into him is no hard meeting.
 		expect( bump( [ body( 'b', 0, 0, { vx: 1.2 } ) ], [ shopper ] ) ).toEqual( [] );
-		const c = body( 'c', 0, 0 );
-		bump( [ c ], [ { ...shopper, state: 'out' } ] );
-		expect( c.state.pos.x ).toBe( 0 );
 		// Two rivals who run into each other meet hard.
 		expect( bump( [ body( 'd', 0, 0, { vx: 3 } ), body( 'e', 0.4, 0, { vx: - 3 } ) ] )[ 0 ] ).toMatchObject( { a: 'd', b: 'e', speed: 6 } );
 
@@ -65,12 +62,12 @@ describe( 'the crowd, each on his own', () => {
 	afterAll( () => useSite( 'field' ) );
 	useSite( 'supermarket' );
 	const colliders = buildColliders( 'supermarket' ), world = createWorld( { groundAt, colliders } ), nav = siteNav( world ), zone = siteZones().crowd;
-	const make = ( seed = 91 ) => createCrowd( { graph: nav.graph, colliders, exits: zone.exits, count: zone.count, rng: mulberry32( seed ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: 'shopper' } );
+	const make = ( seed = 91 ) => createCrowd( { graph: nav.graph, colliders, count: zone.count, rng: mulberry32( seed ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: 'shopper' } );
 	const run = ( crowd, seconds, each = null ) => { for ( let t = 0; t < seconds; t += 1 / 30 ) { each?.( t ); crowd.update( 1 / 30, [] ); } };
 
 	it( 'calms down while a fight goes on at the other end of the shop', () => {
 
-		const crowd = make(), far = { x: - 22, y: 1, z: - 36 }; // the yard's corner, north west, away from both doors
+		const crowd = make(), far = { x: - 22, y: 1, z: - 36 }; // the yard's corner, north west
 		crowd.hear( 'shot', { x: - 8, y: 1, z: 12 } ); // one shot by the tills, south west
 		run( crowd, 3 );
 		const scared = crowd.agents.filter( ( a ) => a.state !== 'wander' );
@@ -79,7 +76,7 @@ describe( 'the crowd, each on his own', () => {
 		run( crowd, C.calmAfter + 20, ( t ) => { if ( Math.round( t * 30 ) % 30 === 0 ) crowd.hear( 'shot', far ); } );
 		const near = scared.filter( ( a ) => Math.hypot( a.x - far.x, a.z - far.z ) > C.hearShot + 4 );
 		expect( near.length ).toBeGreaterThan( 3 );
-		for ( const a of near ) expect( [ 'wander', 'out' ], `${ a.id } ${ a.state }` ).toContain( a.state );
+		for ( const a of near ) expect( a.state, a.id ).toBe( 'wander' );
 		expect( near.filter( ( a ) => a.state === 'wander' ).length ).toBeGreaterThan( near.length / 2 );
 
 	} );
@@ -88,10 +85,10 @@ describe( 'the crowd, each on his own', () => {
 
 		const crowd = make(), at = { x: 0, y: 1, z: 0 };
 		run( crowd, C.calmAfter + 10, ( t ) => { if ( Math.round( t * 30 ) % 30 === 0 ) crowd.hear( 'shot', at ); } );
-		const close = crowd.agents.filter( ( a ) => a.state !== 'out' && Math.hypot( a.x, a.z ) < C.hearShot - 2 );
+		const close = crowd.agents.filter( ( a ) => Math.hypot( a.x, a.z ) < C.hearShot - 2 );
 		expect( close.every( ( a ) => a.state !== 'wander' ) ).toBe( true );
-		// Quiet at last: twenty seconds later every one walks again, or has come back in.
-		run( crowd, C.calmAfter + C.backIn[ 1 ] + 2 );
+		// Quiet at last: twenty seconds later every one walks again.
+		run( crowd, C.calmAfter + 2 );
 		expect( crowd.agents.every( ( a ) => a.state === 'wander' ) ).toBe( true );
 
 	} );
@@ -102,7 +99,6 @@ describe( 'the crowd, each on his own', () => {
 		// No hiding place is a door of the nav, or a node with a block close on both sides.
 		expect( crowd.hides.length ).toBeGreaterThan( 20 );
 		expect( crowd.hides.some( ( n ) => n.portal ) ).toBe( false );
-		for ( const e of zone.exits ) expect( crowd.hides.some( ( n ) => Math.hypot( n.x - e.x, n.z - e.z ) < 1.5 ), `${ e.x } ${ e.z }` ).toBe( false );
 		// A shot in the middle of the shop, then one every 2 s: the ones who hide are at their places after 12 s.
 		const at = { x: 0, y: 1, z: 0 };
 		run( crowd, 12, ( t ) => { if ( Math.round( t * 30 ) % 60 === 0 ) crowd.hear( 'shot', at ); } );

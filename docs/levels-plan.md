@@ -8,7 +8,7 @@ Six new levels for RocketSplatter. Each one is a populated place that reacts to 
 
 - Players and bots shoot each other, each for himself.
 - Props break and spill under fire.
-- Civilians panic and run for the exits.
+- Civilians panic and take refuge nearby: behind a shelf, a counter or a car, never off the level.
 - Staff chase the shooters. A caught shooter goes to a cell for a few seconds. In the cell he cannot score.
 
 Levels, in build order:

@@ -1,12 +1,11 @@
 // The civilians' crowd (src/levels/crowd.js) on the supermarket's nav graph:
 // they wander without ever standing in a block, panic at a shot and spread
-// it, run out or hide, and come back once it is quiet.
+// it, take refuge nearby or hide, and walk again once it is quiet. Nobody leaves the level.
 import { describe, it, expect, afterAll, vi } from 'vitest';
 import { createWorld } from '../../src/sim/world.js';
 import { mulberry32 } from '../../src/sim/rng.js';
 import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
 import { createCrowd } from '../../src/levels/crowd.js';
-import { BUILDING } from '../../src/levels/supermarket/site.js';
 
 // These tests play seconds of the level on its real nav: slow on a busy machine.
 vi.setConfig( { testTimeout: 30000 } );
@@ -15,7 +14,7 @@ useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
 const world = createWorld( { groundAt, colliders } );
 const nav = siteNav( world );
-const make = ( seed = 5 ) => createCrowd( { graph: nav.graph, colliders, exits: siteZones().crowd.exits, count: 30, rng: mulberry32( seed ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
+const make = ( seed = 5 ) => createCrowd( { graph: nav.graph, colliders, count: siteZones().crowd.count, rng: mulberry32( seed ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
 const run = ( crowd, seconds, players = [] ) => { for ( let t = 0; t < seconds; t += 1 / 30 ) crowd.update( 1 / 30, players ); };
 const states = ( crowd ) => crowd.agents.reduce( ( m, a ) => ( { ...m, [ a.state ]: ( m[ a.state ] ?? 0 ) + 1 } ), {} );
 
@@ -23,12 +22,9 @@ describe( 'crowd', () => {
 
 	afterAll( () => useSite( 'field' ) );
 
-	it( 'has exits and hiding places on the graph', () => {
+	it( 'has hiding places on the graph', () => {
 
 		const crowd = make();
-		expect( crowd.doors.length ).toBe( siteZones().crowd.exits.length );
-		// A runner is taken off in an alley beside the building, not at a door in full view through the glass front.
-		for ( const d of crowd.doors ) { expect( Math.abs( d.x ) ).toBeGreaterThan( BUILDING.halfX + 1 ); expect( Math.abs( d.z ) ).toBeLessThan( BUILDING.halfZ - 2 ); }
 		expect( crowd.hides.length ).toBeGreaterThan( 20 );
 
 	} );
@@ -49,7 +45,7 @@ describe( 'crowd', () => {
 
 		// The case seen in play: a shopper going out by the entrance, on the link from ( -0.1, 20.4 ) to
 		// ( -1.8, 23.8 ), was pushed west by the others. The straight way to his node then crossed the glass.
-		const crowd = createCrowd( { graph: nav.graph, colliders, exits: siteZones().crowd.exits, count: 1, rng: mulberry32( 3 ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
+		const crowd = createCrowd( { graph: nav.graph, colliders, count: 1, rng: mulberry32( 3 ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
 		const at = ( x, z ) => nav.graph.nodes.reduce( ( m, n ) => ( Math.hypot( n.x - x, n.z - z ) < Math.hypot( m.x - x, m.z - z ) ? n : m ) );
 		const from = at( - 0.1, 20.4 ), to = at( - 1.8, 23.8 ), [ a ] = crowd.agents;
 		expect( nav.graph.links.some( ( [ p, q ] ) => ( p === from.id && q === to.id ) || ( q === from.id && p === to.id ) ) ).toBe( true );
@@ -64,20 +60,34 @@ describe( 'crowd', () => {
 
 	} );
 
-	it( 'panics at a shot, spreads it, runs out or hides, then comes back when it is quiet', () => {
+	it( 'panics at a shot, spreads it, takes refuge nearby or hides, never leaves, then walks again when it is quiet', () => {
 
-		const crowd = make( 9 );
+		const crowd = make( 9 ), shot = { x: 0, z: 0 }, P = crowd.params;
 		run( crowd, 2 );
-		crowd.hear( 'shot', { x: 0, z: 0 } );
+		crowd.hear( 'shot', shot );
 		const first = crowd.frightened;
 		expect( first ).toBeGreaterThan( 5 );
-		run( crowd, 16 ); // the way out ends in an alley past the building's corner: some 25 m beyond the door
-		const s = states( crowd );
+		// The runners of the shot itself: where they stood, and the refuge each one chose.
+		const runners = crowd.agents.filter( ( a ) => a.state === 'flee' ).map( ( a ) => ( { a, from: { x: a.x, z: a.z }, refuge: nav.graph.nodes.find( ( n ) => n.id === a.refuge ) } ) );
+		expect( runners.length ).toBeGreaterThan( 3 );
+		for ( const { a, from, refuge } of runners ) {
+
+			// Not too far, and never nearer the noise.
+			expect( Math.hypot( refuge.x - from.x, refuge.z - from.z ), a.id ).toBeLessThanOrEqual( P.refugeReach );
+			expect( Math.hypot( refuge.x - shot.x, refuge.z - shot.z ), a.id ).toBeGreaterThan( Math.hypot( from.x - shot.x, from.z - shot.z ) );
+
+		}
+
+		// Not all to the same place.
+		expect( new Set( runners.map( ( r ) => r.refuge.id ) ).size ).toBeGreaterThan( runners.length / 2 );
+		run( crowd, 12 );
 		expect( crowd.frightened ).toBeGreaterThan( first ); // the fear spread
-		expect( s.out ?? 0 ).toBeGreaterThan( 3 );
-		expect( crowd.agents.filter( ( a ) => a.state === 'hide' && a.crouch > 0.9 ).length ).toBeGreaterThan( 2 );
-		for ( const a of crowd.agents ) if ( a.state !== 'out' ) expect( nav.standable( a.x, a.z ), a.id ).toBe( true );
-		run( crowd, crowd.params.calmAfter + crowd.params.backIn[ 1 ] + 2 );
+		expect( Object.keys( states( crowd ) ).every( ( k ) => [ 'wander', 'flee', 'hide' ].includes( k ) ) ).toBe( true );
+		// The runners got there and crouch: in sight, where they stand.
+		const there = runners.filter( ( { a, refuge } ) => a.state === 'hide' && a.crouch > 0.9 && Math.hypot( a.x - refuge.x, a.z - refuge.z ) < P.stand + 0.1 );
+		expect( there.length ).toBeGreaterThan( runners.length * 0.7 );
+		for ( const a of crowd.agents ) expect( nav.standable( a.x, a.z ), a.id ).toBe( true );
+		run( crowd, P.calmAfter + 2 );
 		expect( states( crowd ) ).toEqual( { wander: 30 } );
 
 	} );

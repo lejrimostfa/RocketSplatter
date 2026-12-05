@@ -41,7 +41,7 @@ export function bump( movers, civilians = [], params = BUMP_DEFAULTS ) {
 
 		for ( const c of civilians ) {
 
-			if ( c.state === 'out' || a.y > 0.6 ) continue;
+			if ( a.y > 0.6 ) continue;
 			const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot( dx, dz );
 			if ( d >= P.withCivilian || d < 1e-6 ) continue;
 			const k = Math.min( P.most, ( P.withCivilian - d ) * P.drag );

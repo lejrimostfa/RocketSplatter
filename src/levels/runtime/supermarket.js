@@ -109,7 +109,7 @@ export function createRuntime() {
 
 			topple.life( life );
 			for ( const m of life.staff?.members ?? [] ) walkers.push( { at: () => m.player.mover.state.pos, was: null, vel: { x: 0, z: 0 } } );
-			for ( const a of life.crowd?.agents ?? [] ) walkers.push( { at: () => ( a.state === 'out' ? null : a ), was: null, vel: { x: 0, z: 0 } } );
+			for ( const a of life.crowd?.agents ?? [] ) walkers.push( { at: () => a, was: null, vel: { x: 0, z: 0 } } );
 
 		},
 
