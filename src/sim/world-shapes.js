@@ -8,6 +8,8 @@ const N = { x: 0, y: 0, z: 0 };
 const S = { x: 0, y: 0, z: 0 };
 
 export const castNormal = {
+	/** The scratch normal, for a collider that casts itself (world.js flightCast). */
+	scratch: N,
 	save() {
 
 		S.x = N.x; S.y = N.y; S.z = N.z;

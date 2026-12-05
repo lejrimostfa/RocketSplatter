@@ -3,8 +3,9 @@
 // each part still stops the bodies and the balls and takes the paint.
 //   ladder   two rails and a rung every 28 cm, instead of a plank
 //   wheel    a tyre and a hub, instead of a box
-//   shelf    a board under each row of goods, as deep as the goods stand
-//            proud (productsView.js OUT), with a white price rail on its edge
+//   shelf    the whole rack (levels/rack.js rackParts: base, a board under each row, top, four posts),
+//            open from one aisle to the next. Each board runs out as deep as the goods stand proud
+//            (productsView.js OUT), with a white price rail on its edge. No block is drawn under it.
 //   till     a belt, a screen on a post, a card reader
 //   freezer, deli   a white rim round the top, a dark plinth
 //   pallet   a wooden pallet under the load, two straps round it
@@ -18,6 +19,7 @@ import * as THREE from 'three/webgpu';
 import { BLOCKS } from './kit.js';
 import { PRODUCTS_DEFAULTS as GOODS } from './products.js';
 import { OUT } from './productsView.js';
+import { rackParts } from './rack.js';
 
 const C = { rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
 
@@ -39,14 +41,13 @@ export function createDress( { scene, colliders } ) {
 		} else if ( c.block === 'wheel' ) wheels.push( c );
 		else if ( k.goods ) {
 
-			// The same rows as the goods (products.js): none where the block starts above them (a crawl bay's top).
-			for ( const s of [ - 1, 1 ] ) for ( let row = 0; row < GOODS.rows; row ++ ) {
+			// The rack's own parts, as a ball meets them. A board (thin, not a post) runs out under the goods' fronts.
+			const deep = OUT + GOODS.proud + 0.015;
+			for ( const [ x0, y0, z0, x1, y1, z1 ] of rackParts( c, GOODS ) ) {
 
-				const y = GOODS.kick + row * GOODS.pitch - ( c.lift ?? 0 );
-				if ( y < - 1e-6 ) continue;
-				const deep = OUT + GOODS.proud + 0.015;
-				bar( c, s * ( hx + deep / 2 ), y + GOODS.board / 2, 0, deep, GOODS.board, d, C.board );
-				bar( c, s * ( hx + deep + 0.003 ), y + 0.005, 0, 0.006, 0.04, d, C.price );
+				const board = y1 - y0 < 0.1 && x1 - x0 > w - 0.01 && y1 < h - 1e-6, more = board ? 2 * deep : 0;
+				bar( c, ( x0 + x1 ) / 2, ( y0 + y1 ) / 2, ( z0 + z1 ) / 2, x1 - x0 + more, y1 - y0, z1 - z0, x1 - x0 < 0.1 ? C.post : y1 - y0 > 0.1 ? C.plinth : C.board );
+				if ( board ) for ( const s of [ - 1, 1 ] ) bar( c, s * ( hx + deep + 0.003 ), y0 + 0.005, 0, 0.006, 0.04, d, C.price );
 
 			}
 

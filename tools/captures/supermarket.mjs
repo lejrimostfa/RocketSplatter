@@ -253,6 +253,47 @@ const SCENES = {
 
 	} },
 
+	// The shelves are open racks: one sees the next aisle through them, a ball flies through an emptied row, and packs
+	// struck from the front cross the shelf and fall in the next aisle.
+	rack: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game, P = g.products;
+			H.noCrowd();
+			g.start(); g.advance( 3.2 );
+			const c = g.colliders.filter( ( k ) => k.block === 'shelf' && k.half.z > 2 )[ 3 ], face = c.center.x + c.half.x;
+			window.S = { c, face };
+			H.place( g.you, face + 1.7, c.center.z, Math.PI / 2 );
+			// A rival stands in the next aisle, behind the shelf: seen through it or not.
+			H.place( g.bots[ 0 ].player, c.center.x - c.half.x - 1.1, c.center.z, - Math.PI / 2 );
+			H.script( () => ( { x: face, y: 1.25, z: c.center.z } ) );
+			g.advance( 0.6 );
+			return { layers: g.painter.stats().layers, MB: Math.round( g.painter.stats().bytes / 1048576 ) };
+
+		} );
+		await shot( '72-rack-seen-through.jpg' );
+		const b = await page.evaluate( () => {
+
+			const g = window.game, P = g.products, { c, face } = window.S;
+			let shots = 0, onShelf = 0, beyond = 0;
+			g.bus.on( 'shotFired', ( e ) => { if ( e.shooterId === 'you' ) shots ++; } );
+			g.bus.on( 'paintballImpact', ( e ) => { if ( e.shooterId !== 'you' ) return; if ( e.colliderId === c.id ) onShelf ++; else if ( e.point.x < c.center.x - c.half.x ) beyond ++; } );
+			// Twelve balls at one spot of the third row: the first knock the packs off, the next fly through.
+			H.script( () => ( { x: face, y: 1.12, z: c.center.z + 0.1 } ), () => shots < 12 );
+			H.until( () => shots >= 12, 6 );
+			g.advance( 3 );
+			const fallen = P.packs.filter( ( k ) => k.shelf === c.id && k.state !== 'shelf' );
+			H.script( () => ( { x: face, y: 1.0, z: c.center.z + 0.1 } ) );
+			g.advance( 0.3 );
+			return { shots, brokeOnTheShelf: onShelf, brokeBeyondIt: beyond, fallen: fallen.length, inTheNextAisle: fallen.filter( ( k ) => k.x < c.center.x - c.half.x ).length, onMySide: fallen.filter( ( k ) => k.x > c.center.x + c.half.x ).length, err: window.errorCount };
+
+		} );
+		await shot( '73-rack-shot-through.jpg' );
+		return { ...a, ...b };
+
+	} },
+
 };
 
 const S = SCENES[ scene ];

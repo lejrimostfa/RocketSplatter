@@ -8,10 +8,15 @@
 // A crawl bay that is `full` has packs standing on the floor in both its
 // mouths, as tall as its neighbours' first shelf: from the aisle it looks
 // like a shelf. They are flagged `bay`.
+// A shelf is an open rack (levels/rack.js): each shelf's collider gets its `flightCast` here, so a
+// ball meets the boards and the packs still standing, and passes between them.
 //   shove( pos, dir, rng )  a body crawls there: the bay packs within
 //            `shoveReach` are pushed along its way
-//   burst( colliderId, point, normal, rng )  a ball broke on a shelf: the packs
-//            within `reach` of the point fall off, pushed out of the face
+//   burst( colliderId, point, rng, color, velocity )  a ball broke on a shelf: the packs
+//            within `reach` of the point fall off. With the ball's velocity: a pack struck from
+//            the front slides across its board and falls in the next aisle (`through` of them),
+//            pushing the pack that faced it out first; the others, and one struck from behind,
+//            go out of their own face
 //   step( dt )  loose packs fly, spin, bounce on the floor and come to rest.
 //            At most `maxLoose` move at once: the oldest is laid on the floor.
 // A pack that lands for the first time may spill: step() returns those
@@ -24,11 +29,13 @@
 // Event bus: none.
 
 import { BLOCKS } from './kit.js';
+import { createRackCast } from './rack.js';
 
 export const PRODUCTS_DEFAULTS = {
 	kick: 0.12, pitch: 0.42, rows: 5, board: 0.03, depth: 0.22, proud: 0.01,
 	width: [ 0.12, 0.26 ], tall: [ 0.5, 0.85 ], // pack width (m) and height (share of a row)
 	reach: 0.24, // m from the impact: the packs that fall
+	through: 0.6, throughPush: [ 2.4, 3.8 ], // share of the packs struck from the front that cross the shelf, and their speed (m/s)
 	shoveReach: 0.5, shovePush: [ 1.0, 2.2 ], // m round a crawling body, and m/s along its way
 	push: [ 0.8, 2.4 ], lift: [ 0.3, 1.6 ], scatter: 0.9, spin: 9, // m/s out of the face and up, along it, rad/s
 	gravity: 9.81, restitution: 0.3, friction: 0.6, settle: 0.25, // m/s under which a pack on the floor stops
@@ -85,8 +92,10 @@ export function createProducts( { colliders, rng, params = {} } ) {
 					size: [ P.depth, h, w ], hue: rng(), label: rng() < 0.5, state: 'shelf', bay: !! inBay,
 					vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, since: 0, landed: false, down: false, tint: 0, paint: 0,
 					normal: { x: side * cos, z: - side * sin },
+					// In its shelf's frame, and that shelf: for the rack's cast, and for a pack that slides across its board.
+					lx, lz: z + width / 2, cx: c.center.x, cz: c.center.z, edge: c.half.x + P.depth / 2, sliding: false,
 				};
-				pack.home = { x: pack.x, y: pack.y, z: pack.z, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, state: 'shelf', landed: false };
+				pack.home = { x: pack.x, y: pack.y, z: pack.z, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, state: 'shelf', landed: false, sliding: false };
 				packs.push( pack ); list.push( pack );
 				if ( inBay ) inBays.push( pack );
 
@@ -95,6 +104,7 @@ export function createProducts( { colliders, rng, params = {} } ) {
 		}
 
 		byShelf.set( c.id, list );
+		c.flightCast = createRackCast( c, list, P );
 
 	}
 
@@ -123,6 +133,17 @@ export function createProducts( { colliders, rng, params = {} } ) {
 
 	}
 
+	// A pack leaves its place: out of its face ( way 1 ) or into the shelf ( way -1 ), with some scatter and spin.
+	function fling( p, way, push, out, rng ) {
+
+		const along = ( rng() - 0.5 ) * 2 * P.scatter * ( way > 0 ? 1 : 0.15 );
+		p.vx = way * p.normal.x * push + p.normal.z * along; p.vz = way * p.normal.z * push - p.normal.x * along; p.vy = lerp( P.lift, rng() );
+		p.wx = ( rng() - 0.5 ) * 2 * P.spin; p.wy = ( rng() - 0.5 ) * P.spin; p.wz = ( rng() - 0.5 ) * 2 * P.spin;
+		p.state = 'loose'; p.since = time;
+		loose.push( p ); out.push( p );
+
+	}
+
 	const paintPack = ( p, color, amount ) => { p.tint = color; p.paint = Math.max( p.paint, amount ); dirty.push( p ); };
 
 	return {
@@ -133,7 +154,7 @@ export function createProducts( { colliders, rng, params = {} } ) {
 		get version() { return version; },
 
 		/** A ball broke at `point` on shelf `colliderId`: the packs near it fall. Returns them. color: the ball's paint, which the nearest take most of. */
-		burst( colliderId, point, rng, color = null ) {
+		burst( colliderId, point, rng, color = null, velocity = null ) {
 
 			const list = byShelf.get( colliderId );
 			if ( ! list ) return [];
@@ -142,14 +163,19 @@ export function createProducts( { colliders, rng, params = {} } ) {
 
 				const far = Math.hypot( p.x - point.x, p.y - point.y, p.z - point.z ), within = P.reach + Math.max( ...p.size ) / 2;
 				if ( p.state !== 'shelf' || far > within ) continue;
-				// Only the face the ball came to: a pack on the far side stays.
-				if ( ( point.x - p.x ) * p.normal.x + ( point.z - p.z ) * p.normal.z < - 0.05 ) continue;
+				// Without the ball's way, only the face the ball came to: a pack on the far side stays.
+				if ( ! velocity && ( point.x - p.x ) * p.normal.x + ( point.z - p.z ) * p.normal.z < - 0.05 ) continue;
 				if ( color !== null ) paintPack( p, color, 0.25 + 0.5 * ( 1 - far / within ) );
-				const push = lerp( P.push, rng() ), along = ( rng() - 0.5 ) * 2 * P.scatter;
-				p.vx = p.normal.x * push + p.normal.z * along; p.vz = p.normal.z * push - p.normal.x * along; p.vy = lerp( P.lift, rng() );
-				p.wx = ( rng() - 0.5 ) * 2 * P.spin; p.wy = ( rng() - 0.5 ) * P.spin; p.wz = ( rng() - 0.5 ) * 2 * P.spin;
-				p.state = 'loose'; p.since = time;
-				loose.push( p ); out.push( p );
+				// Struck from the front (the ball flies into its face): it may cross the shelf to the next aisle.
+				const front = velocity && velocity.x * p.normal.x + velocity.z * p.normal.z < 0;
+				if ( front && rng() < P.through ) {
+
+					// The pack that faced it on the same board goes out first, ahead of it.
+					for ( const q of list ) if ( q.state === 'shelf' && q.side === - p.side && q.row === p.row && Math.abs( q.lz - p.lz ) < ( q.size[ 2 ] + p.size[ 2 ] ) / 2 ) fling( q, 1, lerp( P.push, rng() ) + 1, out, rng );
+					fling( p, - 1, lerp( P.throughPush, rng() ), out, rng );
+					p.sliding = true; p.vy = 0;
+
+				} else fling( p, 1, lerp( P.push, rng() ), out, rng );
 
 			}
 
@@ -188,6 +214,15 @@ export function createProducts( { colliders, rng, params = {} } ) {
 			for ( let i = loose.length - 1; i >= 0; i -- ) {
 
 				const p = loose[ i ], low = Math.min( ...p.size ) / 2;
+				// Crossing its shelf: it slides on its board, upright, until it is past the far edge.
+				if ( p.sliding ) {
+
+					p.x += p.vx * dt; p.z += p.vz * dt;
+					if ( Math.abs( ( p.x - p.cx ) * p.normal.x + ( p.z - p.cz ) * p.normal.z ) > p.edge ) p.sliding = false;
+					continue;
+
+				}
+
 				p.vy -= P.gravity * dt;
 				p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
 				p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;

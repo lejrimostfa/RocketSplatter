@@ -86,7 +86,8 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	 * @param {{ ignorePlayerId?: string, radius?: number, ignorePassable?: boolean }} [opts]
 	 *   radius: the segment is the path of the centre of a sphere of this radius.
 	 *   `point` is where it touches, `t` where its centre is then. A `passable`
-	 *   collider (a hedge) is hit unless ignorePassable is true.
+	 *   collider (a hedge) is hit unless ignorePassable is true. A collider with `flightCast`
+ *   ( a, d, radius, n ) -> t answers itself a cast with a radius: a ball finds its gaps, an eye its plain box.
 	 * @returns {import('./contracts.js').CastHit|null}
 	 */
 	function segmentCast( a, b, opts ) {
@@ -133,7 +134,8 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 
 			}
 
-			const t = c.type === 'box' ? castBox( shape, a, D ) : castCyl( shape, a, D );
+			// A collider that is not solid to what flies (a rack of shelves: levels/rack.js) casts itself, for a cast with a radius.
+			const t = rad && c.flightCast ? c.flightCast( a, D, rad, castNormal.scratch ) : c.type === 'box' ? castBox( shape, a, D ) : castCyl( shape, a, D );
 			if ( t < best ) {
 
 				best = t; kind = 1; hitShape = c; castNormal.save();

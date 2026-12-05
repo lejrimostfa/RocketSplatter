@@ -71,7 +71,7 @@ describe( 'goods on the floor', () => {
 		}
 
 		// Without the shapes a ball shot down at a pack reaches the floor; with them it stops on the pack.
-		const p = fell[ 0 ], from = { x: p.x + 2, y: 1.5, z: p.z }, to = { x: p.x - 0.4, y: - 0.3, z: p.z }, ball = { radius: 0.0087 };
+		const p = fell[ 0 ], from = { x: p.x + 0.9, y: 1.5, z: p.z }, to = { x: p.x - 0.2, y: - 0.3, z: p.z }, ball = { radius: 0.0087 };
 		expect( world.segmentCast( from, to, ball ).colliderId ).toBe( 'ground' );
 		world.setPlayerShape( GOODS, caps );
 		const hit = world.segmentCast( from, to, ball );

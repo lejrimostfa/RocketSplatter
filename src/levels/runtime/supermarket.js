@@ -86,7 +86,7 @@ export function createRuntime() {
 				// On a pack that lies on the floor: it takes the paint and is knocked away.
 				if ( e.playerId === GOODS ) { floor.hit( e.segment, e.color, e.velocity, rng ); return; }
 				if ( ! e.colliderId ) return;
-				const fell = products.burst( e.colliderId, e.point, rng, e.color );
+				const fell = products.burst( e.colliderId, e.point, rng, e.color, e.velocity );
 				if ( fell.length ) bus.emit( 'propBroken', { colliderId: e.colliderId, point: e.point, kind: 'products', count: fell.length } );
 
 			} );
