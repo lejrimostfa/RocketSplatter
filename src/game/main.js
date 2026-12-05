@@ -65,6 +65,7 @@ import { BOT_DEFAULTS } from '../ai/botParams.js';
 import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
 import { chooseLeanReach } from './leanReach.js';
+import { chooseLift, createRiser, gunSide } from './riseToFire.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
 import { primePass, compileInParallel, watchShadows, compileShadows } from './parallelCompile.js';
 
@@ -293,6 +294,21 @@ export async function play( mode, prepared ) {
 
 	}
 
+	// A bot fires from cover as the player does (riseToFire.js). Over low cover it peeks
+	// crouched and comes up on its knee, standing only when that cannot clear its bore.
+	// A crouched bot that fires or sights rises the same way. A lean steps far enough for its marker.
+	const BOT_DROP = { eyeDrop: BOT_SIGHT.eyeDrop + 0.02 };
+	function fireFromCover( p, brain, out, dt ) {
+
+		const s = p.mover.state, i = out.input;
+		if ( ! p.alive ) return;
+		p.riser ??= createRiser( BOT_DROP );
+		if ( brain.state.mode === 'peek' && ! i.lean && ! i.crouch && chooseLift( world, { ...s, posture: 'crouch' }, p.id, i.yaw, i.pitch, p.mover.params, BOT_DROP ) !== null ) i.crouch = true;
+		if ( i.crouch ) i.eyeLift = p.riser.lift( dt, world, s, p.id, i.yaw, i.pitch, p.mover.params, !! out.sight || brain.state.mode === 'peek', !! out.fire );
+		if ( i.lean ) i.leanReach = chooseLeanReach( world, s, Math.sign( i.lean ), p.id, 6, { gun: gunSide( p.eye, p.muzzle, p.aim.yaw ), drop: BOT_DROP.eyeDrop } );
+
+	}
+
 	function tryFire( p, dirOverride = null ) {
 
 		const s = p.mover.state;
@@ -383,8 +399,11 @@ export async function play( mode, prepared ) {
 		// Sighting: a careful walk, no sprint, a slower hand.
 		const aiming = !! edges.aim && you.alive;
 		if ( aiming ) move = { ...move, moveX: move.moveX * 0.5, moveZ: move.moveZ * 0.5, sprint: false };
-		// A lean is a sidestep of 0.3 to 0.5 m: the smallest that clears the line (leanReach.js).
-		if ( move.lean && you.alive ) move = { ...move, leanReach: chooseLeanReach( world, you.mover.state, Math.sign( move.lean ), you.id ?? LOCAL_ID ) };
+		// A lean is a sidestep of 0.3 to 0.6 m: the smallest that clears the eye's line and the marker's (leanReach.js).
+		if ( move.lean && you.alive ) move = { ...move, leanReach: chooseLeanReach( world, you.mover.state, Math.sign( move.lean ), you.id ?? LOCAL_ID, 6, { gun: gunSide( you.eye, you.muzzle, you.aim.yaw ) } ) };
+		// Crouched behind low cover, the sight or the trigger brings the body up until the bore clears (riseToFire.js).
+		you.riser ??= createRiser();
+		if ( you.alive ) move = { ...move, eyeLift: you.riser.lift( dt, world, you.mover.state, you.id, you.aim.yaw, you.aim.pitch, you.mover.params, aiming, !! edges.fire ) };
 		input.state.zoom = 1 - 0.45 * bodycam.sight;
 		hud.setDot( settings.dot || bodycam.sight > 0.6 );
 		// The dot shows where the bore points 20 m out, so it wanders with the hands.
@@ -418,6 +437,7 @@ export async function play( mode, prepared ) {
 			const chaser = live && p.alive && ! rules.isJailed( p.id ) ? life.threatFor( p.id, s.pos ) : null;
 			if ( chaser ) { Object.assign( out, life.flee( p, chaser, [ ...SPAWNS.home, ...SPAWNS.away ] ) ); brain.state.yaw = out.input.yaw; }
 			p.aim.yaw = out.input.yaw; p.aim.pitch = out.input.pitch;
+			fireFromCover( p, brain, out, dt );
 			p.mover.step( dt, live ? ( run.move ? run.move( p, out.input ) : out.input ) : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
 			p.wantSight = live && out.sight;
@@ -486,8 +506,8 @@ export async function play( mode, prepared ) {
 
 		}
 
-		// Fire.
-		if ( edges.fire ) tryFire( you );
+		// Fire. A shot waits a moment while the body comes up behind its cover (riseToFire.js).
+		if ( edges.fire && you.riser.mayFire( dt, !! barrelCut( you ), you.mover.state, you.mover.params, bodycam.tuck.out.lower ) ) tryFire( you );
 		// A bot holds its fire while its own cover stands in front of the muzzle,
 		// or in the first metre and a half of the ball's way.
 		for ( const { player: p } of bots ) if ( p.wantFire && ! barrelCut( p ) && ! pathCut( p, p.wantFire.dir ) ) tryFire( p, p.wantFire.dir );

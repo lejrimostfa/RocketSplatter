@@ -64,6 +64,8 @@ export const MOVEMENT_DEFAULTS = {
 	// Eye height and lean.
 	eye: { stand: 1.68, crouch: 1.05, prone: 0.32, slide: 0.55, kneeSlide: 0.95 },
 	eyeRate: 10,
+	crouchLift: 0.35, // m a crouched body may rise to fire over low cover (input.eyeLift): a high kneel
+	headClear: 0.2, // m kept between the eye and a layer above, for that rise
 	leanRate: 8,
 	leanStep: 0.4, // m the body sidesteps at full lean when the input gives no leanReach
 	leanStepRate: 9, // 1/s, how fast the body follows the sidestep target

@@ -187,7 +187,9 @@ export function createMover( { id, bus, world, params, start } ) {
 		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault' || s.mode === 'ladder';
 		const leanTo = calm ? 0 : Math.max( - 1, Math.min( 1, input.lean || 0 ) );
 		s.lean += ( leanTo - s.lean ) * ease( p.leanRate, h );
-		s.eyeHeight += ( eyeTarget() - s.eyeHeight ) * ease( p.eyeRate, h );
+		// Crouched, the body may rise to fire over low cover (input.eyeLift, game/riseToFire.js), not into a layer above.
+		const lift = s.mode === 'ground' && s.posture === 'crouch' ? Math.max( 0, Math.min( p.crouchLift, input.eyeLift || 0, s.headroom - p.eye.crouch - p.headClear ) ) : 0;
+		s.eyeHeight += ( eyeTarget() + lift - s.eyeHeight ) * ease( p.eyeRate, h );
 
 		// Body frame acceleration: x to the right, z forward (moveZ sign).
 		const ax = ( s.vel.x - vx ) / h, az = ( s.vel.z - vz ) / h;

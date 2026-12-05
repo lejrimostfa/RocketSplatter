@@ -100,6 +100,7 @@
  * @property {boolean} crouch    held
  * @property {boolean} prone     held
  * @property {number} lean       -1 left .. 1 right
+ * @property {number} [eyeLift]  m a crouched body rises to fire over low cover (game/riseToFire.js). 0 to p.crouchLift.
  * @property {number} [leanReach]  m the body sidesteps at full lean (about 0.3 to 0.5). Default p.leanStep.
  *   The game picks the smallest step whose line of sight is clear.
  * @property {boolean} slide     pressed this frame
