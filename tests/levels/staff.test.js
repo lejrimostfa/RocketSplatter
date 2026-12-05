@@ -19,7 +19,7 @@ useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
 const STILL = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
 
-function setup() {
+function setup( params = {} ) {
 
 	const bus = createBus(), world = createWorld( { groundAt, colliders } );
 	world.nav = siteNav( world );
@@ -40,7 +40,7 @@ function setup() {
 	const players = [ shooter, quiet ];
 	for ( const p of players ) rules.addPlayer( { id: p.id, team: p.id } );
 	const crew = siteZones().staff.filter( ( c ) => c.id === 'security' );
-	const staff = createStaff( { bus, world, rules, players, crew, rng: mulberry32( 3 ), makeBody: ( o ) => body( o.id, o.spawn ) } );
+	const staff = createStaff( { bus, world, rules, players, crew, rng: mulberry32( 3 ), params, makeBody: ( o ) => body( o.id, o.spawn ) } );
 	rules.startRound(); rules.update( 5 );
 	const log = [];
 	for ( const n of [ 'playerJailed', 'staffNoticed' ] ) bus.on( n, ( e ) => log.push( { n, ...e } ) );
@@ -125,6 +125,63 @@ describe( 'staff', () => {
 
 		expect( saw ).toBe( false );
 		expect( rules.isJailed( shooter.id ) ).toBe( false );
+
+	} );
+
+	it( 'is a target: a ball stops him for 3 s, scores once, and he catches nobody meanwhile', () => {
+
+		const { bus, rules, staff, shooter, quiet, log, step } = setup();
+		const m = staff.members[ 0 ], hits = [];
+		bus.on( 'staffHit', ( e ) => hits.push( e ) );
+		const ball = () => bus.emit( 'paintballImpact', { projId: Math.random(), shooterId: shooter.id, playerId: m.id, outcome: 'break', point: { x: 0, y: 1, z: 10 }, bodyPart: 'torso', t: 0 } );
+		step( 0.1 ); // the round is live for the staff
+		// The shooter stands on him: without the hit he would be caught at once.
+		const g = m.player.mover.state.pos;
+		shooter.mover.teleport( { x: g.x, y: 0, z: g.z - 0.8 }, 0 );
+		ball(); ball(); // the second ball lands on a man already stopped
+		expect( hits ).toHaveLength( 1 );
+		expect( hits[ 0 ] ).toMatchObject( { staffId: 'security', shooterId: 'shooter', seconds: 3, points: 1 } );
+		expect( rules.scores().shooter ).toBe( 1 );
+		const at = { x: g.x, z: g.z };
+		step( 2.8 );
+		expect( rules.isJailed( shooter.id ) ).toBe( false );
+		expect( Math.hypot( g.x - at.x, g.z - at.z ) ).toBeLessThan( 0.05 );
+		expect( staff.threatFor( shooter.id, shooter.mover.state.pos ) ).toBeNull();
+		// Back on his feet he goes for the shooter, who has stepped 5 m away. A second hit within 12 s stops him again, for no point.
+		shooter.mover.teleport( { x: g.x + 5, y: 0, z: g.z }, 0 );
+		step( 0.4 );
+		expect( m.stunned ).toBe( 0 );
+		expect( m.target ).toBe( shooter );
+		ball();
+		expect( hits[ 1 ] ).toMatchObject( { points: 0 } );
+		expect( rules.scores().shooter ).toBe( 1 );
+		expect( rules.scores()[ quiet.id ] ).toBe( 0 );
+		step( 12 );
+		expect( log.some( ( e ) => e.n === 'playerJailed' && e.playerId === 'shooter' ) ).toBe( true );
+
+	} );
+
+	it( 'is no target where the level says so (stunTime 0: the training course)', () => {
+
+		const { bus, rules, staff, shooter, step } = setup( { stunTime: 0 } );
+		const m = staff.members[ 0 ], hits = [];
+		bus.on( 'staffHit', ( e ) => hits.push( e ) );
+		step( 0.1 );
+		bus.emit( 'paintballImpact', { projId: 1, shooterId: shooter.id, playerId: m.id, outcome: 'break', point: { x: 0, y: 1, z: 10 }, bodyPart: 'torso', t: 0 } );
+		expect( hits ).toHaveLength( 0 );
+		expect( m.stunned ).toBe( 0 );
+		expect( rules.scores().shooter ).toBe( 0 );
+
+	} );
+
+	it( 'is posed with empty hands', () => {
+
+		const { staff, step } = setup();
+		const seen = [];
+		staff.members[ 0 ].player.mannequin.pose = ( st, dt, o ) => seen.push( o.unarmed );
+		step( 0.1 );
+		expect( seen.length ).toBeGreaterThan( 0 );
+		expect( seen.every( Boolean ) ).toBe( true );
 
 	} );
 

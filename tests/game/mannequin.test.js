@@ -543,3 +543,43 @@ describe( 'marker model', () => {
 	} );
 
 } );
+
+describe( 'mannequin without a marker (opts.unarmed: the staff)', () => {
+
+	it( 'lets the arms hang by the thighs, and the marker is no hit shape', () => {
+
+		const m = createMannequin( { markerModel: createMarkerModel() } ), st = POSES.stand;
+		m.pose( st, 1 / 60, { aimYaw: st.yaw } );
+		const armed = { L: world( m, 'handL' ), R: world( m, 'handR' ) };
+		expect( m.hitCapsules().some( ( c ) => c.part === 'marker' ) ).toBe( true );
+		for ( let i = 0; i < 30; i ++ ) m.pose( st, 1 / 60, { aimYaw: st.yaw, unarmed: true } );
+		const pelvis = world( m, 'pelvis' ), right = V( Math.cos( st.yaw ), 0, - Math.sin( st.yaw ) ), fwd = V( - Math.sin( st.yaw ), 0, - Math.cos( st.yaw ) );
+		for ( const k of [ 'L', 'R' ] ) {
+
+			const h = world( m, 'hand' + k ), sh = world( m, 'upperArm' + k ), d = h.clone().sub( pelvis );
+			expect( finite( h ) ).toBe( true );
+			// Below the shoulder by nearly the arm's length, on its own side, not out in front as on a grip.
+			expect( sh.y - h.y ).toBeGreaterThan( ( LEN.upperArm + LEN.lowerArm ) * 0.85 );
+			expect( Math.sign( d.dot( right ) ) ).toBe( k === 'L' ? - 1 : 1 );
+			expect( Math.abs( d.dot( fwd ) ) ).toBeLessThan( 0.15 );
+			expect( armed[ k ].y - h.y ).toBeGreaterThan( 0.2 );
+
+		}
+
+		expect( m.hitCapsules().some( ( c ) => c.part === 'marker' ) ).toBe( false );
+		expect( m.hitCapsules().length ).toBeGreaterThan( 5 );
+
+	} );
+
+	it( 'swings the arms one against the other at a walk', () => {
+
+		const m = createMannequin( { markerModel: createMarkerModel() } );
+		const st = moving( 1.4, Math.PI / 2 );
+		for ( let i = 0; i < 30; i ++ ) m.pose( st, 1 / 60, { aimYaw: st.yaw, unarmed: true } );
+		const fwd = V( - Math.sin( st.yaw ), 0, - Math.cos( st.yaw ) );
+		const ahead = ( k ) => world( m, 'hand' + k ).sub( world( m, 'upperArm' + k ) ).dot( fwd );
+		expect( Math.abs( ahead( 'L' ) - ahead( 'R' ) ) ).toBeGreaterThan( 0.05 );
+
+	} );
+
+} );

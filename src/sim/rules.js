@@ -184,6 +184,8 @@ export function createRules( { bus, config = {} } ) {
 		bodyFraction: ( id ) => paint?.fraction( id ) ?? 0,
 		flipped: ( id ) => paint?.flipped( id ) ?? false,
 		penalize: ( id, n = 1 ) => { if ( state === 'live' ) points?.penalty( id, n ); },
+		// Points outside a hit on a player (a ball on a staff member: levels/staff.js).
+		award: ( id, n = 1 ) => { if ( state === 'live' ) points?.penalty( id, - n ); },
 		startRound() {
 
 			revive();

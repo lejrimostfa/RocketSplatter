@@ -12,9 +12,15 @@
 // He hears every shot and every ball that breaks. A ball on him fills his
 // gauge for the shooter at once. A catch sends the caught player to the
 // cell (rules.jail: sim/rulesPoints.js).
+// He is a target too. A ball that breaks on him stops him for `stunTime`:
+// he sees, hears and catches nobody, and flinches. The shooter scores
+// `hitPoints`, at most once per `hitPointEvery` seconds per member, and every
+// other member comes for him (alarm). stunTime 0: he is no target.
+// His hands hold nothing: the body is posed unarmed (game/mannequin.js).
 // threatFor( id ) tells the bots who is chasing them; flee() is the input that runs away from him (game/main.js).
 // Bus: listens to shotFired and paintballImpact. Emits adultAwareness
-// { adultId, level } (the "?" and "!" over a head, game/awareness.js) and
+// { adultId, level } (the "?" and "!" over a head, game/awareness.js),
+// staffHit { staffId, name, shooterId, bodyPart, seconds, points } and
 // staffNoticed { staffId, name, type, targetId, ... } for every event of a brain.
 
 import { createWarden } from '../ai/warden.js';
@@ -28,6 +34,7 @@ export const STAFF_DEFAULTS = {
 	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
+	stunTime: 3, hitPoints: 1, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter, s before he is worth points again
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
 	// A shop worker: sees farther and wider than the village sentry, jogs after a shooter.
 	brain: { sightRange: 16, fovDeg: 100, catchRange: 1.0, loseTime: 2.5, searchTime: 6 },
@@ -48,7 +55,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 
 	const P = { ...STAFF_DEFAULTS, ...params, brain: { ...STAFF_DEFAULTS.brain, ...params.brain } };
 	const lastShot = new Map();
-	let time = 0, sounds = [];
+	let time = 0, sounds = [], live = false;
 
 	const members = crew.map( ( c ) => {
 
@@ -59,7 +66,8 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		if ( look ) player.mannequin.root.visible = false;
 		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
 		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: look ? look.root : player.mannequin.root } ) : null;
-		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null };
+		if ( look ) look.root.rotation.order = 'YXZ'; // the flinch pitches him about his own side axis
+		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity };
 
 	} );
 	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
@@ -98,32 +106,53 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 			if ( e.outcome === 'break' ) sounds.push( { kind: 'impact', point: e.point, loudness: P.breakLoud } );
 			// A ball on him: he knows who did it.
 			const m = byId.get( e.playerId ), shooter = players.find( ( p ) => p.id === e.shooterId );
-			if ( m && shooter && inFight( shooter ) ) { m.target = shooter; m.brain.state.notice = 1; }
+			if ( ! m || ! shooter || ! inFight( shooter ) ) return;
+			m.target = shooter; m.brain.state.notice = 1;
+			// A hit: he is stopped, the shooter scores, the others come.
+			if ( e.outcome !== 'break' || ! live || ! ( P.stunTime > 0 ) || m.stunned > 0 ) return;
+			m.stunned = P.stunTime;
+			const points = time - m.scoredAt >= P.hitPointEvery ? P.hitPoints : 0;
+			if ( points ) { m.scoredAt = time; rules.award?.( shooter.id, points ); }
+			bus.emit( 'staffHit', { staffId: m.id, name: m.name, shooterId: shooter.id, bodyPart: e.bodyPart, seconds: P.stunTime, points } );
+			api.alarm( shooter.id );
 
 		} ),
 	];
 
-	return {
+	const STILL = { moveX: 0, moveZ: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false, jump: false, autoVault: false };
+
+	const api = {
 
 		members,
 
-		/** One frame, after the players have moved. live: the round is on. */
-		update( dt, live ) {
+		/** One frame, after the players have moved. on: the round is on. */
+		update( dt, on ) {
 
-			time += dt;
+			time += dt; live = on;
 			for ( const m of members ) {
 
 				const p = m.player, ms = p.mover.state;
-				m.target = live ? pick( m ) : null;
-				const o = m.brain.think( dt, ms, { t: time, sounds: live ? sounds : [], evidence: [], child: m.target ? seenAs( m.target ) : null } );
+				if ( ! live ) m.stunned = 0;
+				const stunned = m.stunned > 0;
+				m.stunned = Math.max( 0, m.stunned - dt );
+				// Stopped by a ball: his brain is off. Drawn as a person he flinches back, as a mannequin he ducks.
+				if ( ! stunned ) m.target = live ? pick( m ) : null;
+				const o = stunned ? { input: { ...STILL, yaw: p.aim.yaw, crouch: ! m.look }, events: [] } : m.brain.think( dt, ms, { t: time, sounds: live ? sounds : [], evidence: [], child: m.target ? seenAs( m.target ) : null } );
 				p.aim.yaw = o.input.yaw; p.aim.pitch = 0;
 				p.mover.step( dt, o.input );
 				// The hips trail the gaze and the feet step round, as a bot's do (main.js).
 				p.bodyYaw = trailHips( dt, ms, p.bodyYaw, p.aim.yaw );
-				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, bodyYaw: p.bodyYaw, alive: true } );
+				p.mannequin.pose( ms, dt, { aimYaw: p.aim.yaw, aimPitch: 0, bodyYaw: p.bodyYaw, alive: true, unarmed: true } );
 				p.mannequin.eyeWorld( p.eye );
 				world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
-				if ( m.look ) { m.look.mood( m.brain.state.mode ); m.look.update( dt, ms, p.aim.yaw ); }
+				if ( m.look ) {
+
+					m.look.mood( m.brain.state.mode ); m.look.update( dt, ms, p.aim.yaw );
+					const since = P.stunTime - m.stunned;
+					m.look.root.rotation.x = stunned ? 0.3 * Math.exp( - 2.5 * since ) * Math.min( 1, since * 12 ) + 0.06 : 0;
+
+				}
+
 				for ( const e of o.events ?? [] ) {
 
 					bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: m.target?.id ?? null, ...e } );
@@ -145,7 +174,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 			let best = null, bd = P.fleeRange;
 			for ( const m of members ) {
 
-				if ( m.target?.id !== id || m.brain.state.mode !== 'alert' ) continue;
+				if ( m.target?.id !== id || m.brain.state.mode !== 'alert' || m.stunned > 0 ) continue;
 				const d = flat( m.player.mover.state.pos, pos );
 				if ( d < bd ) { best = m; bd = d; }
 
@@ -198,12 +227,14 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		reset() {
 
 			lastShot.clear(); sounds = [];
-			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.look?.reset(); m.target = null; tell( m, 'unaware' ); }
+			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.look?.reset(); m.target = null; m.stunned = 0; m.scoredAt = - Infinity; tell( m, 'unaware' ); }
 
 		},
 
 		dispose() { offs.forEach( ( o ) => o() ); for ( const m of members ) m.look?.dispose(); },
 
 	};
+
+	return api;
 
 }

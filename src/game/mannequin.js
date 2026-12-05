@@ -169,7 +169,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, bone, a: V(), b: V(), r, surface } } ) );
 	caps.push( { bone: null, la: hold.butt.clone(), lb: markerModel.muzzle.position.clone(), cap: { part: 'marker', a: V(), b: V(), r: 0.045, surface: 'plastic' } } );
-	const hitList = caps.map( ( c ) => c.cap ), partSegs = {};
+	const hitList = caps.map( ( c ) => c.cap ), bareList = hitList.filter( ( c ) => c.part !== 'marker' ), partSegs = {};
 	for ( const s of SEGMENTS ) ( partSegs[ s.part ] ??= [] ).push( s );
 
 	// Each body breathes and shifts its weight on its own beat.
@@ -181,7 +181,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	// Loading a pod: where the left hand finds one on the pack (pack frame),
 	// and how far it swings out around the flank on the way to the hopper.
 	const POD_AT = V( - 0.2, 0.02, 0.08 ), SWING = V( - 0.12, 0, - 0.05 ), ld = { pour: V(), pack: V(), q: new THREE.Quaternion() };
-	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null };
+	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null, unarmed: false };
 	let ctx = null, spec = null, wC = 0, ff = 0, yawRel = 0, aimPitch = 0;
 	const reachErr = { L: 0, R: 0 }, armErr = { L: 0, R: 0 };
 
@@ -279,6 +279,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		}
 
+		if ( ho.unarmed ) return hang();
 		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
 		// offsets.rest keeps a prone marker above the gaze (bodycam.js); the head still looks down.
 		const plant = spec[ O.misc + 1 ];
@@ -304,6 +305,24 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		if ( load ) Q.handL.slerp( t.q.copy( Q.pack ).slerp( ld.q, load.at ), load.reach );
 		GRIP_ELBOW.lift = LIFT * ( 1 - Math.min( 1, ( load?.reach ?? 0 ) * 2.5 ) );
 		arm( 'L', tmp.w, 1, GRIP_ELBOW );
+		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
+
+	}
+
+	// A body with no marker (opts.unarmed: levels/staff.js): each arm hangs from its shoulder, the palm to
+	// the thigh, and swings with the walk, one against the other.
+	function hang() {
+
+		for ( const k of [ 'L', 'R' ] ) {
+
+			const s = k === 'L' ? - 1 : 1, swing = Math.sin( ctx.phase + ( s > 0 ? Math.PI : 0 ) ) * 0.2 * ctx.amp;
+			t.v2.set( s * 0.06, - 1, - 0.06 - swing ).normalize();
+			tmp.w.copy( P[ 'upperArm' + k ] ).addScaledVector( t.v2, ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.97 );
+			aimQuaternion( ARMS[ k ].d, ARMS[ k ].palm, t.v2, t.v.set( - s, 0, 0 ), Q[ 'hand' + k ] );
+			arm( k, tmp.w );
+
+		}
+
 		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
 
 	}
@@ -361,12 +380,13 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	 * firstPerson, marker: { pull, lower, swayX, swayY, recoil }, vaultArc, reachTest,
 	 * reload: { reach, at, tilt } while a pod is loaded (reloadAnim.js) }.
 	 * vaultArc = false keeps the eye on the mover's vault arc.
+	 * unarmed: no marker in the hands: the arms hang, and the marker is no hit shape.
 	 */
 	function pose( st, dt = 0, opts = {} ) {
 
 		const alive = opts.alive ?? true, aimYaw = opts.aimYaw ?? st.yaw ?? 0, p = params, mode = st.mode, v = st.vault;
 		aimPitch = opts.aimPitch ?? st.pitch ?? 0;
-		ho.offsets = opts.marker ?? null;
+		ho.offsets = opts.marker ?? null; ho.unarmed = !! opts.unarmed;
 		const first = mem.first, k = first ? 1 : follow( 0.07, dt ), sliding = mode === 'slide' || mode === 'kneeSlide';
 		mem.first = false;
 		if ( sliding && st.slide?.dir ) mem.travelYaw = Math.atan2( - st.slide.dir.x, - st.slide.dir.z );
@@ -449,7 +469,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		}
 
-		return hitList;
+		return ho.unarmed ? bareList : hitList;
 
 	}
 

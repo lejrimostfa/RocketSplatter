@@ -8,7 +8,8 @@
 //   board at the top right; respawnClock, playerRespawned, playerJailed,
 //   cellClock and playerReleased drive the banner for the local player;
 //   staffNoticed (levels/staff.js): a line when a staff member sees him;
-//   civilianHit (levels/life.js): a line when he hits a civilian
+//   civilianHit (levels/life.js): a line when he hits a civilian;
+//   staffHit (levels/staff.js): a line when he hits a staff member
 //   vaultHintChanged   "Space: vault", in the yellow of the bumpers
 //   crawlHintChanged   "Hold C: lie down to crawl under", same place
 
@@ -159,6 +160,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 		} ),
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === localId ) line( `${ e.name } has seen you. Run!` ); } ),
+		bus.on( 'staffHit', ( e ) => { if ( e.shooterId === localId ) line( `Hit: ${ e.name.toLowerCase() }. Stopped for ${ e.seconds } s${ e.points ? ', one point' : '' }. The others are coming.`, 'good' ); } ),
 		bus.on( 'civilianHit', ( e ) => { if ( e.shooterId === localId ) line( 'You hit a shopper: one point off, and every staff member is after you.' ); } ),
 		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `${ caughtBy } Out in ${ e.left } s. Your shots do not count in here.`; } ),
 		bus.on( 'playerReleased', ( e ) => { if ( e.playerId === localId ) { banner.className = 'banner'; banner.style.background = ''; } } ),

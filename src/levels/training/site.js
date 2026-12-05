@@ -24,5 +24,5 @@ export const SITE = {
 	colliders: () => COURSE.layout.map( ( o ) => blockCollider( o, 0 ) ),
 	spawns: { home: [ { x: COURSE.start + 1.2, z: 0, yaw: EAST } ], away: [] },
 	// The guards of the stands (levels/staff.js). watchAll: on the course he looks for anybody, shot fired or not.
-	zones: { staff: COURSE.stands.filter( ( s ) => s.guard ).map( ( s ) => ( { ...s.guard, spawn: { x: s.guard.route[ 0 ].x, z: s.guard.route[ 0 ].z, yaw: s.guard.route[ 0 ].face } } ) ), staffParams: { watchAll: true, brain: { sightRange: 12 } } },
+	zones: { staff: COURSE.stands.filter( ( s ) => s.guard ).map( ( s ) => ( { ...s.guard, spawn: { x: s.guard.route[ 0 ].x, z: s.guard.route[ 0 ].z, yaw: s.guard.route[ 0 ].face } } ) ), staffParams: { watchAll: true, stunTime: 0, brain: { sightRange: 12 } } },
 };
