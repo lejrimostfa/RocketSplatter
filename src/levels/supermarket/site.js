@@ -48,6 +48,10 @@ const ROOMS = { walls: [ - 6, 6 ], lane: 16.9, x0: SHOP.halfX + 0.15, x1: BUILDI
 // The doors to the outside: the entrance, the corridor's back door, the storage's. Each on a nav column.
 const OUT = { entrance: - 0.1, corridor: - 17.1, storage: ROOMS.lane, wallZ: BUILDING.halfZ - 0.15 };
 // The car park: cars every 3.4 m, between the nav's columns, in two rows.
+// Where a civilian who runs away is taken off the level: in the two alleys beside the building, past its corner,
+// so nobody in the shop or at its doors sees him go. Just outside the doors he vanished in full view through the glass front.
+// West for those who leave by the entrance, east for those who leave by the storage's back door.
+const CROWD_OUT = [ { x: - 22.2, z: 17 }, { x: 22, z: - 17 } ];
 const PARK = { rows: [ 27.2, 34 ], first: - 20.5, pitch: 3.4, empty: [ [ 6 ], [ 2, 6, 9 ] ] };
 // A run is 0.9 m deep, as a real two-sided gondola (it was 1.2 m: too wide, said the user). The aisles are 2.5 m.
 const PITCH = 3.4, SHELF = { w: 0.9, run: 8 };
@@ -147,7 +151,7 @@ const CREW = [
 export const ZONES = {
 	staff: CREW,
 	// Shoppers (levels/crowd.js): they run out to the car park by the entrance, or to the yard by the storage's door.
-	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ], exits: [ { x: OUT.entrance, z: 23.8 }, { x: OUT.storage, z: - 23.8 } ] },
+	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ], exits: CROWD_OUT },
 	// Where the staff cannot follow, and where a body comes out of it (levels/staffWait.js): the duct and its
 	// landings, the foot of each ladder and the floor under each grille.
 	hides: [ { id: 'duct', box: { x0: - BUILDING.halfX, x1: BUILDING.halfX, z0: TRUNK.z - 0.6, z1: - 0.2, y: 1.5 },

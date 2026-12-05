@@ -6,6 +6,7 @@ import { createWorld } from '../../src/sim/world.js';
 import { mulberry32 } from '../../src/sim/rng.js';
 import { useSite, buildColliders, groundAt, siteNav, siteZones } from '../../src/game/field.js';
 import { createCrowd } from '../../src/levels/crowd.js';
+import { BUILDING } from '../../src/levels/supermarket/site.js';
 
 // These tests play seconds of the level on its real nav: slow on a busy machine.
 vi.setConfig( { testTimeout: 30000 } );
@@ -26,6 +27,8 @@ describe( 'crowd', () => {
 
 		const crowd = make();
 		expect( crowd.doors.length ).toBe( siteZones().crowd.exits.length );
+		// A runner is taken off in an alley beside the building, not at a door in full view through the glass front.
+		for ( const d of crowd.doors ) { expect( Math.abs( d.x ) ).toBeGreaterThan( BUILDING.halfX + 1 ); expect( Math.abs( d.z ) ).toBeLessThan( BUILDING.halfZ - 2 ); }
 		expect( crowd.hides.length ).toBeGreaterThan( 20 );
 
 	} );
@@ -68,7 +71,7 @@ describe( 'crowd', () => {
 		crowd.hear( 'shot', { x: 0, z: 0 } );
 		const first = crowd.frightened;
 		expect( first ).toBeGreaterThan( 5 );
-		run( crowd, 12 );
+		run( crowd, 16 ); // the way out ends in an alley past the building's corner: some 25 m beyond the door
 		const s = states( crowd );
 		expect( crowd.frightened ).toBeGreaterThan( first ); // the fear spread
 		expect( s.out ?? 0 ).toBeGreaterThan( 3 );
