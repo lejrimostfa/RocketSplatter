@@ -54,7 +54,7 @@ describe( 'hidden routes', () => {
 		const count = ( act ) => HIDDEN.filter( ( r ) => r.act === act ).length;
 		expect( count( 'vault' ) ).toBe( 4 );
 		expect( count( 'ladder' ) ).toBe( 2 );
-		expect( count( 'prone' ) ).toBe( 14 + 22 + 2 + 6 ); // bays, cars, the duct to each first grille, and three stretches past each to the middle one
+		expect( count( 'prone' ) ).toBe( 14 + 22 + 2 * 7 ); // bays, cars, and from each ladder: to the first grille, and three stretches past each of the first two
 		expect( nav.hidden ).toBe( HIDDEN );
 
 	} );
@@ -99,6 +99,20 @@ describe( 'hidden routes', () => {
 			expect( r.acts, `${ start.x }` ).toEqual( [ 'ladder', 'prone', 'prone', 'prone' ] );
 			expect( r.left, `${ start.x }` ).toBeLessThan( 0.7 );
 			expect( Math.abs( r.pos.x - mid.x ), `${ start.x }` ).toBeLessThan( 0.8 ); // it came down in the middle aisle
+
+		}
+
+	} );
+
+	it( 'crosses the whole duct: past the first and the middle grille, down by the far one', () => {
+
+		const far = { west: 10.1, east: - 10.3 }; // the grille over the last aisle on the way
+		for ( const [ start, x ] of [ [ { x: - 19, z: 1.5 }, far.west ], [ { x: 16.9, z: 0.2 }, far.east ] ] ) {
+
+			const r = walk( start, { x, z: - 3.2 }, 90 );
+			expect( r.acts, `${ start.x }` ).toEqual( [ 'ladder', 'prone', 'prone', 'prone', 'prone', 'prone' ] );
+			expect( r.left, `${ start.x }` ).toBeLessThan( 0.7 );
+			expect( Math.abs( r.pos.x - x ), `${ start.x }` ).toBeLessThan( 0.8 );
 
 		}
 

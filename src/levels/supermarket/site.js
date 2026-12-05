@@ -158,23 +158,34 @@ export const ZONES = {
 };
 
 // The hidden routes, for the bots (ai/hiddenRoutes.js): every crawl bay, the four windows, under each car,
-// and the duct from each ladder: to the first grille on its way, where a body in the middle falls, or along
-// the ledge past that grille and on to the middle one.
+// and the duct from each ladder, past its grilles by their ledges, down by any of the three.
 const across = ( act, x, z, half, more = {} ) => ( { act, a: { x: x - half, z }, b: { x: x + half, z }, ...more } );
-const ductWay = ( s, g ) => [
-	{ act: 'ladder', a: { x: 19 * s, z: 0.2 }, b: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, oneWay: true },
-	{ act: 'prone', a: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, b: { x: g + 0.15 * s, z: TRUNK.z }, oneWay: true, ease: 0.35 },
-	// Past the first grille: over to the ledge's side before the hole, along it, then to the middle grille's hole.
-	{ act: 'prone', a: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, b: { x: g + 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, oneWay: true, ease: 0.35 },
-	{ act: 'prone', a: { x: g + 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, b: { x: g - 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, oneWay: true, ease: 0.35 },
-	{ act: 'prone', a: { x: g - 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, b: { x: TRUNK.grilles[ 1 ] + 0.15 * s, z: TRUNK.z }, oneWay: true, ease: 0.35 },
-];
+// From the ladder at the end s (-1 west, 1 east), by the grilles in the order they come: the middle of the duct to the
+// first one, where a body falls; or over to the ledge's side before a hole, along it, and on: to the next hole's
+// middle to drop there, or to the ledge again. So a bot comes down by any of the three grilles.
+const ductWay = ( s ) => {
+
+	const grilles = s < 0 ? TRUNK.grilles : [ ...TRUNK.grilles ].reverse(), top = { x: 19 * s, y: DUCT.floor, z: TRUNK.z };
+	const crawl = ( a, b ) => ( { act: 'prone', a, b, oneWay: true, ease: 0.35 } ), ledge = ( x ) => ( { x, y: DUCT.floor, z: TRUNK.z + TRUNK.hug } ), drop = ( g ) => ( { x: g + 0.15 * s, z: TRUNK.z } );
+	const out = [ { act: 'ladder', a: { x: 19 * s, z: 0.2 }, b: top, oneWay: true }, crawl( top, drop( grilles[ 0 ] ) ) ];
+	let from = top;
+	for ( let i = 0; i + 1 < grilles.length; i ++ ) {
+
+		const before = ledge( grilles[ i ] + 1.1 * s ), after = ledge( grilles[ i ] - 1.1 * s );
+		out.push( crawl( from, before ), crawl( before, after ), crawl( after, drop( grilles[ i + 1 ] ) ) );
+		from = after;
+
+	}
+
+	return out;
+
+};
 export const HIDDEN = [
 	...LAYOUT.filter( ( o ) => o.kind === 'shelfTop' ).map( ( o ) => across( 'prone', o.x, o.z, 1.5 ) ),
 	across( 'vault', - SHOP.halfX, 5.1, 1.5 ), across( 'vault', SHOP.halfX, - 3.4, 1.5 ),
 	across( 'vault', - BUILDING.halfX + 0.15, - 8, 1.65 ), across( 'vault', BUILDING.halfX - 0.15, - 1.8, 1.65 ),
 	...LAYOUT.filter( ( o ) => o.kind === 'car' ).map( ( o ) => across( 'prone', o.x, o.z, PARK.pitch / 2, { ease: 1 } ) ),
-	...ductWay( - 1, TRUNK.grilles[ 0 ] ), ...ductWay( 1, TRUNK.grilles[ 2 ] ),
+	...ductWay( - 1 ), ...ductWay( 1 ),
 ];
 
 const UP = { x: 0, y: 1, z: 0 };
