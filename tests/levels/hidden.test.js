@@ -54,7 +54,7 @@ describe( 'hidden routes', () => {
 		const count = ( act ) => HIDDEN.filter( ( r ) => r.act === act ).length;
 		expect( count( 'vault' ) ).toBe( 4 );
 		expect( count( 'ladder' ) ).toBe( 2 );
-		expect( count( 'prone' ) ).toBe( 14 + 22 + 2 );
+		expect( count( 'prone' ) ).toBe( 14 + 22 + 2 + 6 ); // bays, cars, the duct to each first grille, and three stretches past each to the middle one
 		expect( nav.hidden ).toBe( HIDDEN );
 
 	} );
@@ -87,6 +87,41 @@ describe( 'hidden routes', () => {
 		const r = walk( { x: - 19, z: 1.5 }, { x: - 10.3, z: - 3.2 }, 40 );
 		expect( r.acts ).toEqual( [ 'ladder', 'prone' ] );
 		expect( r.left ).toBeLessThan( 0.7 );
+
+	} );
+
+	it( 'crawls past the first grille by its ledge, and drops from the middle one, from either ladder', () => {
+
+		const mid = HIDDEN.find( ( r ) => r.act === 'prone' && r.oneWay && r.b.y === undefined && Math.abs( r.b.x ) < 1 ).b;
+		for ( const start of [ { x: - 19, z: 1.5 }, { x: 16.9, z: 0.2 } ] ) {
+
+			const r = walk( start, { x: mid.x, z: - 3.2 }, 60 );
+			expect( r.acts, `${ start.x }` ).toEqual( [ 'ladder', 'prone', 'prone', 'prone' ] );
+			expect( r.left, `${ start.x }` ).toBeLessThan( 0.7 );
+			expect( Math.abs( r.pos.x - mid.x ), `${ start.x }` ).toBeLessThan( 0.8 ); // it came down in the middle aisle
+
+		}
+
+	} );
+
+	it( 'a grille still drops a body that crawls down the middle, and lets by one that hugs the ledge', () => {
+
+		const g = HIDDEN.find( ( r ) => r.act === 'prone' && r.oneWay && r.b.y === undefined ).b.x + 0.15, z0 = - 1.7;
+		const crawl = ( dz ) => {
+
+			const mover = createMover( { id: 'c', world } ), s = mover.state;
+			mover.teleport( { x: g - 2.5, y: 2.2, z: z0 + dz }, - Math.PI / 2 );
+			const input = { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: false, prone: true, lean: 0, slide: false, vault: false };
+			for ( let t = 0; t < 12 && s.pos.x < g + 2 && s.pos.y > 0.3; t += 1 / 60 ) mover.step( 1 / 60, input );
+			return { x: s.pos.x, y: s.pos.y };
+
+		};
+		const middle = crawl( 0 ), south = crawl( 0.24 ), ledge = crawl( - 0.24 );
+		expect( middle.y ).toBeLessThan( 0.3 );
+		expect( south.y ).toBeLessThan( 0.3 ); // the side a ladder brings a body up on
+		expect( Math.abs( middle.x - g ) ).toBeLessThan( 0.8 );
+		expect( ledge.y ).toBeGreaterThan( 2 );
+		expect( ledge.x ).toBeGreaterThanOrEqual( g + 2 );
 
 	} );
 

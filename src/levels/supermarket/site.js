@@ -58,7 +58,10 @@ const ROOF = [ - BUILDING.halfX, ...SKY.flatMap( ( x ) => [ x - SKY_HALF, x + SK
 export const CEILING = 4.2;
 // The air duct: a trunk over the cross aisle, from the staff corridor to the toilets, through both side walls.
 // A landing with a ladder at each end. Three grilles to drop from, over the 1st, 4th and 7th aisles.
-const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ) };
+// A ledge 0.47 m wide runs along the north side of each grille: a body that hugs that side crawls past the hole
+// (its middle is at most 0.25 m off the duct's: the ledge starts 0.08 m off it). A body in the middle falls, and
+// so does one along the south side, where the ladders bring it up.
+const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ), ledge: - 0.47, hug: - 0.24 };
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
 export const AISLES = { sky: SKY, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
@@ -89,7 +92,7 @@ export const LAYOUT = [
 	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), { at: TRUNK.z, width: 1.4, kind: 'vent', top: DUCT.hole }, door( 3.4 ), door( 15.3 ) ] ),
 	// The duct, and its two landings against the outer walls: the ladder of the west one stands in the corridor,
 	// the east one's in a stall of the toilets.
-	...duct( 'duct', TRUNK.z, TRUNK.x0, TRUNK.x1, TRUNK.grilles ),
+	...duct( 'duct', TRUNK.z, TRUNK.x0, TRUNK.x1, TRUNK.grilles, 0.9, TRUNK.ledge ),
 	...landing( 'landW', - BUILDING.halfX + 0.3, TRUNK.x0, TRUNK.z - 0.55, - 0.2, - 19, 1, [ TRUNK.x0 - 0.03, TRUNK.z + 0.61, - 0.2 ] ),
 	...landing( 'landE', TRUNK.x1, BUILDING.halfX - 0.3, TRUNK.z - 0.55, - 0.2, 19, 1, [ TRUNK.x1 + 0.03, TRUNK.z + 0.61, - 0.2 ] ),
 	// East: storage, toilets, office. A door in each wall between them, on the lane.
@@ -144,6 +147,10 @@ export const ZONES = {
 	staff: CREW,
 	// Shoppers (levels/crowd.js): they run out to the car park by the entrance, or to the yard by the storage's door.
 	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ], exits: [ { x: OUT.entrance, z: 23.8 }, { x: OUT.storage, z: - 23.8 } ] },
+	// Where the staff cannot follow, and where a body comes out of it (levels/staffWait.js): the duct and its
+	// landings, the foot of each ladder and the floor under each grille.
+	hides: [ { id: 'duct', box: { x0: - BUILDING.halfX, x1: BUILDING.halfX, z0: TRUNK.z - 0.6, z1: - 0.2, y: 1.5 },
+		exits: [ { x: - 19, z: 1.1 }, ...TRUNK.grilles.map( ( x ) => ( { x, z: TRUNK.z } ) ), { x: 19, z: 1.1 } ] } ],
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },
@@ -151,11 +158,16 @@ export const ZONES = {
 };
 
 // The hidden routes, for the bots (ai/hiddenRoutes.js): every crawl bay, the four windows, under each car,
-// and the duct from each ladder to the first grille on its way (a body falls there, so no bot crawls past it).
+// and the duct from each ladder: to the first grille on its way, where a body in the middle falls, or along
+// the ledge past that grille and on to the middle one.
 const across = ( act, x, z, half, more = {} ) => ( { act, a: { x: x - half, z }, b: { x: x + half, z }, ...more } );
 const ductWay = ( s, g ) => [
 	{ act: 'ladder', a: { x: 19 * s, z: 0.2 }, b: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, oneWay: true },
 	{ act: 'prone', a: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, b: { x: g + 0.15 * s, z: TRUNK.z }, oneWay: true, ease: 0.35 },
+	// Past the first grille: over to the ledge's side before the hole, along it, then to the middle grille's hole.
+	{ act: 'prone', a: { x: 19 * s, y: DUCT.floor, z: TRUNK.z }, b: { x: g + 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, oneWay: true, ease: 0.35 },
+	{ act: 'prone', a: { x: g + 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, b: { x: g - 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, oneWay: true, ease: 0.35 },
+	{ act: 'prone', a: { x: g - 1.1 * s, y: DUCT.floor, z: TRUNK.z + TRUNK.hug }, b: { x: TRUNK.grilles[ 1 ] + 0.15 * s, z: TRUNK.z }, oneWay: true, ease: 0.35 },
 ];
 export const HIDDEN = [
 	...LAYOUT.filter( ( o ) => o.kind === 'shelfTop' ).map( ( o ) => across( 'prone', o.x, o.z, 1.5 ) ),

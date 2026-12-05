@@ -18,7 +18,7 @@ const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
 
 /**
  * @param {object} o
- * @param {object} o.zones  site zones: staff (crew), crowd ({ count, exits })
+ * @param {object} o.zones  site zones: staff (crew), staffParams, hides (levels/staffWait.js), crowd ({ count, exits })
  * @param {( o: object ) => object} o.makeBody  a full body for a staff member
  * @param {( o: object ) => object|null} [o.makeLook]  the person a staff member is drawn as (levels/staff.js)
  * @param {Record<string, object>} [o.models]  the loaded bodies by id (levels/lifeModels.js). The crowd is drawn
@@ -26,7 +26,7 @@ const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
  */
 export function createLife( { bus, world, rules, players, zones, scene, makeBody, makeLook = null, models = {}, rng } ) {
 
-	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, makeLook, rng, scene, params: zones.staffParams } ) : null;
+	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, makeLook, rng, scene, params: zones.staffParams, hides: zones.hides } ) : null;
 	const graph = world.nav?.graph;
 	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, exits: zones.crowd.exits, count: zones.crowd.count, rng, standable: world.nav.standable, walkable: world.nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: zones.crowd.kind ?? 'civ' } ) : null;
 	const gltfs = ( zones.crowd?.models ?? [] ).map( ( id ) => [ id, models[ id ] ] ).filter( ( [ , g ] ) => g );

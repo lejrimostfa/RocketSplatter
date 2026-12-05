@@ -17,6 +17,8 @@
 // `hitPoints`, at most once per `hitPointEvery` seconds per member, and every
 // other member comes for him (alarm). stunTime 0: he is no target.
 // His hands hold nothing: the body is posed unarmed (game/mannequin.js).
+// A player he is after who goes where he cannot follow (zones.hides: the air duct): he waits at a way
+// out of it (levels/staffWait.js).
 // threatFor( id ) tells the bots who is chasing them; flee() is the input that runs away from him (game/main.js).
 // Bus: listens to shotFired and paintballImpact. Emits adultAwareness
 // { adultId, level } (the "?" and "!" over a head, game/awareness.js),
@@ -28,12 +30,14 @@ import { toBodyFrame } from '../ai/botMove.js';
 import { trailHips } from '../game/aimModel.js';
 import { linkInput } from '../ai/botRoutes.js';
 import { awarenessOf, createAwarenessMark } from '../game/awareness.js';
+import { createWaits } from './staffWait.js';
 
 export const STAFF_DEFAULTS = {
 	wantedFor: 8, closeRange: 3, // s a shot makes its shooter wanted; m: a marker this close is noticed even without a new shot
 	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
+	waitMax: 40, // s he walks to and waits at a way out of a hide (levels/staffWait.js)
 	stunTime: 3, hitPoints: 1, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter, s before he is worth points again
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
 	// A shop worker: sees farther and wider than the village sentry, jogs after a shooter.
@@ -48,10 +52,11 @@ const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
  * @param {Array<{ id, name, spawn, route }>} o.crew   the level's staff (site zones.staff)
  * @param {( o: { id, name, spawn } ) => object} o.makeBody  a full body on the bus and in the world (players.js)
  * @param {object[]} o.players  the combatants (main.js players)
+ * @param {Array<{ id, box, exits }>} [o.hides]  places the staff cannot enter, and their ways out (site zones.hides, levels/staffWait.js)
  * @param {( o: { id, model, height, player } ) => object|null} [o.makeLook]  the body a member with a `model` is drawn as
  *        (game/villager.js createVillagerBody). With one, his mannequin is hidden and only poses for the hit capsules.
  */
-export function createStaff( { bus, world, rules, players, crew, makeBody, makeLook = null, rng, scene = null, params = {} } ) {
+export function createStaff( { bus, world, rules, players, crew, makeBody, makeLook = null, rng, scene = null, params = {}, hides = [] } ) {
 
 	const P = { ...STAFF_DEFAULTS, ...params, brain: { ...STAFF_DEFAULTS.brain, ...params.brain } };
 	const lastShot = new Map();
@@ -67,10 +72,11 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
 		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: look ? look.root : player.mannequin.root } ) : null;
 		if ( look ) look.root.rotation.order = 'YXZ'; // the flinch pitches him about his own side axis
-		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity };
+		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity, wait: null, waited: null };
 
 	} );
 	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
+	const waits = createWaits( { hides, waitMax: P.waitMax, onWait: ( m, w ) => bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: w.playerId, type: 'waiting', point: { x: w.exit.x, y: 0, z: w.exit.z } } ) } );
 
 	const inFight = ( p ) => p.alive && ! rules.isJailed( p.id );
 	const wanted = ( p, m ) => {
@@ -129,6 +135,8 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		update( dt, on ) {
 
 			time += dt; live = on;
+			// Whoever is after a player gone into a hide walks to a way out of it (the target of last frame: a search keeps it).
+			waits.update( time, members, players, live );
 			for ( const m of members ) {
 
 				const p = m.player, ms = p.mover.state;
@@ -137,7 +145,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 				m.stunned = Math.max( 0, m.stunned - dt );
 				// Stopped by a ball: his brain is off. Drawn as a person he flinches back, as a mannequin he ducks.
 				if ( ! stunned ) m.target = live ? pick( m ) : null;
-				const o = stunned ? { input: { ...STILL, yaw: p.aim.yaw, crouch: ! m.look }, events: [] } : m.brain.think( dt, ms, { t: time, sounds: live ? sounds : [], evidence: [], child: m.target ? seenAs( m.target ) : null } );
+				const o = stunned ? { input: { ...STILL, yaw: p.aim.yaw, crouch: ! m.look }, events: [] } : m.brain.think( dt, ms, { t: time, sounds: live && ! m.wait ? sounds : [], evidence: [], child: m.target && ! m.wait ? seenAs( m.target ) : null } ); // waiting at a way out: he keeps to it
 				p.aim.yaw = o.input.yaw; p.aim.pitch = 0;
 				p.mover.step( dt, o.input );
 				// The hips trail the gaze and the feet step round, as a bot's do (main.js).
@@ -226,7 +234,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		/** A new round: everyone back on his round, nobody wanted. */
 		reset() {
 
-			lastShot.clear(); sounds = [];
+			lastShot.clear(); sounds = []; waits.reset( members );
 			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.look?.reset(); m.target = null; m.stunned = 0; m.scoredAt = - Infinity; tell( m, 'unaware' ); }
 
 		},

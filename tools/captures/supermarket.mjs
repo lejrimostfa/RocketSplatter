@@ -24,7 +24,7 @@ const HELPERS = () => {
 	H.cam = ( pos, target ) => g.spectate( pos, target );
 	H.steady = () => { g.post.settings.autoExposure = false; };
 	// The shoppers leave the picture: a scene about something else sends them out and keeps them there.
-	H.noCrowd = () => g.bus.on( 'matchClock', () => { for ( const a of g.crowd?.agents ?? [] ) a.state = 'out'; } );
+	H.noCrowd = () => g.bus.on( 'matchClock', () => { for ( const a of g.crowd?.agents ?? [] ) { a.state = 'out'; a.backAt = Infinity; } } );
 
 };
 
@@ -138,6 +138,76 @@ const SCENES = {
 		} );
 		await shot( '68-goods-kicked-outside-view.jpg' );
 		return { ...a, ...b };
+
+	} },
+
+	// The guard saw the shooter climb to the duct: he waits at the ladder's foot. Then a bot crawls past the first
+	// grille by its ledge (seen from the aisle, up through the hole) and drops from the middle one.
+	ductWatch: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game, m = g.staff.members[ 0 ], s = m.player.mover.state.pos;
+			H.watch( 'staffNoticed', 'playerJailed' ); H.noCrowd();
+			g.start(); g.advance( 3.2 );
+			// The corridor, by the west ladder: he fires in front of the guard, who comes for him.
+			m.player.mover.teleport( { x: - 18, y: 0, z: 9 }, 0 ); m.brain.state.yaw = 0;
+			H.place( g.you, - 18, 4, 0 );
+			let shots = 0;
+			g.bus.on( 'shotFired', () => shots ++ );
+			H.script( () => ( { x: - 18, y: 1.4, z: - 6 } ), () => shots < 2 );
+			const seen = H.until( () => m.brain.state.mode === 'alert', 8 );
+			g.script( null );
+			g.you.mover.teleport( { x: - 19, y: 2.2, z: - 1.2 }, 0 ); // up the ladder, on the landing
+			g.advance( 0.2 );
+			const exit = m.wait?.exit ?? null;
+			const walk = H.until( () => m.wait && Math.hypot( s.x - m.wait.exit.x, s.z - m.wait.exit.z ) < 1.3, 30 );
+			g.advance( 6 );
+			H.cam( [ - 17.2, 1.7, 5.2 ], [ - 19, 1.6, - 0.6 ] );
+			g.advance( 1 / 60 );
+			return { seenAfter: seen, exit, walkedFor: walk, waiting: !! m.wait, mode: m.brain.state.mode, guardAt: [ + s.x.toFixed( 1 ), + s.z.toFixed( 1 ) ], jailed: g.rules.isJailed( 'you' ), events: H.log.filter( ( e ) => e.type === 'waiting' || e.type === 'sawChild' ) };
+
+		} );
+		await shot( '69-guard-waits-at-duct-ladder.jpg' );
+		const b = await page.evaluate( async () => {
+
+			const g = window.game, { linkInput } = await import( '/src/ai/botRoutes.js' ), { HIDDEN } = await import( '/src/levels/supermarket/site.js' );
+			const drops = HIDDEN.filter( ( r ) => r.act === 'prone' && r.oneWay && r.b.y === undefined ).map( ( r ) => r.b ), first = drops[ 0 ], mid = drops.find( ( d ) => Math.abs( d.x ) < 1 );
+			const b = g.bots[ 0 ], p = b.player, s = p.mover.state, goal = { x: mid.x, z: - 3.2 }, acts = [];
+			// The bot is sent to the middle aisle by the hidden routes, as a sneaking bot is (ai/hiddenRoutes.js).
+			H.place( p, - 19, 1.5, 0 );
+			let last = null;
+			b.brain.think = () => {
+
+				const to = g.world.nav.route( s.pos, goal, p.id, { sneak: true } );
+				if ( to.act && to !== last ) acts.push( to.act );
+				last = to;
+				const dx = to.x - s.pos.x, dz = to.z - s.pos.z, yaw = Math.atan2( - dx, - dz );
+				const input = to.act ? linkInput( s, to ) : { moveX: 0, moveZ: Math.hypot( dx, dz ) > 0.5 ? 1 : 0, yaw, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+				b.brain.state.yaw = input.yaw;
+				return { input, fire: null, sight: false };
+
+			};
+			g.you.mover.teleport( { x: 12, y: 0, z: 14 }, 0 );
+			const t1 = H.until( () => s.pos.y > 2 && s.pos.x > first.x - 0.3, 40 );
+			const over = { x: + s.pos.x.toFixed( 2 ), y: + s.pos.y.toFixed( 2 ), offMiddle: + ( s.pos.z + 1.7 ).toFixed( 2 ) };
+			// From the first aisle's floor, up through the hole: the bot is on the ledge, north of the hole.
+			H.cam( [ first.x - 0.1, 0.5, - 1.0 ], [ first.x - 0.1, 2.5, - 1.9 ] );
+			g.advance( 1 / 60 );
+			window.S = { s, mid, t1, over, acts, first };
+			return over;
+
+		} );
+		await shot( '70-bot-on-the-ledge-past-first-grille.jpg' );
+		const c = await page.evaluate( () => {
+
+			const g = window.game, { s, mid, t1, acts, first } = window.S;
+			const passed = H.until( () => s.pos.x > first.x + 1.2 || s.pos.y < 1, 10 ), stillUp = s.pos.y > 2;
+			const t2 = H.until( () => s.pos.y < 0.3 && s.pos.x > first.x + 3, 40 );
+			return { acts, toFirstGrille: t1, passedFirstGrilleUp: stillUp, toTheDrop: + ( passed + t2 ).toFixed( 1 ), cameDownAt: [ + s.pos.x.toFixed( 1 ), + s.pos.z.toFixed( 1 ) ], middleGrille: mid.x, err: window.errorCount };
+
+		} );
+		return { guard: a, botOverFirstGrille: b, bot: c };
 
 	} },
 

@@ -98,14 +98,18 @@ export const DUCT = { floor: 2.2, room: 0.55, width: 1.1, hole: 2.86 };
  * An air duct along X at z, from x0 to x1: floor pieces with a hole at each
  * grille (a body crawling over one falls through), two sides and a top.
  * grilles: the x of each hole's middle.
+ * ledge: metres of floor left along one side of each hole, the +Z side, or the -Z side when negative.
+ * 0: the hole takes the whole width, and nobody crawls past it. With a ledge a body that hugs that side
+ * passes; one in the middle, or along the other side, still falls.
  */
-export function duct( id, z, x0, x1, grilles = [], gap = 0.9 ) {
+export function duct( id, z, x0, x1, grilles = [], gap = 0.9, ledge = 0 ) {
 
 	const out = [], hw = DUCT.width / 2;
 	let start = x0;
 	[ ...grilles ].sort( ( a, b ) => a - b ).forEach( ( g, i ) => {
 
 		out.push( { id: `${ id }f${ i }`, kind: 'ductFloor', x: ( start + g - gap / 2 ) / 2, z, w: g - gap / 2 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
+		if ( ledge ) out.push( { id: `${ id }l${ i }`, kind: 'ductFloor', x: g, z: z + Math.sign( ledge ) * hw - ledge / 2, w: gap, d: Math.abs( ledge ), at: DUCT.floor - 0.1 } );
 		start = g + gap / 2;
 
 	} );
