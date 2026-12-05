@@ -10,7 +10,8 @@ const require = createRequire( import.meta.url );
 const DRY = !! process.env.DRY;
 const { chromium } = require( 'playwright-core' );
 // PORT=<n> films another dev server (5324 by default). CHROME=<path> uses another Chrome build (the installed Google Chrome works).
-const exe = process.env.CHROME ?? process.env.HOME + '/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+// The system's Chrome: the Playwright Chromium cache is gone (docs/RELAY.md). CHROME names another one.
+const exe = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const [ shotsFile, outDir, onlyArg, Warg, Harg ] = process.argv.slice( 2 );
 const W = Number( Warg ?? 1920 ), H = Number( Harg ?? 1080 ), FPS = 60;
 const { shots, HELPERS } = await import( path.resolve( shotsFile ) );
