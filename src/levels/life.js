@@ -6,16 +6,20 @@
 //              them. A ball that breaks on one costs its shooter a point
 //              (rules.penalize) and sets every staff member on him (alarm).
 //   noise      every shot and every breaking ball reaches the crowd's ears.
+//   bumps      nobody walks through anybody (levels/bump.js): the players, the bots and the staff push each
+//              other apart, and a shopper in the way holds a body back while he steps aside.
 //   screams    a civilian hit cries out. One who takes fright screams, but not all at once: at
 //              most one scream per SCREAM.every seconds, and SCREAM.share of those who could.
 // Bus: listens to shotFired and paintballImpact. Emits civilianHit
 // { civilianId, shooterId, point } and civilianScreamed { civilianId, point, kind: 'hit' | 'fright',
-// pitch } (audio/mixMove.js). pitch: 1 a grown voice, higher for a small body.
+// pitch } (audio/mixMove.js). pitch: 1 a grown voice, higher for a small body. Emits bodiesBumped { a, b, speed,
+// point } when two meet hard.
 
 import { createStaff } from './staff.js';
 import { createCrowd } from './crowd.js';
 import { createCrowdView } from './crowdView.js';
 import { createCrowdBodies } from './crowdBodies.js';
+import { bump } from './bump.js';
 
 const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
 const SCREAM = { every: 0.35, share: 0.5 };
@@ -39,7 +43,7 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 	const view = ! crowd || ! scene ? null : gltfs.length ? createCrowdBodies( { scene, crowd, gltfs, painter, paintable } ) : createCrowdView( { scene, crowd } );
 	// One capsule per civilian, moved in place each frame.
 	const caps = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, [ { part: 'torso', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 0 }, r: CAP.r, surface: 'fabric' } ] ] ) );
-	let live = false, time = 0, lastScream = - Infinity;
+	let live = false, time = 0, lastScream = - Infinity, lastBump = - Infinity;
 	// Who was frightened a frame ago: one who takes fright now may scream.
 	const scared = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, false ] ) );
 	const scream = ( a, kind ) => { lastScream = time; bus.emit( 'civilianScreamed', { civilianId: a.id, point: { x: a.x, y: 1.5, z: a.z }, kind, pitch: 0.85 + 0.5 * a.look } ); };
@@ -94,9 +98,13 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 
 			live = on;
 			staff?.update( dt, on );
+			// Bodies that stand in the same place push each other apart. A hard meeting is told to the bus, once a moment.
+			const movers = [ ...players.map( ( p ) => ( { id: p.id, state: p.mover.state, on: on && p.alive && ! rules.isJailed( p.id ) } ) ), ...( staff?.members ?? [] ).map( ( m ) => ( { id: m.id, state: m.player.mover.state, on } ) ) ];
+			for ( const e of bump( movers, crowd?.agents ?? [] ) ) if ( time - lastBump > 0.4 ) { lastBump = time; bus.emit( 'bodiesBumped', e ); }
 			if ( ! crowd ) return;
 			time += dt;
-			crowd.update( dt, players.map( ( p ) => p.mover.state.pos ) );
+			// The crowd makes room for every body that walks: the players, the bots and the staff.
+			crowd.update( dt, [ ...players.map( ( p ) => p.mover.state.pos ), ...( staff?.members ?? [] ).map( ( m ) => m.player.mover.state.pos ) ] );
 			for ( const a of crowd.agents ) {
 
 				const now = a.state === 'flee' || a.state === 'hide';

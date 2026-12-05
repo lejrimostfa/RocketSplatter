@@ -11,19 +11,24 @@
 //           noise, down a distance map made once per exit
 //   hide    the others run to the nearest node beside a tall block (down one
 //           distance map to all of them, made once) and crouch
-//   out     a runner who reached an exit is gone; after `calmAfter` seconds of
-//           quiet he walks back in, and the hidden stand up and wander again
+//   out     a runner who reached an exit is gone
+//   calm    each one on his own: `calmAfter` seconds after the last noise HE heard, a hidden one
+//           stands up, a runner walks again, and one who is out comes back in a little later.
+//           The noise of a fight at the other end of the shop does not keep him afraid.
+// Pushed by the others he is never put where the straight way to his next node is cut: in a
+// doorway that sent him back to a node behind, and a queue went round and round there.
 // Pure: no three.js. levels/crowdView.js draws it, levels/life.js wires it.
 // Event bus: none. life.js feeds hear() and hit() and reads `agents`.
 
 export const CROWD_DEFAULTS = {
 	walk: [ 1.0, 1.4 ], run: [ 3.2, 4.3 ], // m/s
 	hearShot: 20, hearBreak: 6, // m: a shot or a breaking ball this near panics
-	spread: 4, react: [ 0.3, 1.0 ], // m and s: a panicked neighbour panics you after a moment
+	spread: 4, react: [ 0.3, 1.0 ], spreadFor: 5, // m and s: a neighbour who heard a noise less than spreadFor s ago panics you after a moment
 	fleeShare: 0.65, calmAfter: 20, backIn: [ 2, 10 ], // s of quiet, then s before walking back in
 	pause: 0.3, pauseFor: [ 1, 4 ], // chance of a pause at a node, and how long
 	hideReach: 1.0, hideHeight: 1.5, // m from a block at least this tall: a hiding place
 	gap: 0.55, push: 0.7, // m between two civilians, and from a player
+	doorway: 0.9, stand: 1.0, // m: a block this near on both sides makes a doorway; one who stands at his node stays within this of it
 	rejoin: 6, // m: how far a civilian off his link looks for a node to walk back to
 };
 
@@ -64,7 +69,10 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 	// Nodes beside a tall block: where a frightened civilian crouches.
 	const tall = colliders.filter( ( c ) => c.type === 'box' && c.half.y * 2 >= P.hideHeight );
 	const nearBlock = ( n ) => tall.some( ( c ) => Math.max( Math.abs( n.x - c.center.x ) - c.half.x, Math.abs( n.z - c.center.z ) - c.half.z ) < P.hideReach );
-	const hides = nodes.filter( nearBlock );
+	// A doorway is no hiding place: it stands beside a wall, and five who hid in the entrance went round each other there.
+	// A doorway's node: one the nav added in a door (a portal), or a node with a block close on both sides of it.
+	const tight = ( n ) => [ [ 1, 0 ], [ 0, 1 ] ].some( ( [ ux, uz ] ) => ! standable( n.x + ux * P.doorway, n.z + uz * P.doorway ) && ! standable( n.x - ux * P.doorway, n.z - uz * P.doorway ) );
+	const hides = nodes.filter( ( n ) => nearBlock( n ) && ! n.portal && ! tight( n ) && adj.get( n.id ).length );
 	const hideDist = distances( adj, nodes, hides.map( ( n ) => n.id ) );
 	const downhill = ( a, d ) => adj.get( a.node ).reduce( ( m, [ v ] ) => ( d.get( v ) < d.get( m ) && ! shut( v ) ? v : m ), a.node );
 	const between = ( [ a, b ] ) => a + ( b - a ) * rng();
@@ -77,12 +85,12 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 
 		const n = pick( joined );
 		agents.push( { id: `${ prefix }${ i }`, x: n.x, z: n.z, yaw: rng() * 6.28, node: n.id, prev: null, to: n.id, react: null, off: false, exact: false,
-			state: 'wander', speed: between( P.walk ), wait: 0, crouch: 0, fear: null, door: null, backAt: 0, hits: 0, paint: null, look: rng() } );
+			state: 'wander', speed: between( P.walk ), wait: 0, crouch: 0, fear: null, door: null, backAt: 0, hits: 0, paint: null, look: rng(), heardAt: - Infinity } );
 
 	}
 
 	const index = new Map( agents.map( ( a ) => [ a.id, a ] ) );
-	let time = 0, lastNoise = - Infinity;
+	let time = 0;
 	// Places closed for now (a shelf lies there: levels/topple.js). Nobody is sent to a node in one, and a civilian
 	// caught in one is put on the nearest node outside.
 	let blocked = null;
@@ -124,6 +132,10 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 		a.off = false;
 		const here = { x: a.x, y: floor( a.x, a.z ), z: a.z }, way = ( n ) => walkable( here, { x: n.x, y: floor( n.x, n.z ), z: n.z } );
 		if ( way( byId.get( a.to ) ) ) return;
+		// First the node he has just reached from a little short of it (a doorway's): a step on, and he stands on it.
+		// Looking for the nearest node at once sent him back to the one behind, and a queue went round at each door.
+		const at = byId.get( a.node );
+		if ( a.to !== a.node && flat( a, at ) < 1 && way( at ) ) { a.to = a.node; a.prev = null; a.exact = true; return; }
 		let best = null, bd = P.rejoin;
 		for ( const n of joined ) { const d = flat( a, n ); if ( d < bd && way( n ) ) { best = n; bd = d; } }
 		// He must stand on that node: from a little short of it the block may still be in the way.
@@ -147,7 +159,9 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 		if ( a.off ) rejoin( a );
 		const t = byId.get( a.to ), dx = t.x - a.x, dz = t.z - a.z, d = Math.hypot( dx, dz ), s = a.speed * dt;
 		// Others crowd round a node, so near enough is there: 0.35 m, and 0.8 m from an exit.
-		const near = a.exact ? 0 : a.state === 'flee' && a.to === a.door.node ? 0.8 : 0.35;
+		// One who stands at his node (he hides there, or has nowhere to go) stays where the others pushed him, within
+		// `stand` of it: walking back to it each time, a group went round and round on the spot.
+		const near = a.exact ? 0 : a.to === a.node ? P.stand : a.state === 'flee' && a.to === a.door.node ? 0.8 : 0.35;
 		if ( d > Math.max( s, near ) ) { a.x += dx / d * s; a.z += dz / d * s; a.yaw = Math.atan2( - dx, - dz ); return; }
 		if ( d <= s ) { a.x = t.x; a.z = t.z; } else a.off = true; // short of the node: the next leg starts off its link
 		a.prev = a.node; a.node = a.to; a.exact = false;
@@ -169,12 +183,14 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 				const dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot( dx, dz );
 				if ( d >= gap || d < 1e-6 ) return;
 				const k = ( gap - d ) * 0.5, rx = Math.cos( a.yaw ) * side, rz = - Math.sin( a.yaw ) * side;
-				const x = a.x + ( dx / d + rx ) * k, z = a.z + ( dz / d + rz ) * k;
-				if ( standable( x, z ) ) { a.x = x; a.z = z; a.off = true; }
+				const x = a.x + ( dx / d + rx ) * k, z = a.z + ( dz / d + rz ) * k, to = byId.get( a.to );
+				// Only to where he can stand and still walk straight to his next node: in a doorway, not behind its jamb.
+				if ( standable( x, z ) && walkable( { x, y: floor( x, z ), z }, { x: to.x, y: floor( to.x, to.z ), z: to.z } ) ) { a.x = x; a.z = z; a.off = true; }
 
 			};
 			// One walking back to a node keeps his line: pushed off it by the others there, he would never stand on it.
-			if ( ! a.exact ) for ( let j = 0; j < agents.length; j ++ ) if ( j !== i && agents[ j ].state !== 'out' ) push( agents[ j ], P.gap, 0.8 );
+			// The step to the right is for one who walks: one who stands only makes room.
+			if ( ! a.exact ) for ( let j = 0; j < agents.length; j ++ ) if ( j !== i && agents[ j ].state !== 'out' ) push( agents[ j ], P.gap, a.to === a.node || a.wait > 0 ? 0 : 0.8 );
 			for ( const p of players ) push( p, P.push, 0 );
 
 		}
@@ -193,8 +209,7 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 		hear( kind, point ) {
 
 			const reach = kind === 'shot' ? P.hearShot : P.hearBreak;
-			lastNoise = time;
-			for ( const a of agents ) if ( flat( a, point ) <= reach ) panic( a, point );
+			for ( const a of agents ) if ( flat( a, point ) <= reach ) { a.heardAt = time; panic( a, point ); }
 
 		},
 
@@ -203,7 +218,7 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 
 			const a = index.get( id );
 			if ( ! a ) return;
-			a.hits ++; a.paint = color; lastNoise = time;
+			a.hits ++; a.paint = color; a.heardAt = time;
 			panic( a, from );
 
 		},
@@ -212,15 +227,16 @@ export function createCrowd( { graph, colliders, exits, count, rng, standable = 
 		update( dt, players = [] ) {
 
 			time += dt;
-			const calm = time - lastNoise > P.calmAfter;
 			for ( const a of agents ) {
 
-				// A frightened neighbour frightens.
-				// Only while the noise is recent: once it is quiet, a late runner frightens nobody again.
-				if ( calm ) a.react = null;
-				else if ( a.state === 'wander' && a.react == null && agents.some( ( o ) => ( o.state === 'flee' || o.state === 'hide' ) && flat( o, a ) < P.spread ) ) a.react = time + between( P.react );
-				if ( a.react != null && time >= a.react ) { a.react = null; const o = agents.find( ( q ) => q.fear && flat( q, a ) < P.spread * 2 ); panic( a, o?.fear ?? a ); }
-				if ( calm && a.state === 'hide' ) { a.state = 'wander'; a.speed = between( P.walk ); a.fear = null; }
+				// Calm is each one's own: so long after the last noise he heard.
+				const calm = time - a.heardAt > P.calmAfter;
+				// A frightened neighbour frightens, while his own fright is fresh: a late runner frightens nobody.
+				// The one he frightens takes the time of that noise, not of now, so the fright does not go round for ever.
+				const fresh = ( o ) => ( o.state === 'flee' || o.state === 'hide' ) && time - o.heardAt < P.spreadFor && flat( o, a ) < P.spread;
+				if ( a.state === 'wander' && a.react == null && agents.some( fresh ) ) a.react = time + between( P.react );
+				if ( a.react != null && time >= a.react ) { a.react = null; const o = agents.find( ( q ) => q.fear && time - q.heardAt < P.spreadFor + P.react[ 1 ] && flat( q, a ) < P.spread * 2 ); if ( o && a.state === 'wander' ) { a.heardAt = o.heardAt; panic( a, o.fear ); } }
+				if ( calm && ( a.state === 'hide' || a.state === 'flee' ) ) { a.state = 'wander'; a.speed = between( P.walk ); a.fear = null; }
 				if ( calm && a.state === 'out' ) {
 
 					if ( ! a.backAt ) a.backAt = time + between( P.backIn );

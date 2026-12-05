@@ -49,6 +49,7 @@
 //   folkNoticed       { folkId, name, type, ... }    what the other people do: called, said (splat.js, ai/folk.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 //   staffHit          { staffId, name, shooterId, bodyPart, seconds, points }   a ball stopped a staff member (levels/staff.js)
+//   bodiesBumped      { a, b, speed, point }   two bodies met hard (levels/bump.js, levels/life.js)
 //   civilianScreamed  { civilianId, point, kind: 'hit' | 'fright', pitch }   a civilian cries out (levels/life.js)
 //   shelfToppled      { runId, byId, dir, point, knockedBy }   a run of shelves goes over (levels/toppleWire.js); knockedBy: the run that fell on it
 //   shelfLanded       { runId, byId, point, under }   it lies in the aisle; under: the bodies it fell on

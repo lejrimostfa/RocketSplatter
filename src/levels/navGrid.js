@@ -53,13 +53,13 @@ export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, m
 
 	portals.forEach( ( p, k ) => {
 
-		const node = { id: `p${ k }`, x: p.x, z: p.z, y: world.groundAt( p.x, p.z ).y };
+		const node = { id: `p${ k }`, x: p.x, z: p.z, y: world.groundAt( p.x, p.z ).y, portal: true }; // a doorway: nobody hides in it (levels/crowd.js)
 		for ( const m of nodes ) if ( Math.hypot( m.x - p.x, m.z - p.z ) <= step * 2 ) link( node, m );
 		nodes.push( node );
 
 	} );
 
-	return { nodes: nodes.map( ( { id, x, z } ) => ( { id, x, z } ) ), links };
+	return { nodes: nodes.map( ( { id, x, z, portal } ) => ( portal ? { id, x, z, portal } : { id, x, z } ) ), links };
 
 }
 
