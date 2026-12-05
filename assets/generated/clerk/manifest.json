@@ -102,6 +102,50 @@
     "meshy/02_animate/animation_fbx_url__Animation_Male_Bend_Over_Pick_Up_withSkin.fbx"
    ],
    "at": "2026-12-02 20:41:33"
+  },
+  {
+   "step": "04_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 3.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "animate",
+     "/Users/mostfa/RocketSplatter/assets/generated/clerk",
+     "--rig-task",
+     "01a23845-c86c-77e4-bd17-9fda95b9e722",
+     "--actions",
+     "178"
+    ],
+    "output": [
+     "animate: {\"rig_task_id\": \"01a23845-c86c-77e4-bd17-9fda95b9e722\", \"action_ids\": [178]}",
+     "cost ~3 credits, balance 648",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-05 14:20:46"
+  },
+  {
+   "step": "03_animate",
+   "kind": "animate",
+   "task_id": "01a2465d-cba2-7712-be8c-27ba092056c9",
+   "status": "SUCCEEDED",
+   "credits_estimate": 3,
+   "credits": 3,
+   "params": {
+    "rig_task_id": "01a23845-c86c-77e4-bd17-9fda95b9e722",
+    "action_ids": [
+     178
+    ]
+   },
+   "files": [
+    "meshy/03_animate/animation_glb_url__Animation_Hit_Reaction_withSkin.glb",
+    "meshy/03_animate/animation_fbx_url__Animation_Hit_Reaction_withSkin.fbx"
+   ],
+   "at": "2026-12-05 14:21:30"
   }
  ]
 }

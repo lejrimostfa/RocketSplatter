@@ -13,7 +13,7 @@
 // gauge for the shooter at once. A catch sends the caught player to the
 // cell (rules.jail: sim/rulesPoints.js).
 // He is a target too. A ball that breaks on him stops him for `stunTime`:
-// he sees, hears and catches nobody, and flinches. The shooter scores
+// he sees, hears and catches nobody, and flinches (the Meshy clip of his body). The shooter scores
 // `hitPoints`, at most once per `hitPointEvery` seconds per member, and every
 // other member comes for him (alarm). stunTime 0: he is no target.
 // His hands hold nothing: the body is posed unarmed (game/mannequin.js).
@@ -164,9 +164,10 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 				world.setPlayerShape( p.id, p.mannequin.hitCapsules() );
 				if ( m.look ) {
 
-					m.look.mood( m.brain.state.mode ); m.look.update( dt, ms, p.aim.yaw );
+					// Stopped by a ball: his Flinch clip (game/villager.js). A body without one leans back.
+					m.look.mood( stunned ? 'stunned' : m.brain.state.mode ); m.look.update( dt, ms, p.aim.yaw );
 					const since = P.stunTime - m.stunned;
-					m.look.root.rotation.x = stunned ? 0.3 * Math.exp( - 2.5 * since ) * Math.min( 1, since * 12 ) + 0.06 : 0;
+					m.look.root.rotation.x = stunned && ! m.look.flinches ? 0.3 * Math.exp( - 2.5 * since ) * Math.min( 1, since * 12 ) + 0.06 : 0;
 
 				}
 

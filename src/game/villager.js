@@ -6,6 +6,8 @@
 //   Idle        standing still, calm (UAL Idle_Loop retargeted)
 //   LookAround  standing still while he searches or looks round
 //   Walk, Run   moving; the clip's pace follows his speed
+//   Flinch      once, when a ball stops him (mood 'stunned': levels/staff.js). Meshy's "Hit Reaction".
+//               A body without the clip keeps its Idle, and staff.js leans it back instead
 // The clips are mixed by weight and the body turns after its gaze, with
 // steps (villagerMotion.js): no cut between clips, no spin on the soles.
 // The other people of the street use the same model code with a plain body
@@ -83,6 +85,8 @@ function clipPlayer( model, gltf ) {
 	const mixer = new THREE.AnimationMixer( model );
 	const actions = {};
 	for ( const clip of gltf.animations ) actions[ clip.name ] = mixer.clipAction( clip );
+	// A flinch is played once and held on its last pose, not looped.
+	if ( actions.Flinch ) { actions.Flinch.setLoop( THREE.LoopOnce, 1 ); actions.Flinch.clampWhenFinished = true; }
 	let current = null;
 	const play = ( name ) => {
 
@@ -140,7 +144,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 	if ( paint ) skin.material = paint.material;
 	scene.add( root );
 
-	const { mixer, mix } = clipPlayer( model, gltf );
+	const { mixer, mix, has } = clipPlayer( model, gltf );
 	const carriage = createCarriage( model ), pace = createPaceMix( { walk: WALK_PACE, run: RUN_PACE }, RUN_FROM );
 	mix( 'Idle', pace.w );
 	let mood = 'patrol';
@@ -149,6 +153,8 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 
 	return {
 		root, paint, layer: paint?.layer ?? null,
+		/** He has a Flinch clip: mood( 'stunned' ) plays it. */
+		flinches: has( 'Flinch' ),
 		/** Follows the mover state. yaw: the way he faces (0 = -Z). */
 		update( dt, st, yaw ) {
 
@@ -156,7 +162,7 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
 			root.position.set( st.pos.x, st.pos.y, st.pos.z );
 			// The body comes round after the gaze, the feet step while it turns, the head leads.
 			root.rotation.y = carriage.turn( dt, yaw );
-			mix( LOOKING.has( mood ) ? 'LookAround' : 'Idle', pace.update( dt, speed, carriage.step ) );
+			mix( mood === 'stunned' && has( 'Flinch' ) ? 'Flinch' : LOOKING.has( mood ) ? 'LookAround' : 'Idle', pace.update( dt, speed, carriage.step ) );
 			mixer.update( dt );
 			carriage.look();
 

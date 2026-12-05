@@ -163,6 +163,11 @@ def export_one(name):
             if act is None:
                 raise SystemExit(f"{name}: no Meshy clip like {key} in {list(meshy)}")
             clips[game] = act
+        # A staff member stopped by a ball flinches (levels/staff.js): Meshy's library clip 178 "Hit Reaction",
+        # 3 credits each, bought 2026-12-05 for the policeman and the clerk (meshy/03_animate).
+        hit = sorted(glob.glob(f"{A}/meshy/03_animate/animation_glb_url__*Hit_Reaction*.glb"))
+        if hit:
+            clips["Flinch"] = next(iter(load_clips(hit[0]).values()))
         if name == "oldman":
             align_hips(clips["Call"], clips["Sit"])
         ual = import_model(UAL1)

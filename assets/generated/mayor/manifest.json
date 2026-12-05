@@ -308,6 +308,50 @@
     "export/mayor.glb"
    ],
    "at": "2026-11-29 16:19:12"
+  },
+  {
+   "step": "14_quote",
+   "kind": "quote",
+   "task_id": null,
+   "status": "quoted",
+   "credits_estimate": 3.0,
+   "params": {
+    "tool": "meshy",
+    "args": [
+     "animate",
+     "/Users/mostfa/RocketSplatter/assets/generated/mayor",
+     "--rig-task",
+     "01a227df-9459-73ee-a56f-0aeaa5c2f5fa",
+     "--actions",
+     "178"
+    ],
+    "output": [
+     "animate: {\"rig_task_id\": \"01a227df-9459-73ee-a56f-0aeaa5c2f5fa\", \"action_ids\": [178]}",
+     "cost ~3 credits, balance 648",
+     "dry run: add --yes to spend credits"
+    ]
+   },
+   "files": [],
+   "at": "2026-12-05 14:20:45"
+  },
+  {
+   "step": "03_animate",
+   "kind": "animate",
+   "task_id": "01a2465d-ab4c-7562-b4e2-78c784bcf7e8",
+   "status": "SUCCEEDED",
+   "credits_estimate": 3,
+   "credits": 3,
+   "params": {
+    "rig_task_id": "01a227df-9459-73ee-a56f-0aeaa5c2f5fa",
+    "action_ids": [
+     178
+    ]
+   },
+   "files": [
+    "meshy/03_animate/animation_glb_url__Animation_Hit_Reaction_withSkin.glb",
+    "meshy/03_animate/animation_fbx_url__Animation_Hit_Reaction_withSkin.fbx"
+   ],
+   "at": "2026-12-05 14:21:21"
   }
  ],
  "pipeline": {
