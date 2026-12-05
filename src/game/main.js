@@ -559,7 +559,7 @@ export async function play( mode, prepared ) {
 
 		const s = you.mover.state, ps = painter.stats();
 		if ( rules.state === 'countdown' ) hud.setTop( `Round starts in ${ Math.ceil( rules.countdownLeft ) }` );
-		hud.setStats( settings.stats ? `${ stage.backend } ${ renderer.domElement.width }x${ renderer.domElement.height } ${ fps.toFixed( 0 ) } fps  exposure ${ post.exposure.toFixed( 2 ) }\n${ s.mode } ${ s.posture } ${ s.speed.toFixed( 1 ) } m/s on ${ s.surface }  exertion ${ s.exertion.toFixed( 2 ) }  fog ${ visor.state.fog.toFixed( 2 ) }  bore off ${ ( bodycam.aim.out.error * 57.3 ).toFixed( 1 ) } deg, stance x${ bodycam.aim.out.stability.toFixed( 2 ) }\npaint ${ ( ps.bytes / 1048576 ).toFixed( 0 ) } MB in ${ ps.layers } layers  stamps ${ ps.stamps }  queued ${ ps.queued }  drips ${ ps.drips }\nsplats ${ marks.stats.splats }  prints ${ marks.stats.prints }  furrows ${ marks.stats.furrows }  transfers ${ marks.stats.transfers }` : '' );
+		hud.setStats( settings.stats ? `${ stage.backend } ${ renderer.domElement.width }x${ renderer.domElement.height }${ camOsd.settings.on ? '' : ` ${ fps.toFixed( 0 ) } fps` }  exposure ${ post.exposure.toFixed( 2 ) }\n${ s.mode } ${ s.posture } ${ s.speed.toFixed( 1 ) } m/s on ${ s.surface }  exertion ${ s.exertion.toFixed( 2 ) }  fog ${ visor.state.fog.toFixed( 2 ) }  bore off ${ ( bodycam.aim.out.error * 57.3 ).toFixed( 1 ) } deg, stance x${ bodycam.aim.out.stability.toFixed( 2 ) }\npaint ${ ( ps.bytes / 1048576 ).toFixed( 0 ) } MB in ${ ps.layers } layers  stamps ${ ps.stamps }  queued ${ ps.queued }  drips ${ ps.drips }\nsplats ${ marks.stats.splats }  prints ${ marks.stats.prints }  furrows ${ marks.stats.furrows }  transfers ${ marks.stats.transfers }` : '' );
 
 	}
 

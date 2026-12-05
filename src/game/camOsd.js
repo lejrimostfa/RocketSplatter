@@ -4,7 +4,7 @@
 //   T+ the time played in the round, the time left on the match clock, the frames a second
 //   the scores, best first, the local player in yellow
 //   BODY CAM and the picture's height, the GPS
-//   left of the block, the body (bodyChart.js), only when the local player is hit
+//   under the block, the body (bodyChart.js), only while the local player has just been hit
 // It only listens to the bus. Nothing in the game writes to it directly:
 //   pausedChanged              REC becomes STBY, the dot stops blinking, T+ stops
 //   roundStarted, roundEnded, roundReset   T+ starts, stops, goes back to zero
@@ -13,8 +13,8 @@
 //   bodyChanged                elements: the painted cells and the share, shown 3 s after each hit
 //   hitAdjudicated, playerEliminated   the other modes: the part that was hit, 6 s, or until the body is back when he is out
 //   playerRespawned            the body goes
-// While it is on it hides the two panels that said the same: the HUD's score board and the
-// elements HUD's body. Turned off (Settings, Camera), they come back.
+// While it is on it hides the panels that said the same: the HUD's score board, the
+// elements HUD's body, and the scores and the clock over the territory map. Turned off (Settings, Camera), they come back.
 
 import { osdLines, createElapsed, scoreRows, hitParts } from './camOsdText.js';
 import { drawBodyChart } from './bodyChartDraw.js';
@@ -33,7 +33,7 @@ export function createCamOsd( { bus, parent, canvas, localId, mine = [ localId ]
 	const root = document.createElement( 'div' );
 	root.className = 'camosd';
 	root.style.cssText = 'position:absolute;right:7%;top:6%;white-space:pre;text-align:left;font:700 clamp(13px,2.4vh,26px)/1.25 "DIN Condensed","Bahnschrift Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:rgba(240,240,235,.84);text-shadow:0 0 3px rgba(0,0,0,.9),0 1px 4px rgba(0,0,0,.8)';
-	root.innerHTML = `<i style="position:absolute;right:100%;top:.2em;width:.62em;height:.62em;margin-right:.45em;border-radius:50%"></i><div></div><div></div><div class="scores" style="text-transform:uppercase"></div><div style="opacity:.7"></div><div class="hurt" style="position:absolute;right:100%;top:0;margin-right:2.4em;text-align:center;opacity:0;transition:opacity .35s"><canvas style="display:block;width:${ SIZE }px;height:${ SIZE }px"></canvas><div style="font-size:.8em"></div></div>`;
+	root.innerHTML = `<i style="position:absolute;right:100%;top:.2em;width:.62em;height:.62em;margin-right:.45em;border-radius:50%"></i><div></div><div></div><div class="scores" style="text-transform:uppercase"></div><div style="opacity:.7"></div><div class="hurt" style="display:none;width:${ SIZE }px;margin:.5em 0 0 auto;text-align:center"><canvas style="display:block;width:${ SIZE }px;height:${ SIZE }px"></canvas><div style="font-size:.8em"></div></div>`;
 	// First in the HUD: the start screen and the banner draw over it.
 	parent.insertBefore( root, parent.firstChild );
 	const [ dot, first, data, scoresEl, cam, hurt ] = root.children;
@@ -51,6 +51,7 @@ export function createCamOsd( { bus, parent, canvas, localId, mine = [ localId ]
 		const board = parent.querySelector( '.board' ), body = document.querySelector( '#elementHud .body' ), feed = parent.querySelector( '.feed' );
 		if ( board && settings.on ) board.style.visibility = 'hidden'; else if ( board && shown.on ) board.style.visibility = '';
 		if ( body ) body.style.display = settings.on ? 'none' : '';
+		for ( const h of document.querySelectorAll( '#territoryMap .head' ) ) h.style.display = settings.on ? 'none' : 'flex';
 		// The feed of the HUD starts under the block, however many lines it has.
 		const bottom = settings.on ? Math.round( root.offsetTop + root.offsetHeight + 10 ) : 0;
 		if ( feed && bottom !== shown.bottom ) feed.style.top = bottom ? bottom + 'px' : '';
@@ -76,14 +77,15 @@ export function createCamOsd( { bus, parent, canvas, localId, mine = [ localId ]
 
 	// The body: drawn at each hit, then left on screen for a while, or until the player is back.
 	let hideTimer = 0, painted = false, share = 0;
-	function hideHurt() { if ( hideTimer ) clearTimeout( hideTimer ); hideTimer = 0; hurt.style.opacity = '0'; }
+	function hideHurt() { if ( hideTimer ) clearTimeout( hideTimer ); hideTimer = 0; hurt.style.display = 'none'; refresh(); }
 	function showHurt( parts, text, forMs ) {
 
 		const g = chart.getContext( '2d' );
 		if ( g ) { g.setTransform( chart.width / SIZE, 0, 0, chart.height / SIZE, 0, 0 ); drawBodyChart( g, SIZE, SIZE, parts, { line: 'rgba(240,240,235,.9)' } ); }
 		caption.textContent = text;
 		if ( forMs === 0 ) return; // drawn, not shown: the paint did not grow
-		hurt.style.opacity = '1';
+		hurt.style.display = 'block';
+		refresh(); // the feed moves under it
 		if ( hideTimer ) clearTimeout( hideTimer );
 		hideTimer = forMs ? setTimeout( hideHurt, forMs ) : 0;
 

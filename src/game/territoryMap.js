@@ -3,7 +3,8 @@
 // team that holds the point nearest by foot (territoryCells.js), so the map
 // shows at a glance who holds what. On it: the points with their letter, the
 // ring that fills while one is taken, the two bases, you as an arrow and your
-// team as dots. Rivals are not shown. Above it: both scores and the clock.
+// team as dots. Rivals are not shown. Above it: both scores and the clock
+// (the two .head rows), which the camera's data hides while it shows them itself (camOsd.js).
 // Under it: the last point taken.
 // It replaces the points board of hud.js, which it hides.
 // Bus: listens to territoryScore, matchClock, pointCaptured, pointChanged,
@@ -30,12 +31,12 @@ export function createTerritoryMap( { bus, points, bases, localTeam = 'home' } )
 	root.id = 'territoryMap';
 	root.style.cssText = 'position:fixed;left:2.5%;top:6%;pointer-events:none;padding:8px 10px;border-radius:6px;background:rgba(0,0,0,.45);color:#f2ede2;font:13px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000';
 	root.innerHTML = `
-		<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:700">
+		<div class="head" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:700">
 			<span class="mine" style="font-size:20px;color:${ css( TEAM_COLOR[ localTeam ] ) }">0</span>
 			<span class="clock" style="font-size:15px"></span>
 			<span class="theirs" style="font-size:20px;color:${ css( TEAM_COLOR[ rival ] ) }">0</span>
 		</div>
-		<div style="display:flex;justify-content:space-between;font-size:10px;opacity:.8;letter-spacing:.05em"><span>YOUR TEAM</span><span>RIVALS</span></div>
+		<div class="head" style="display:flex;justify-content:space-between;font-size:10px;opacity:.8;letter-spacing:.05em"><span>YOUR TEAM</span><span>RIVALS</span></div>
 		<canvas width="${ W * 2 }" height="${ H * 2 }" style="display:block;width:${ W }px;height:${ H }px;margin-top:4px"></canvas>
 		<div class="news" style="height:16px;font-size:12px;text-align:center"></div>`;
 	document.body.appendChild( root );
