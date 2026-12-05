@@ -126,11 +126,12 @@ export const STANDS = [
 	{
 		id: 'pop', title: 'Surprise', length: 24, rule: { targets: true, pop: true }, line: 5,
 		// All six start down and rise one by one (levels/training/pop.js), or sooner when the body comes near. Armed ones stay up 3.5 s.
-		pop: { seed: 11, first: 1.5, gap: 1.8, stay: 3.5, near: 9 },
-		text: 'Cutouts are down, then rise by surprise. An armed one stays up 3.5 s: hit it in time or it gets away and you start again. An unarmed one, a child or an adult with empty hands, rises too: hold your fire. Fire from behind the yellow line.',
+		// Two of the three armed ones do not rise alone: an adult stands beside the first, a child beside the second, and rises with it.
+		pop: { seed: 11, first: 1.5, gap: 1.8, stay: 3.5, near: 9, with: { p1: 'p0', p3: 'p2' } },
+		text: 'Cutouts are down, then rise by surprise. An armed one stays up 3.5 s: hit it in time or it gets away and you start again. Sometimes an unarmed one, a child or an adult with empty hands, rises right beside it: put the ball on the armed one only. One rises alone too: hold your fire. Fire from behind the yellow line.',
 		blocks: () => [
-			cutout( 'p0', 'foe', 12, - 2.4 ), cutout( 'p1', 'adult', 13.5, 2.5 ), cutout( 'p2', 'foe', 15, 0.8 ),
-			cutout( 'p3', 'child', 17, - 1.2 ), cutout( 'p4', 'foe', 19, 2.2 ), cutout( 'p5', 'adult', 20.5, - 2.6 ),
+			cutout( 'p0', 'foe', 12, - 2.4 ), cutout( 'p1', 'adult', 12, - 1.5 ), cutout( 'p2', 'foe', 15, 0.8 ),
+			cutout( 'p3', 'child', 15, 1.6 ), cutout( 'p4', 'foe', 19, 2.2 ), cutout( 'p5', 'adult', 20.5, - 2.6 ),
 		],
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 23, 0 ] } ],
 	},

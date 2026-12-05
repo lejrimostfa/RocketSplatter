@@ -355,8 +355,9 @@ const SCENES = {
 			g.script( () => { g.you.aim.yaw = - Math.PI / 2; g.you.aim.pitch = 0; return { move: H.still( { yaw: - Math.PI / 2 } ), edges: { fire: false, aim: false }, done: false }; } );
 			H.place( g.you, p.x0 + ( p.line ?? 5 ) - 1, 0, - Math.PI / 2 );
 			g.spectate( null ); // through the player's own eyes
-			H.until( () => H.log.filter( ( e ) => e.n === 'cutoutRose' ).length >= 1, 8 );
-			g.advance( 1.2 ); // one is up, and stays up 3.5 s
+			// Until an armed one is up with an unarmed one beside it. They stay up 3.5 s.
+			H.until( () => H.log.filter( ( e ) => e.n === 'cutoutRose' && ! e.armed ).length >= 1 && H.log.filter( ( e ) => e.n === 'cutoutRose' ).length >= 2, 14 );
+			g.advance( 1.0 );
 			const rose = H.log.filter( ( e ) => e.n === 'cutoutRose' ).map( ( e ) => `${ e.t } ${ e.armed ? 'armed' : 'unarmed' }` );
 			return { rose, events: H.log.filter( ( e ) => e.n === 'standFailed' ).map( ( e ) => e.text ) };
 

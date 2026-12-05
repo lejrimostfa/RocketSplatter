@@ -358,13 +358,32 @@ describe( 'training course', () => {
 		const mk = () => { const o = setup(); reach( o, 'pop', 100 ); o.mover.teleport( { x: s.x0 + 1.5, y: 0, z: 0 }, - Math.PI / 2 ); return o; };
 		// Deterministic: the same seed gives the same order and times, and the course rises them in that order.
 		const items = [ ...s.targets.map( ( id ) => ( { id, armed: true, x: 0 } ) ), ...s.spares.map( ( id ) => ( { id, armed: false, x: 0 } ) ) ];
-		const sched = createPops( items, P ).schedule();
-		expect( createPops( items, P ).schedule() ).toEqual( sched );
-		expect( createPops( items, { ...P, seed: P.seed + 1 } ).schedule().map( ( p ) => p.id ) ).not.toEqual( sched.map( ( p ) => p.id ) );
+		const W = Object.fromEntries( Object.entries( P.with ).map( ( [ a, b ] ) => [ `pop_${ a }`, `pop_${ b }` ] ) ), PW = { ...P, with: W };
+		const sched = createPops( items, PW ).schedule();
+		expect( createPops( items, PW ).schedule() ).toEqual( sched );
+		expect( createPops( items, { ...PW, seed: P.seed + 1 } ).schedule().map( ( p ) => p.id ) ).not.toEqual( sched.map( ( p ) => p.id ) );
 		expect( sched ).toHaveLength( 6 );
 		const o = mk();
 		for ( let t = T; t < T + sched[ 1 ].rise + 0.5; t += 1 / 60 ) o.course.update( o.mover.state, t );
 		expect( o.events.filter( ( e ) => e.n === 'cutoutRose' ).map( ( e ) => e.targetId ).slice( 0, 2 ) ).toEqual( [ sched[ 0 ].id, sched[ 1 ].id ] );
+		// Sometimes an armed one comes with an unarmed one beside it: both rise in the same frame, by the timer or when the body comes near.
+		expect( Object.keys( P.with ) ).toHaveLength( 2 );
+		for ( const [ id, lead ] of Object.entries( W ) ) {
+
+			expect( s.spares ).toContain( id ); expect( s.targets ).toContain( lead );
+			expect( sched.find( ( p ) => p.id === id ) ).toMatchObject( { armed: false, with: lead } );
+			const pair = [ o, mk() ][ 1 ], seen = [];
+			pair.bus.on( 'cutoutRose', ( e ) => seen.push( [ e.targetId, pair.course.isUp( lead ) ] ) );
+			for ( let t = T; t < T + 14 && ! seen.some( ( k ) => k[ 0 ] === id ); t += 1 / 60 ) { const before = seen.length; pair.course.update( pair.mover.state, t ); if ( seen.length > before && seen.slice( before ).some( ( k ) => k[ 0 ] === lead ) ) expect( seen.slice( before ).map( ( k ) => k[ 0 ] ) ).toContain( id ); }
+			expect( seen.some( ( k ) => k[ 0 ] === id ) ).toBe( true );
+			// Side by side: under a metre apart, and not one behind the other.
+			const a = o.colliders.find( ( c ) => c.id === id ), b = o.colliders.find( ( c ) => c.id === lead );
+			expect( Math.abs( a.center.x - b.center.x ) ).toBeLessThan( 0.1 );
+			expect( Math.abs( a.center.z - b.center.z ) ).toBeLessThan( 1 );
+			expect( Math.abs( a.center.z - b.center.z ) ).toBeGreaterThan( ( a.size[ 2 ] + b.size[ 2 ] ) / 2 );
+
+		}
+
 		// Everything starts down: no board can be hit before it rises.
 		const a = mk(); a.course.update( a.mover.state, T );
 		expect( s.targets.every( ( id ) => ! a.course.isUp( id ) ) ).toBe( true );

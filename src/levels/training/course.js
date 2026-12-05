@@ -56,7 +56,9 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		pops = null;
 		if ( ! s.pop ) return;
 		const x = ( id ) => byId.get( id ).center.x;
-		pops = createPops( [ ...s.targets.map( ( id ) => ( { id, armed: true, x: x( id ) } ) ), ...s.spares.map( ( id ) => ( { id, armed: false, x: x( id ) } ) ) ], s.pop );
+		pops = createPops( [ ...s.targets.map( ( id ) => ( { id, armed: true, x: x( id ) } ) ), ...s.spares.map( ( id ) => ( { id, armed: false, x: x( id ) } ) ) ],
+			// The stand names its own cutouts; in the course their ids carry the stand's.
+			{ ...s.pop, with: Object.fromEntries( Object.entries( s.pop.with ?? {} ).map( ( [ a, b ] ) => [ `${ s.id }_${ a }`, `${ s.id }_${ b }` ] ) ) } );
 		pops.start( t );
 		for ( const id of pops.ids ) sink( id, true );
 
