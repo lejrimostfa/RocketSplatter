@@ -10,6 +10,8 @@
 // Event bus: listens to hitAdjudicated and playerEliminated (a glitch when the local player
 // is hit). Emits nothing.
 // settings.amount: 0 turns it all off, 1 is the default, 1.5 the most.
+// The mosaic is for Chromium only: Safari drops an element under an SVG filter each time
+// its text changes, so the whole interface blinked there. Elsewhere: the fringe and the glitch.
 
 const R = '#hud > .camosd, #hud > .feed, #hud > .ammo';
 const L = '#hud > .stats, #hud > .board, #hud > .stand, #territoryMap';
@@ -34,15 +36,24 @@ export function joltOf( a, b, widest ) {
 
 }
 
-export function createCamFx( { bus, localId, amount = 1, random = Math.random } ) {
+// Whether the browser draws an SVG filter over changing HTML text without dropping it.
+export function mosaicSupported( nav = globalThis.navigator ) {
+
+	if ( nav?.userAgentData?.brands ) return nav.userAgentData.brands.some( ( b ) => b.brand === 'Chromium' );
+	return /Chrome\//.test( nav?.userAgent ?? '' );
+
+}
+
+export function createCamFx( { bus, localId, amount = 1, random = Math.random, mosaic = mosaicSupported() } ) {
 
 	const settings = { amount };
 	const fringe = ( v, sign ) => `drop-shadow(calc(${ sign } * var(--camfx-${ v })) 0 0 rgba(255,40,70,.55)) drop-shadow(calc(${ - sign } * var(--camfx-${ v })) 0 0 rgba(40,210,255,.55))`;
+	const pixels = mosaic ? 'url(#camfx-pixels) ' : '';
 	const style = document.createElement( 'style' );
 	style.textContent = `
-		body.camfx :is(${ R }) { filter: url(#camfx-pixels) ${ fringe( 'edge', 1 ) }; }
-		body.camfx :is(${ L }) { filter: url(#camfx-pixels) ${ fringe( 'edge', - 1 ) }; }
-		body.camfx :is(${ C }) { filter: url(#camfx-pixels) ${ fringe( 'centre', 1 ) }; }
+		body.camfx :is(${ R }) { filter: ${ pixels }${ fringe( 'edge', 1 ) }; }
+		body.camfx :is(${ L }) { filter: ${ pixels }${ fringe( 'edge', - 1 ) }; }
+		body.camfx :is(${ C }) { filter: ${ pixels }${ fringe( 'centre', 1 ) }; }
 		body.camfx.camfx-jolt :is(${ R }, ${ L }, ${ C }) { translate: var(--camfx-x) 0; }`;
 	document.head.appendChild( style );
 	// The mosaic: one pixel kept in each 3 px cell, spread over the cell, then mixed with the sharp text.
