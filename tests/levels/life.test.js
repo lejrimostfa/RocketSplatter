@@ -55,17 +55,42 @@ describe( 'life in the supermarket', () => {
 	it( 'takes a point off for a shopper hit, and sets every staff member on the shooter', () => {
 
 		const { bus, rules, life, you } = setup();
-		const log = [];
+		const log = [], cries = [];
 		bus.on( 'civilianHit', ( e ) => log.push( e ) );
+		bus.on( 'civilianScreamed', ( e ) => cries.push( e ) );
 		const a = life.crowd.agents[ 2 ];
 		bus.emit( 'paintballImpact', { projId: 1, shooterId: 'you', playerId: a.id, outcome: 'break', point: { x: a.x, y: 1, z: a.z }, color: 0x00ff00, bodyPart: 'torso', t: 0 } );
 		expect( log ).toEqual( [ expect.objectContaining( { civilianId: a.id, shooterId: 'you' } ) ] );
 		expect( rules.scores().you ).toBe( - 1 );
 		for ( const m of life.staff.members ) { expect( m.target ).toBe( you ); expect( m.brain.state.mode ).toBe( 'search' ); }
 		expect( a.paint ).toBe( 0x00ff00 );
+		// He cries out, once, where he stands.
+		expect( cries ).toEqual( [ expect.objectContaining( { civilianId: a.id, kind: 'hit', point: expect.objectContaining( { x: a.x, z: a.z } ) } ) ] );
 		// A bounce is no hit.
 		bus.emit( 'paintballImpact', { projId: 2, shooterId: 'you', playerId: life.crowd.agents[ 5 ].id, outcome: 'bounce', point: { x: 0, y: 1, z: 0 }, t: 0 } );
 		expect( rules.scores().you ).toBe( - 1 );
+
+	} );
+
+	it( 'screams when a shot frightens the shoppers: some of them, never two within 0.35 s', () => {
+
+		const { bus, life, you } = setup();
+		const cries = [];
+		let t = 0;
+		bus.on( 'civilianScreamed', ( e ) => cries.push( { ...e, t } ) );
+		// Quiet: nobody screams.
+		for ( ; t < 3; t += 1 / 30 ) life.update( 1 / 30, true );
+		expect( cries ).toHaveLength( 0 );
+		// A shot in the middle of the shop: within 20 m they take fright, and their neighbours after them.
+		bus.emit( 'shotFired', { projId: 1, shooterId: 'you', origin: { x: 0, y: 1.4, z: 0 }, velocity: { x: 0, y: 0, z: - 80 }, color: 0, t: 0 } );
+		for ( ; t < 8; t += 1 / 30 ) life.update( 1 / 30, true );
+		expect( life.crowd.frightened ).toBeGreaterThan( 10 );
+		expect( cries.length ).toBeGreaterThanOrEqual( 2 );
+		expect( cries.length ).toBeLessThan( life.crowd.frightened );
+		expect( cries.every( ( c ) => c.kind === 'fright' && c.pitch >= 0.85 && c.pitch <= 1.35 ) ).toBe( true );
+		for ( let i = 1; i < cries.length; i ++ ) expect( cries[ i ].t - cries[ i - 1 ].t ).toBeGreaterThanOrEqual( 0.35 - 1e-6 );
+		expect( new Set( cries.map( ( c ) => c.civilianId ) ).size ).toBe( cries.length ); // each screams once
+		void you;
 
 	} );
 

@@ -170,7 +170,7 @@ export async function play( mode, prepared ) {
 		return look;
 
 	};
-	const life = createLife( { bus, world, rules, players, zones: siteZones(), scene, rng: mulberry32( 91 ), models: lifeModels, makeLook, makeBody: ( o ) => {
+	const life = createLife( { bus, world, rules, players, zones: siteZones(), scene, rng: mulberry32( 91 ), models: lifeModels, makeLook, painter, paintable: ( id, paint ) => marks.addPlayer( id, { mannequin: paint, layer: paint.layer, mover: null } ), makeBody: ( o ) => {
 
 		const a = createPlayer( { ...o, team: 'staff', local: false, scene, painter, bus, world, seed: 20, body, skin } );
 		marks.addPlayer( a.id, a );

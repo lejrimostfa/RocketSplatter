@@ -30,6 +30,9 @@ const HELPERS = () => {
 
 const SCENES = {
 
+	// Nothing but a round that starts and ten seconds of it: what the game builds in play by itself, to compare.
+	idle: { url: '?supermarket', async run( page ) { return page.evaluate( () => { window.game.start(); window.game.advance( 10 ); return { err: window.errorCount }; } ); } },
+
 	// A ball on the security guard: he is stopped, the shooter scores, the others come.
 	staffHit: { url: '?supermarket', async run( page, shot ) {
 
@@ -211,6 +214,45 @@ const SCENES = {
 
 	} },
 
+	// A ball on a shopper: its splat stays on him where it broke, he cries out, and the shoppers who take fright scream.
+	crowdPaint: { url: '?supermarket', async run( page, shot ) {
+
+		const a = await page.evaluate( () => {
+
+			const g = window.game;
+			H.watch( 'civilianHit', 'civilianScreamed' );
+			const stats0 = g.painter.stats();
+			g.start(); g.advance( 3.2 );
+			// A shopper with a clear line 4 m long to where the body is put.
+			const y = g.you, clear = ( a, x, z ) => ! g.world.segmentCast( { x, y: 1.3, z }, { x: a.x, y: 1.3, z: a.z }, { ignorePlayerId: 'you' } )?.colliderId && g.world.supportAt( x, z ).y < 0.1;
+			let who = null, at = null;
+			for ( const a of g.crowd.agents ) for ( const [ dx, dz ] of [ [ 0, 4 ], [ 0, - 4 ], [ 4, 0 ], [ - 4, 0 ] ] ) if ( ! who && a.state === 'wander' && Math.abs( a.z ) < 18 && clear( a, a.x + dx, a.z + dz ) ) { who = a; at = [ a.x + dx, a.z + dz ]; }
+			H.place( y, at[ 0 ], at[ 1 ], 0 );
+			H.script( () => ( { x: who.x, y: 1.15, z: who.z } ), () => ! H.log.some( ( e ) => e.n === 'civilianHit' ) );
+			const t = H.until( () => H.log.some( ( e ) => e.n === 'civilianHit' ), 5 );
+			const hit = H.log.find( ( e ) => e.n === 'civilianHit' ), struck = g.crowd.agents.find( ( k ) => k.id === hit?.civilianId ) ?? who;
+			g.advance( 0.35 );
+			const layer = g.painter.layers.find( ( l ) => l.name === 'civilian_' + struck.id );
+			// In front of him as he runs off, then behind: the splat is on the side that faced the ball.
+			window.S = { struck, view: ( k ) => { const fx = - Math.sin( struck.yaw ) * k, fz = - Math.cos( struck.yaw ) * k; H.cam( [ struck.x + fx * 1.6 + fz * 0.3, 1.3, struck.z + fz * 1.6 - fx * 0.3 ], [ struck.x, 1.05, struck.z ] ); g.advance( 1 / 60 ); } };
+			window.S.view( 1 );
+			return { firedFor: t, struck: struck.id, aimedAt: who.id, score: g.rules.scores().you, layer: layer ? { name: layer.name, size: layer.width + 'x' + layer.height, stamps: layer.stamps, MB: + ( layer.bytes / 1e6 ).toFixed( 2 ) } : null,
+				civilianLayers: g.painter.layers.filter( ( l ) => l.name.startsWith( 'civilian_' ) ).length, civilianMB: + ( g.painter.layers.filter( ( l ) => l.name.startsWith( 'civilian_' ) ).reduce( ( n, l ) => n + l.bytes, 0 ) / 1e6 ).toFixed( 1 ), allLayers: stats0.layers, allMB: + ( stats0.bytes / 1e6 ).toFixed( 0 ) };
+
+		} );
+		await shot( '71-splat-on-a-shopper.jpg' );
+		const b = await page.evaluate( () => {
+
+			const g = window.game;
+			g.advance( 6 );
+			const cries = H.log.filter( ( e ) => e.n === 'civilianScreamed' );
+			return { cries: cries.length, hitCries: cries.filter( ( e ) => e.kind === 'hit' ).length, frightened: g.crowd.frightened, firstCries: cries.slice( 0, 4 ).map( ( e ) => `${ e.t } ${ e.kind } ${ e.civilianId } pitch ${ e.pitch }` ), err: window.errorCount };
+
+		} );
+		return { ...a, ...b };
+
+	} },
+
 };
 
 const S = SCENES[ scene ];
@@ -218,9 +260,12 @@ if ( ! S ) { console.error( 'Scenes: ' + Object.keys( SCENES ).join( ', ' ) ); p
 const browser = await chromium.launch( { executablePath: exe, headless: true, args: [ '--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPU', '--use-angle=metal', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required' ] } );
 const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
 page.on( 'pageerror', ( e ) => console.error( 'PAGE ERROR', e.message ) );
+// Render pipelines the GPU is asked for after the load: each is a freeze in play (tools/perf/turnPipelines.mjs).
+await page.addInitScript( () => { window.__built = []; for ( const k of [ 'createRenderPipeline', 'createRenderPipelineAsync' ] ) { const o = GPUDevice.prototype[ k ]; GPUDevice.prototype[ k ] = function ( d ) { if ( window.game?.ready ) window.__built.push( ( d.label || '?' ).replace( 'renderPipeline_', '' ) ); return o.call( this, d ); }; } } );
 await page.goto( `http://localhost:${ port }/${ S.url }` );
 await page.waitForFunction( () => window.game?.ready, null, { timeout: 300000 } );
 await page.evaluate( '( ' + HELPERS.toString() + ' )(); H.steady();' );
 const shot = async ( name ) => { await page.evaluate( () => new Promise( ( r ) => requestAnimationFrame( () => requestAnimationFrame( r ) ) ) ); await page.screenshot( { path: `${ out }/${ name }`, type: 'jpeg', quality: 88 } ); return name; };
-console.log( JSON.stringify( { scene, ...( await S.run( page, shot ) ) }, null, 1 ) );
+const result = await S.run( page, shot );
+console.log( JSON.stringify( { scene, ...result, pipelinesBuiltInPlay: await page.evaluate( () => window.__built ) }, null, 1 ) );
 await browser.close();

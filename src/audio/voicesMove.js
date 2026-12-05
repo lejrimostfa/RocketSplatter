@@ -3,7 +3,7 @@
 // engine.js calls them for descriptors built from footstep, slideStarted,
 // slideMoved, slideEnded, vaultStarted and postureChanged.
 
-import { TAIL, burst, filter, jitter, modes, noiseSource, tone } from './voicesKit.js';
+import { TAIL, burst, filter, held, jitter, modes, noiseSource, tone } from './voicesKit.js';
 
 /** Per surface: thud [freq, decay, gain], noise [type, freq, q, decay, gain], extras. */
 const STEP = {
@@ -194,5 +194,30 @@ export function clatter( ac, dest, when, p, kit ) {
 	}
 
 	return end;
+
+}
+
+/**
+ * A person's cry. Two saw partials through a mouth's band: the pitch jumps up, then falls.
+ * p.hit: a short cry of surprise. Else a scream of half a second and more. p.pitch: 1 a grown voice.
+ */
+export function scream( ac, dest, when, p, kit ) {
+
+	const k = p.pitch || 1, f = k * jitter( kit, 600, 740 ), long = p.hit ? jitter( kit, 0.16, 0.24 ) : jitter( kit, 0.5, 0.85 );
+	const mouth = filter( ac, 'bandpass', 1450 * k, 1.1 );
+	mouth.connect( dest );
+	let end = when;
+	for ( const [ mul, g ] of [ [ 1, 0.5 ], [ 2.01, 0.24 ], [ 3.02, 0.1 ] ] ) {
+
+		const h = held( ac, mouth, when, { type: 'sawtooth', freq: f * mul * 0.8, attack: 0.03, hold: long, release: 0.12, gain: g } );
+		h.osc.frequency.setValueAtTime( f * mul * 0.8, when );
+		h.osc.frequency.linearRampToValueAtTime( f * mul * 1.18, when + 0.07 );
+		h.osc.frequency.linearRampToValueAtTime( f * mul * ( p.hit ? 0.72 : 0.92 ), when + 0.15 + long );
+		end = Math.max( end, h.end );
+
+	}
+
+	// The breath in it.
+	return Math.max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2600 * k, q: 0.8, attack: 0.02, decay: long * 0.25, gain: 0.1 } ) );
 
 }

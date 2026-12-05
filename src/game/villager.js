@@ -181,12 +181,15 @@ export function createVillagerBody( { scene, bus, adultId, gltf, height = 1.76, 
  * @param {Array<{bone:string, object:THREE.Object3D, offset:number[], hang?:boolean}>} [o.carry]  things
  *        held: each is set at its hand bone plus offset (metres, in the body's frame, Idle pose) and rides
  *        on the bone. hang: it turns with the body only, so a bag held by its handle hangs straight down.
+ * @param {( skin: THREE.SkinnedMesh ) => void} [o.built]  called once with the body in its rest pose, its root
+ *        at the origin, before any clip poses it: the moment to take its rest surface (villagerPaint.js)
  */
-export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE, run: RUN_PACE }, carry = [] } ) {
+export function createFolkBody( { scene, gltf, height, pace = { walk: WALK_PACE, run: RUN_PACE }, carry = [], built = null } ) {
 
 	const root = new THREE.Group();
-	const { model } = buildModel( gltf, height );
+	const { model, skin } = buildModel( gltf, height );
 	root.add( model );
+	built?.( skin );
 	scene.add( root );
 	const { mixer, play, mix } = clipPlayer( model, gltf );
 	const carriage = createCarriage( model ), gaitMix = createPaceMix( pace, ( pace.walk + pace.run ) / 2 );

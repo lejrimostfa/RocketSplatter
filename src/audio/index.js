@@ -14,6 +14,7 @@ export const AUDIO_EVENTS = [
 	'shotFired', 'paintballPassed', 'paintballImpact', 'footstep',
 	'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'coverTouched', 'postureChanged',
 	'markerEvent', 'playerEliminated', 'roundStarting', 'roundStarted', 'roundEnded',
+	'civilianScreamed', // a civilian cries out (levels/life.js)
 	'goodsFell', // packs of a shelf struck the floor (levels/runtime/supermarket.js)
 ];
 

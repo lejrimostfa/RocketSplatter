@@ -37,4 +37,5 @@ export const RECIPES = {
 	slap: move.slap,
 	scrape: move.scrape,
 	clatter: move.clatter,
+	scream: move.scream,
 };

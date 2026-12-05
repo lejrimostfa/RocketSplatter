@@ -32,6 +32,7 @@ const EVENTS = {
 	roundStarting: { countdown: 3 },
 	roundStarted: { t: 0 },
 	roundEnded: { winner: 'red', reason: 'elimination', t: 60 },
+	civilianScreamed: { civilianId: 'shopper3', point: { x: 2, y: 1.5, z: - 9 }, kind: 'fright', pitch: 1.1 },
 	goodsFell: { point: { x: 4, y: 0.1, z: - 6 }, count: 4, speed: 3.5 },
 };
 

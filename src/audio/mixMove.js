@@ -143,3 +143,13 @@ export function goodsVoice( type, p, ctx ) {
 	return finish( type, PRIORITY.vault, [ layer( 'clatter', 1, { count } ) ], placed( ctx, p.point, 0.34 * k * ( 0.7 + 0.05 * count ), 1.5, 1.1, { reverb: 0.35 } ) );
 
 }
+
+// A civilian cries out: a short cry when a ball breaks on him, a longer scream when he takes fright.
+// It carries far and rings in the hall, and holds its voice above the steps and the gear.
+export function screamVoice( type, p, ctx ) {
+
+	if ( ! p.point ) return null;
+	const hit = p.kind === 'hit';
+	return finish( type, PRIORITY.slide + 3, [ layer( 'scream', 1, { pitch: clamp( p.pitch ?? 1, 0.7, 1.5 ), hit } ) ], placed( ctx, p.point, hit ? 0.5 : 0.42, 2.5, 0.9, { reverb: 0.55, echo: 0.4 } ) );
+
+}

@@ -6,8 +6,11 @@
 //              them. A ball that breaks on one costs its shooter a point
 //              (rules.penalize) and sets every staff member on him (alarm).
 //   noise      every shot and every breaking ball reaches the crowd's ears.
+//   screams    a civilian hit cries out. One who takes fright screams, but not all at once: at
+//              most one scream per SCREAM.every seconds, and SCREAM.share of those who could.
 // Bus: listens to shotFired and paintballImpact. Emits civilianHit
-// { civilianId, shooterId, point }.
+// { civilianId, shooterId, point } and civilianScreamed { civilianId, point, kind: 'hit' | 'fright',
+// pitch } (audio/mixMove.js). pitch: 1 a grown voice, higher for a small body.
 
 import { createStaff } from './staff.js';
 import { createCrowd } from './crowd.js';
@@ -15,25 +18,31 @@ import { createCrowdView } from './crowdView.js';
 import { createCrowdBodies } from './crowdBodies.js';
 
 const CAP = { r: 0.22, low: 0.3, high: 1.45, crouched: 0.85 };
+const SCREAM = { every: 0.35, share: 0.5 };
 
 /**
  * @param {object} o
  * @param {object} o.zones  site zones: staff (crew), staffParams, hides (levels/staffWait.js), crowd ({ count, exits })
  * @param {( o: object ) => object} o.makeBody  a full body for a staff member
  * @param {( o: object ) => object|null} [o.makeLook]  the person a staff member is drawn as (levels/staff.js)
+ * @param {object} [o.painter]  with it, each civilian drawn as a person has a paint layer (levels/crowdBodies.js)
+ * @param {( id, paint ) => void} [o.paintable]  told of each civilian's layer (main.js: marks.addPlayer)
  * @param {Record<string, object>} [o.models]  the loaded bodies by id (levels/lifeModels.js). The crowd is drawn
  *        with those its zone names; with none of them loaded it is drawn as block people (crowdView.js).
  */
-export function createLife( { bus, world, rules, players, zones, scene, makeBody, makeLook = null, models = {}, rng } ) {
+export function createLife( { bus, world, rules, players, zones, scene, makeBody, makeLook = null, models = {}, rng, painter = null, paintable = null } ) {
 
 	const staff = zones.staff ? createStaff( { bus, world, rules, players, crew: zones.staff, makeBody, makeLook, rng, scene, params: zones.staffParams, hides: zones.hides } ) : null;
 	const graph = world.nav?.graph;
 	const crowd = zones.crowd && graph ? createCrowd( { graph, colliders: world.colliders, exits: zones.crowd.exits, count: zones.crowd.count, rng, standable: world.nav.standable, walkable: world.nav.walkable, floor: ( x, z ) => world.groundAt( x, z ).y, prefix: zones.crowd.kind ?? 'civ' } ) : null;
 	const gltfs = ( zones.crowd?.models ?? [] ).map( ( id ) => [ id, models[ id ] ] ).filter( ( [ , g ] ) => g );
-	const view = ! crowd || ! scene ? null : gltfs.length ? createCrowdBodies( { scene, crowd, gltfs } ) : createCrowdView( { scene, crowd } );
+	const view = ! crowd || ! scene ? null : gltfs.length ? createCrowdBodies( { scene, crowd, gltfs, painter, paintable } ) : createCrowdView( { scene, crowd } );
 	// One capsule per civilian, moved in place each frame.
 	const caps = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, [ { part: 'torso', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 0 }, r: CAP.r, surface: 'fabric' } ] ] ) );
-	let live = false;
+	let live = false, time = 0, lastScream = - Infinity;
+	// Who was frightened a frame ago: one who takes fright now may scream.
+	const scared = new Map( ( crowd?.agents ?? [] ).map( ( a ) => [ a.id, false ] ) );
+	const scream = ( a, kind ) => { lastScream = time; bus.emit( 'civilianScreamed', { civilianId: a.id, point: { x: a.x, y: 1.5, z: a.z }, kind, pitch: 0.85 + 0.5 * a.look } ); };
 
 	const offs = crowd ? [
 		bus.on( 'shotFired', ( e ) => { if ( live ) crowd.hear( 'shot', e.origin ); } ),
@@ -44,6 +53,7 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 			if ( ! crowd.has( e.playerId ) ) return;
 			const from = players.find( ( p ) => p.id === e.shooterId )?.mover.state.pos ?? e.point;
 			crowd.hit( e.playerId, e.color, from );
+			scream( crowd.get( e.playerId ), 'hit' );
 			bus.emit( 'civilianHit', { civilianId: e.playerId, shooterId: e.shooterId, point: e.point } );
 			rules.penalize( e.shooterId, 1 );
 			staff?.alarm( e.shooterId );
@@ -80,7 +90,16 @@ export function createLife( { bus, world, rules, players, zones, scene, makeBody
 			live = on;
 			staff?.update( dt, on );
 			if ( ! crowd ) return;
+			time += dt;
 			crowd.update( dt, players.map( ( p ) => p.mover.state.pos ) );
+			for ( const a of crowd.agents ) {
+
+				const now = a.state === 'flee' || a.state === 'hide';
+				if ( now && ! scared.get( a.id ) && time - lastScream >= SCREAM.every && rng() < SCREAM.share ) scream( a, 'fright' );
+				scared.set( a.id, now || a.state === 'out' );
+
+			}
+
 			placeCapsules();
 			view?.update( dt );
 

@@ -7,6 +7,8 @@
 //   restFromWorld  the hit point on the posed body, skinned on the CPU, its
 //                  nearest triangle, and the same place on the rest surface.
 // marks.js stamps the layer through restFromWorld, as for a player.
+// A crowd (levels/crowdBodies.js) has many bodies of one model: captureRest() takes the rest surface
+// once per model, and each body gets a small layer on it (`rest`, `texel`, `cap`).
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
@@ -16,15 +18,12 @@ import { atlasSize } from '../geo/atlasBox.js';
 import { metresPerUV } from './skinFit.js';
 
 /**
- * @param {object} o
- * @param {THREE.SkinnedMesh} o.skin   the drawn body, in its rest pose, under a root at the origin
- * @param {object} o.painter
- * @param {string} o.name
- * @returns {{ layer, material, restFromWorld, anchors }}
+ * The rest surface of a body in its root's frame, in metres: what a layer stamps.
+ * @param {THREE.SkinnedMesh} skin  the drawn body, in its rest pose, under a root at the origin
+ * @returns {{ geometry: THREE.BufferGeometry, metres: number }}  metres: the side of the UV square
  */
-export function createVillagerPaint( { skin, painter, name } ) {
+export function captureRest( skin ) {
 
-	// The rest surface in the root's frame, in metres: what the layer stamps.
 	// It goes through the skinning, as a hit does: the body's own node is
 	// scaled 0.01 and only its bones bring it back to size.
 	// updateMatrixWorld, not updateWorldMatrix: only the former refreshes the skin's bindMatrixInverse.
@@ -34,9 +33,25 @@ export function createVillagerPaint( { skin, painter, name } ) {
 	const rest = skin.geometry.clone(), rp = rest.attributes.position, sv = new THREE.Vector3();
 	for ( let i = 0; i < rp.count; i ++ ) { skin.getVertexPosition( i, sv ).applyMatrix4( skin.matrixWorld ); rp.setXYZ( i, sv.x, sv.y, sv.z ); }
 	rest.computeVertexNormals();
+	return { geometry: rest, metres: metresPerUV( rest.attributes.position.array, rest.attributes.uv.array, rest.index.array ) };
+
+}
+
+/**
+ * @param {object} o
+ * @param {THREE.SkinnedMesh} o.skin   the drawn body. Without `rest`: in its rest pose, under a root at the origin
+ * @param {object} o.painter
+ * @param {string} o.name
+ * @param {{ geometry, metres }} [o.rest]  a rest surface taken before (captureRest), of a body of the same model.
+ *        The skin may then stand anywhere, in any pose.
+ * @param {number} [o.texel]  metres a texel of the layer covers, and `cap`, its largest side in texels
+ * @returns {{ layer, material, restFromWorld, anchors }}
+ */
+export function createVillagerPaint( { skin, painter, name, rest: taken = null, texel = 0.004, cap = 1024 } ) {
+
+	const { geometry: rest, metres } = taken ?? captureRest( skin );
 	const pos = rest.attributes.position.array, nrm = rest.attributes.normal.array, index = rest.index.array;
-	const metres = metresPerUV( pos, rest.attributes.uv.array, index );
-	const layer = painter.createLayer( { name, geometry: rest, ...atlasSize( [ metres, metres ], 0.004, 1024 ) } );
+	const layer = painter.createLayer( { name, geometry: rest, ...atlasSize( [ metres, metres ], texel, cap ) } );
 
 	// The Meshy material as nodes, so applyPaint can lay paint over it.
 	const src = skin.material, m = new THREE.MeshStandardNodeMaterial();

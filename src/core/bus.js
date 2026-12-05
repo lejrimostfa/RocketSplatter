@@ -48,6 +48,7 @@
 //   folkNoticed       { folkId, name, type, ... }    what the other people do: called, said (splat.js, ai/folk.js)
 //   markerEvent       { playerId, kind: 'dryFire' | 'lid' | 'reload' | 'rattle', soft? }
 //   staffHit          { staffId, name, shooterId, bodyPart, seconds, points }   a ball stopped a staff member (levels/staff.js)
+//   civilianScreamed  { civilianId, point, kind: 'hit' | 'fright', pitch }   a civilian cries out (levels/life.js)
 //   goodsFell         { point, count, speed }      packs of a shelf struck the floor (levels/runtime/supermarket.js)
 //
 // Elements mode (sim/elements.js, sim/rulesPaint.js, sim/groundEffects.js). A ball's `kind` is an element there,
