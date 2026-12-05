@@ -23,8 +23,8 @@ const HELPERS = () => {
 	H.until = ( cond, max = 10, dt = 1 / 60 ) => { let t = 0; while ( t < max && ! cond() ) { g.advance( dt, dt ); t += dt; } return + t.toFixed( 2 ); };
 	H.cam = ( pos, target ) => g.spectate( pos, target );
 	H.steady = () => { g.post.settings.autoExposure = false; };
-	// The shoppers leave the picture: a scene about something else sends them out and keeps them there.
-	H.noCrowd = () => g.bus.on( 'matchClock', () => { for ( const a of g.crowd?.agents ?? [] ) { a.state = 'out'; a.backAt = Infinity; } } );
+	// The shoppers keep out of the way: a scene about something else has them crouch where they stand, and stay.
+	H.noCrowd = () => g.bus.on( 'matchClock', () => { for ( const a of g.crowd?.agents ?? [] ) { a.state = 'hide'; a.refuge = a.node; a.route = null; a.heardAt = Infinity; } } );
 
 };
 

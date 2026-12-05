@@ -2,7 +2,7 @@
 // blocks (levels/blocks.js) and the goods on its shelves, which a ball
 // knocks off and a crawling body pushes out of a crawl bay
 // (levels/products.js, productsView.js). Under its roof the light comes
-// from the skylights and from ceiling lights: a strip over each aisle, and
+// from the skylights (glazed, with a metal bar every 2 m) and from ceiling lights: a strip over each aisle, and
 // one even fill for the lot (real lights per strip would cost too much).
 // Its site is
 // levels/supermarket/site.js; its staff and shoppers come through
@@ -37,6 +37,23 @@ const SPILL = { speed: 30, scale: 0.45 };
 const CLATTER = { every: 0.07 };
 // The ceiling lights: what the strips look like, and the fill they stand for.
 const LAMPS = { color: 0xfff3e0, glow: 2.2, fill: 0.55, width: 0.25, length: 18 };
+
+// The skylights' glazing: a pane in each gap of the roof and a metal bar across it every `every` metres.
+// The pane casts no shadow, so the sun comes in as before. Neither has a collider: a ball still flies out.
+const GLAZING = { every: 2, bar: 0.06, glass: 0xbfd6e0, opacity: 0.22, frame: 0x8a8e92 };
+
+function addSkylights( scene ) {
+
+	const width = 2 * AISLES.skyHalf, length = 2 * BUILDING.halfZ - 0.4, count = Math.floor( length / GLAZING.every ) + 1;
+	const pane = new THREE.Mesh( new THREE.BoxGeometry( width, 0.02, length ), new THREE.MeshStandardNodeMaterial( { color: GLAZING.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: GLAZING.opacity, depthWrite: false } ) );
+	const bars = new THREE.InstancedMesh( new THREE.BoxGeometry( width, GLAZING.bar, GLAZING.bar ), new THREE.MeshStandardNodeMaterial( { color: GLAZING.frame, roughness: 0.4, metalness: 0.7 } ), AISLES.sky.length * count );
+	const at = new THREE.Matrix4();
+	AISLES.sky.forEach( ( x, i ) => { for ( let k = 0; k < count; k ++ ) bars.setMatrixAt( i * count + k, at.makeTranslation( x, CEILING + 0.13, - length / 2 + k * GLAZING.every ) ); } );
+	bars.castShadow = true; bars.name = 'skylightBars';
+	scene.add( bars );
+	for ( const x of AISLES.sky ) { const m = pane.clone(); m.position.set( x, CEILING + 0.17, 0 ); m.name = 'skylightGlass'; scene.add( m ); }
+
+}
 
 export function createRuntime() {
 
@@ -77,6 +94,7 @@ export function createRuntime() {
 			const lamp = new THREE.MeshStandardNodeMaterial( { color: 0x202020, emissive: LAMPS.color, emissiveIntensity: LAMPS.glow } );
 			const strip = new THREE.BoxGeometry( LAMPS.width, 0.06, LAMPS.length );
 			for ( const x of AISLES.lit ) for ( const z of [ - 10, 10 ] ) { const m = new THREE.Mesh( strip, lamp ); m.position.set( x, CEILING - 0.05, z ); m.name = 'lamp'; scene.add( m ); }
+			addSkylights( scene );
 			const fill = new THREE.AmbientLight( LAMPS.color, LAMPS.fill );
 			fill.name = 'ceilingFill';
 			scene.add( fill );

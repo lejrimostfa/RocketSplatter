@@ -64,7 +64,7 @@ export const CEILING = 4.2;
 // so does one along the south side, where the ladders bring it up.
 const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ), ledge: - 0.47, hug: - 0.24 };
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
-export const AISLES = { sky: SKY, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
+export const AISLES = { sky: SKY, skyHalf: SKY_HALF, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
 
 export const LAYOUT = [
