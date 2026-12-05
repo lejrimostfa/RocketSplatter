@@ -15,6 +15,7 @@
 //             fog that grows with exertion in still air and clears with
 //             moving air; paint that hides what is behind it and bleeds
 //             its colour into the glare; the mask's frame at the edges
+//             (flat here, or the 3D one of maskFrame.js in the scene)
 //   sensor    (sensor.js) sharpening and colour at a lower resolution
 //             after the lens; a little luminance noise, more in the dark;
 //             then highlights that clip, lifted blacks, washed colour
@@ -36,7 +37,7 @@ import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
 export const POST_DEFAULTS = {
 	lens: LENS_DEFAULT, distortion: lensPreset( LENS_DEFAULT ).distortion, fringe: 1, vignette: 0.32, grain: 0.5,
 	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1, saturation: SENSOR.saturation,
-	visor: true, flare: true, shafts: 1, autoExposure: true, exposureKey: 0.13,
+	visor: true, flatFrame: true, flare: true, shafts: 1, autoExposure: true, exposureKey: 0.13,
 };
 // Disc radius per dioptre out of focus, and its limit, in frame heights.
 const DOF = { perDioptre: 0.0032, max: 0.0065 };
@@ -47,7 +48,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	if ( settings.lens !== undefined && settings.distortion === undefined ) S.distortion = lensPreset( S.lens ).distortion;
 	const u = {
 		exposure: uniform( 1 ), distortion: uniform( S.distortion ), fringe: uniform( S.fringe ), vignette: uniform( S.vignette ), grain: uniform( S.grain ),
-		visor: uniform( 1 ), fog: uniform( 0 ), sunUV: uniform( new THREE.Vector2( 0.5, - 1 ) ), sunVis: uniform( 0 ), flare: uniform( 1 ),
+		visor: uniform( 1 ), flatFrame: uniform( 1 ), fog: uniform( 0 ), sunUV: uniform( new THREE.Vector2( 0.5, - 1 ) ), sunVis: uniform( 0 ), flare: uniform( 1 ),
 		aspect: uniform( 1.6 ), time: uniform( 0 ), shafts: uniform( 1 ), sunAhead: uniform( 0 ), wet: uniform( 1 ), dirt: uniform( 0.55 ),
 		// Lens and sensor. sunScreen is sunUV seen through the distortion.
 		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
@@ -112,7 +113,8 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	const sides = smoothstep( 0.455, 0.52, abs( c.x ).add( c.y.mul( c.y ).mul( 0.1 ) ) );
 	const nose = smoothstep( 1.0, 0.7, length( vec2( c.x.mul( 3.6 ), c.y.sub( 0.56 ).mul( 5.2 ) ) ) );
 	const chin = smoothstep( 0.45, 0.53, c.y );
-	const frame = clamp( brow.add( sides ).add( nose ).add( chin ), 0, 1 ).mul( u.visor );
+	// Off while the frame is drawn in 3D in the scene (maskFrame.js sets settings.flatFrame).
+	const frame = clamp( brow.add( sides ).add( nose ).add( chin ), 0, 1 ).mul( u.visor ).mul( u.flatFrame );
 	col = mix( col, vec3( 0.012, 0.012, 0.014 ), frame );
 
 	// Lens falloff, exposure, then sensor noise scaled by the signal.
@@ -175,6 +177,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		toScreen( u.sunUV.value.x, u.sunUV.value.y, spot );
 		u.sunScreen.value.set( spot.x, spot.y );
 		u.visor.value = S.visor ? 1 : 0;
+		u.flatFrame.value = S.flatFrame ? 1 : 0;
 		u.flare.value = S.flare ? 1 : 0;
 		u.shafts.value = S.shafts;
 		pipeline.render();

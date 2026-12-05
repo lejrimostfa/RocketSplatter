@@ -25,6 +25,7 @@ import { createUnderstory } from './understory.js';
 import { createWind } from '../render/wind.js';
 import { createClouds } from '../render/clouds.js';
 import { createVisor } from './visor.js';
+import { createMaskFrame } from './maskFrame.js';
 import { createPost } from './post.js';
 import { createWorld } from '../sim/world.js';
 import { createPlayer } from './players.js';
@@ -132,6 +133,8 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	// The mask, the visor and the lens are the same in every mode.
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: LOCAL_ID } );
 	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
+	// The mask's frame in 3D (maskFrame.js). Made here so that its shader compiles behind the title.
+	const mask = createMaskFrame( { scene, camera, post } );
 
 	await clock.step( `Compiling the shaders every mode shares (${ stage.backend })` );
 	// Stand-ins of what every mode builds: bodies, markers, hoppers.
@@ -141,12 +144,13 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 	camera.position.set( 0, 1.7, 4 );
 	camera.lookAt( 0, 1.2, 0 );
 	camera.updateMatrixWorld();
+	mask.update( 0 );
 	try { await renderer.compileAsync( scene, camera ); } catch ( e ) { console.warn( 'compileAsync failed, shaders compile on first use', e ); }
 	// One hidden frame: the lens, the shadows and the sky build their passes now. The title covers the canvas.
 	post.render( 1 / 60 );
 	stand.dispose();
 	clock.lap( null );
-	return { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, post, clock };
+	return { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, mask, post, clock };
 
 }
 

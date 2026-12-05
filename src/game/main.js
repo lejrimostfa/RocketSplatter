@@ -82,7 +82,7 @@ const FIRE_INTERVAL = 1 / 9; // balls per second while the trigger is held
  */
 export async function play( mode, prepared ) {
 
-	const { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, clock: boot } = prepared;
+	const { query, stage, renderer, camera, scene, bus, daylight, wind, clouds, painter, photos, firs, chooseBeyond, body, skin, visor, mask, clock: boot } = prepared;
 	// The bodycam post, unless the level brings its own (the temple: the infinitex demo's, templePost.js).
 	let post = prepared.post;
 	const lap = ( next ) => boot.lap( next ), step = ( text ) => boot.step( text ), times = boot.times;
@@ -530,6 +530,9 @@ export async function play( mode, prepared ) {
 		run.view?.( camera, dt ); // a level may turn the view (the elements mode: rolled over on a ceiling)
 		// A fixed outside camera, for checking bodies and marks (game.spectate).
 		if ( spectate ) { camera.position.fromArray( spectate.pos ); camera.lookAt( ...spectate.target ); camera.updateMatrixWorld(); }
+		// The mask's frame follows the eye, a millimetre late (maskFrame.js). Not in an outside view,
+		// and not in the temple, whose own picture has no lens and no visor (templePost.js).
+		mask.update( dt, { visible: ! spectate && post === prepared.post && post.settings.visor } );
 		air?.update( dt, camera ); // after the camera has moved: the motes' box follows it
 		daylight.follow( tmp.set( you.mover.state.pos.x, 0, you.mover.state.pos.z ), camera );
 
@@ -585,6 +588,7 @@ export async function play( mode, prepared ) {
 	fCam.add( post.settings, 'saturation', 0.3, 1.2, 0.01 ).name( 'colour saturation (1 is the renderer)' );
 	fCam.add( post.settings, 'grain', 0, 1.5, 0.01 ).name( 'sensor noise' );
 	fCam.add( post.settings, 'visor' ).name( 'mask and visor' );
+	fCam.add( mask.settings, 'on' ).name( 'mask frame in 3D (off: flat)' );
 	fCam.add( post.settings, 'autoExposure' ).name( 'auto exposure' );
 	fCam.add( post.settings, 'shafts', 0, 2, 0.01 ).name( 'sun shafts' );
 	if ( post.light.aoNode ) fCam.add( post.light.uniforms.ao, 'value', 0, 1.5, 0.01 ).name( 'ambient occlusion' );
@@ -669,7 +673,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { run.paused?.( camera ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, camOsd, camFx, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
+		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, mask, bodycam, camOsd, camFx, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },
