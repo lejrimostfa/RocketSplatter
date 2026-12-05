@@ -318,6 +318,73 @@ const SCENES = {
 
 	} },
 
+	// The training course's new stands, in the real game: the gun over the trench hits a standing body, cutouts rise by
+	// surprise, and a real ball lobbed over the wall fells the board behind it.
+	training: { url: '?training', async run( page, shot ) {
+
+		const goTo = ( id ) => page.evaluate( async ( id ) => {
+
+			const g = window.game, { COURSE } = await import( '/src/levels/training/site.js' ), st = COURSE.stands, k = st.findIndex( ( s ) => s.id === id );
+			if ( ! window.S ) { window.S = {}; H.watch( 'standChanged', 'standFailed', 'standCleared', 'standHint', 'shooterFired', 'cutoutRose', 'cutoutLowered', 'targetDown', 'courseFinished' ); g.start(); g.advance( 3.2 ); }
+			// Stand by stand: the gate is opened by the skip, and the body is put past it.
+			for ( let guard = 0; g.course.index < k && guard < 40; guard ++ ) { const n = st[ g.course.index + 1 ]; g.course.skip(); H.place( g.you, n.x0 + 0.8, 0, - Math.PI / 2 ); g.advance( 0.2 ); }
+			H.log.length = 0;
+			return { index: g.course.index, x0: st[ k ].x0, title: st[ k ].title, line: st[ k ].line ?? null };
+
+		}, id );
+		const out = {};
+		// The trench: a body that walks it standing is shot; the picture shows the gun at the far wall.
+		const t = await goTo( 'trench' );
+		out.trench = await page.evaluate( ( t ) => {
+
+			const g = window.game, y = g.you.mover.state.pos;
+			g.script( () => { g.you.aim.yaw = - Math.PI / 2; g.you.aim.pitch = 0; return { move: H.still( { yaw: - Math.PI / 2, moveZ: 0.5 } ), edges: { fire: false, aim: false }, done: false }; } );
+			const fired = H.until( () => H.log.some( ( e ) => e.n === 'shooterFired' ), 8 );
+			const shot = H.log.find( ( e ) => e.n === 'shooterFired' );
+			g.advance( 0.05 );
+			H.cam( [ t.x0 + 6, 1.7, 2.6 ], [ t.x0 + 14.7, 1.5, - 2.2 ] );
+			g.advance( 1 / 60 );
+			return { firstShotAfter: fired, hit: shot?.hit, failed: H.log.filter( ( e ) => e.n === 'standFailed' ).map( ( e ) => e.text ), bodyAt: + ( y.x - t.x0 ).toFixed( 1 ) };
+
+		}, t );
+		await shot( '74-training-trench-gun.jpg' );
+		const p = await goTo( 'pop' );
+		out.pop = await page.evaluate( ( p ) => {
+
+			const g = window.game;
+			g.script( () => { g.you.aim.yaw = - Math.PI / 2; g.you.aim.pitch = 0; return { move: H.still( { yaw: - Math.PI / 2 } ), edges: { fire: false, aim: false }, done: false }; } );
+			H.place( g.you, p.x0 + ( p.line ?? 5 ) - 1, 0, - Math.PI / 2 );
+			g.spectate( null ); // through the player's own eyes
+			H.until( () => H.log.filter( ( e ) => e.n === 'cutoutRose' ).length >= 1, 8 );
+			g.advance( 1.2 ); // one is up, and stays up 3.5 s
+			const rose = H.log.filter( ( e ) => e.n === 'cutoutRose' ).map( ( e ) => `${ e.t } ${ e.armed ? 'armed' : 'unarmed' }` );
+			return { rose, events: H.log.filter( ( e ) => e.n === 'standFailed' ).map( ( e ) => e.text ) };
+
+		}, p );
+		await shot( '75-training-cutouts-rise.jpg' );
+		const l = await goTo( 'lob' );
+		out.lob = await page.evaluate( ( l ) => {
+
+			const g = window.game;
+			H.place( g.you, l.x0 + ( l.line ?? 4 ) - 0.5, 0, - Math.PI / 2 );
+			// Real balls, a little higher each time, at the board 70 m on: which pitch drops one on it.
+			const board = { x: l.x0 + 74, z: - 1.5 }, e = g.you.eye, tries = [];
+			let shots = 0, pitch = 0.1;
+			g.bus.on( 'shotFired', ( s ) => { if ( s.shooterId === 'you' ) { shots ++; tries.push( + pitch.toFixed( 3 ) ); pitch += 0.01; } } );
+			g.script( () => { const yaw = Math.atan2( - ( board.x - e.x ), - ( board.z - e.z ) ); g.you.aim.yaw = yaw; g.you.aim.pitch = pitch; return { move: H.still( { yaw, pitch } ), edges: { fire: shots < 40 && ! H.log.some( ( k ) => k.n === 'targetDown' ), aim: true }, done: false }; } );
+			const took = H.until( () => H.log.some( ( k ) => k.n === 'targetDown' ) || shots >= 40, 40 );
+			g.advance( 3 );
+			H.cam( [ l.x0 + 2, 2.4, 3.2 ], [ l.x0 + 44, 2.5, 0 ] );
+			g.advance( 1 / 60 );
+			return { shots, took, down: H.log.some( ( k ) => k.n === 'targetDown' ), cleared: H.log.some( ( k ) => k.n === 'standCleared' && ! k.skipped ), pitchesTried: [ tries[ 0 ], tries.at( - 1 ) ], hints: [ ...new Set( H.log.filter( ( k ) => k.n === 'standHint' ).map( ( k ) => k.text ) ) ] };
+
+		}, l );
+		await shot( '76-training-lob-wall.jpg' );
+		out.err = await page.evaluate( () => window.errorCount );
+		return out;
+
+	} },
+
 };
 
 const S = SCENES[ scene ];

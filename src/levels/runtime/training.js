@@ -4,10 +4,10 @@
 // decisions are shown: a gate that opens and a board that is hit sink into
 // the floor. The cutouts of the stand of who to shoot get their pictures
 // (levels/training/cutouts.js). The stands are data: levels/training/stands.js.
-// The shelf stand has goods (levels/products.js), the guard stand a guard
+// The trench's gun is drawn by levels/training/shooterView.js. The shelf stand has goods (levels/products.js), the guard stand a guard
 // (levels/staff.js, from the site's zones).
 // Hooks: see levels/registry.js. The skip key (K) and the wipe (V) come in through `edges`.
-// Bus: the course listens and emits (course.js). This file emits nothing.
+// Bus: the course listens and emits (course.js). The gun's view listens to shooterFired. This file emits nothing.
 
 import * as THREE from 'three/webgpu';
 import { float, vec3, mix, step } from 'three/tsl';
@@ -15,6 +15,7 @@ import { COURSE, STRIPS, LINES } from '../training/site.js';
 import { createCourse } from '../training/course.js';
 import { createBlocks } from '../blocks.js';
 import { dressCutouts } from '../training/cutouts.js';
+import { createShooterView } from '../training/shooterView.js';
 import { createProducts, shoveBy } from '../products.js';
 import { createProductsView } from '../productsView.js';
 import { mulberry32 } from '../../sim/rng.js';
@@ -25,7 +26,7 @@ const SINK = 9; // m/s a gate or a board goes down, and comes back
 export function createRuntime() {
 
 	const rng = mulberry32( 73 );
-	let course = null, you = null, moving = [], products = null, view = null, life = null;
+	let course = null, you = null, shooter = null, sceneRef = null, moving = [], products = null, view = null, life = null;
 	return {
 
 		picture() { return { groundSite: { matter: FLOOR, profile: 'concrete', dense: [ 0, 0 ], mask: () => float( 1 ),
@@ -45,11 +46,12 @@ export function createRuntime() {
 
 		props( { scene, painter, colliders, props } ) {
 
+			sceneRef = scene;
 			const blocks = createBlocks( { scene, painter, colliders } );
 			Object.assign( props.paintables, blocks.paintables );
 			// The gates and the boards: each mesh follows its collider, which the course moves.
 			dressCutouts( { cutouts: COURSE.stands.flatMap( ( s ) => s.cutouts ), colliders, meshOf: ( id ) => blocks.group.getObjectByName( id ) } );
-			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets ] ) );
+			const ids = new Set( COURSE.stands.flatMap( ( s ) => [ s.gate, ...s.targets, ...s.spares ] ) );
 			// The goods of the shelf stand: a crawling body pushes them out of its bay.
 			products = createProducts( { colliders, rng: mulberry32( 17 ) } );
 			view = createProductsView( { scene, products } );
@@ -63,6 +65,8 @@ export function createRuntime() {
 			course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: you.id, send: ( pos ) => you.mover.teleport( pos, you.mover.state.yaw ) } );
 			// A stand done wrong puts its guard back on his round.
 			bus.on( 'standFailed', () => life?.reset() );
+			// The trench's gun: a flash and a tracer for each shot it fires.
+			shooter = createShooterView( { scene: sceneRef, bus, stands: COURSE.stands } );
 			return { course, products };
 
 		},
@@ -79,6 +83,7 @@ export function createRuntime() {
 			shoveBy( products, you.mover.state, rng );
 			products.step( dt, rng );
 			view.update();
+			shooter.update( dt );
 			for ( const { c, mesh } of moving ) {
 
 				const d = c.center.y - mesh.position.y;

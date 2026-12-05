@@ -10,6 +10,8 @@ import { COURSE } from '../../src/levels/training/site.js';
 import { STANDS } from '../../src/levels/training/stands.js';
 import { createCourse } from '../../src/levels/training/course.js';
 import { createDemoRun } from '../../src/levels/training/demo.js';
+import { createPops } from '../../src/levels/training/pop.js';
+import { MEDAL_SECONDS, medalFor } from '../../src/levels/training/medal.js';
 import { createWarden } from '../../src/ai/warden.js';
 import { STAFF_DEFAULTS } from '../../src/levels/staff.js';
 import { mulberry32 } from '../../src/sim/rng.js';
@@ -21,7 +23,7 @@ function setup() {
 
 	const bus = createBus(), colliders = buildColliders( 'training' ), world = createWorld( { groundAt, colliders } );
 	const mover = createMover( { id: 'you', bus, world } ), events = [];
-	for ( const n of [ 'standChanged', 'standCleared', 'standFailed', 'courseFinished' ] ) bus.on( n, ( e ) => events.push( { n, ...e } ) );
+	for ( const n of [ 'standChanged', 'standCleared', 'standFailed', 'courseFinished', 'shooterFired', 'cutoutRose', 'standHint' ] ) bus.on( n, ( e ) => events.push( { n, ...e } ) );
 	const course = createCourse( { bus, stands: COURSE.stands, colliders, playerId: 'you', send: ( p ) => mover.teleport( p, mover.state.yaw ) } );
 	mover.teleport( course.startOf( 0 ), - Math.PI / 2 );
 	return { bus, colliders, world, mover, course, events };
@@ -47,6 +49,16 @@ function guardOf( o, stand = COURSE.stands.find( ( s ) => s.guard ) ) {
 		},
 
 	};
+
+}
+
+// Takes the course to the start of stand `id`, every stand before it skipped.
+function reach( o, id, t0 = 0 ) {
+
+	const s = COURSE.stands.find( ( x ) => x.id === id );
+	o.course.update( o.mover.state, t0 );
+	for ( let k = 0; k < s.index; k ++ ) { o.course.skip(); o.mover.teleport( { x: COURSE.stands[ k + 1 ].x0 + 1.2, y: 0, z: 0 }, - Math.PI / 2 ); o.course.update( o.mover.state, t0 + k + 1 ); }
+	return s;
 
 }
 
@@ -86,7 +98,9 @@ describe( 'training course', () => {
 			// The shots are not played here: a ball is said to break on each board.
 			const shoot = COURSE.stands[ o.course.index ];
 			const here = run.step?.stand === shoot.index && ! o.course.done && Math.hypot( o.mover.state.pos.x - run.step.x, o.mover.state.pos.z - run.step.z ) < 0.4;
-			if ( here && run.step.aim ) { o.bus.emit( 'shotFired', { shooterId: 'you' } ); for ( const id of shoot.targets ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } ); }
+			// A lob comes down steeply, a flat shot does not. A cutout still down cannot be hit.
+			const velocity = shoot.rule?.lob ? { x: 30, y: - 10, z: 0 } : { x: 80, y: 0, z: 0 };
+			if ( here && run.step.aim ) { o.bus.emit( 'shotFired', { shooterId: 'you' } ); for ( const id of shoot.targets ) if ( o.course.isUp( id ) ) o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break', velocity } ); }
 			if ( here && run.step.notes ) { o.course.note( 'wipe' ); o.bus.emit( 'reloadEnded', { playerId: 'you', done: true } ); }
 			const guard = guards.get( o.course.index ) ?? null; // only the current stand's guard is awake here
 			guard?.step( 1 / 60, t );
@@ -101,6 +115,10 @@ describe( 'training course', () => {
 		expect( fails, JSON.stringify( fails ) ).toHaveLength( 0 );
 		expect( o.events.filter( ( e ) => e.n === 'standCleared' ).map( ( e ) => e.index ), `stopped at stand ${ o.course.index }, x ${ at.x.toFixed( 1 ) } y ${ at.y.toFixed( 1 ) } z ${ at.z.toFixed( 1 ) }, step ${ JSON.stringify( run.step ) }` ).toEqual( STANDS.map( ( _, i ) => i ) );
 		expect( o.course.finished ).toBe( true );
+		// The whole course, as the demo does it: the medal thresholds are set from this total: gold 1.2x, silver 1.6x, bronze 2x.
+		const end = o.events.find( ( e ) => e.n === 'courseFinished' );
+		expect( end.seconds, 'the demo total (166 s when the thresholds were set)' ).toBeLessThan( MEDAL_SECONDS.gold );
+		expect( end.medal ).toBe( 'gold' );
 
 	} );
 
@@ -283,6 +301,116 @@ describe( 'training course', () => {
 		o.course.reset();
 		expect( o.course.isDown( 'gate0' ) ).toBe( false );
 		expect( o.colliders.find( ( c ) => c.id === 'gate0' ).center.y ).toBeCloseTo( 1.05, 6 );
+
+	} );
+
+	it( 'fires the trench gun at a steady rhythm: a standing body in the trench is hit, a crouched one is not', () => {
+
+		const stand = COURSE.stands.find( ( x ) => x.id === 'trench' ), g = stand.rule.shooter, keys = { moveX: 0, moveZ: 0, yaw: - Math.PI / 2, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
+		// Standing at the middle of the trench: the first shot hits.
+		const a = setup(); reach( a, 'trench' );
+		a.mover.teleport( { x: stand.x0 + 8, y: 0, z: 0 }, - Math.PI / 2 );
+		let t = 100;
+		for ( ; t < 100 + g.first + 0.5 && ! a.events.some( ( e ) => e.n === 'standFailed' ); t += 1 / 60 ) a.course.update( a.mover.state, t );
+		const shot = a.events.find( ( e ) => e.n === 'shooterFired' );
+		expect( shot ).toMatchObject( { hit: true, index: stand.index } );
+		expect( shot.post.x ).toBeCloseTo( stand.x0 + g.post.u, 6 );
+		expect( a.events.at( - 1 ) ).toMatchObject( { n: 'standFailed' } );
+		expect( a.events.at( - 1 ).text ).toMatch( /gun hit you/ );
+		expect( a.mover.state.pos.x ).toBeCloseTo( stand.x0 + 1.2, 3 );
+		// Crouched: five shots go over, nothing starts again.
+		const b = setup(); reach( b, 'trench' );
+		b.mover.teleport( { x: stand.x0 + 8, y: 0, z: 0 }, - Math.PI / 2 );
+		for ( let n = 0; n < 60; n ++ ) b.mover.step( 1 / 60, { ...keys, crouch: true } ); // down before the clock starts
+		for ( let u = 0; u < g.first + 5 * g.every + 0.3; u += 1 / 60 ) { b.mover.step( 1 / 60, { ...keys, crouch: true } ); b.course.update( b.mover.state, 200 + u ); }
+		const shots = b.events.filter( ( e ) => e.n === 'shooterFired' );
+		expect( shots.length ).toBeGreaterThanOrEqual( 5 );
+		expect( shots.every( ( e ) => ! e.hit ) ).toBe( true );
+		expect( b.events.some( ( e ) => e.n === 'standFailed' ) ).toBe( false );
+		// The rhythm is steady.
+		expect( shots.length ).toBeLessThanOrEqual( 6 );
+
+	} );
+
+	it( 'counts the lob board only for a ball that came down on it', () => {
+
+		const o = setup(), s = reach( o, 'lob' ), id = s.targets[ 0 ], hints = [];
+		o.bus.on( 'standHint', ( e ) => hints.push( e ) );
+		expect( s.targets ).toHaveLength( 1 );
+		o.mover.teleport( { x: s.x0 + 2, y: 0, z: 0 }, - Math.PI / 2 ); o.course.update( o.mover.state, 50 );
+		o.bus.emit( 'shotFired', { shooterId: 'you' } );
+		o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break', velocity: { x: 80, y: - 4, z: 0 } } ); // nearly flat
+		expect( o.course.isDown( id ) ).toBe( false );
+		expect( hints ).toHaveLength( 1 );
+		o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } ); // no velocity: no lob
+		expect( o.course.done ).toBe( false );
+		o.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break', velocity: { x: 30, y: - 10, z: 0 } } );
+		expect( o.course.done ).toBe( true );
+		// The wall is too high for a flat shot: its door is off the board's line.
+		const wall = o.colliders.filter( ( c ) => c.id.startsWith( 'lob_high' ) );
+		expect( Math.max( ...wall.map( ( c ) => c.center.y + c.size[ 1 ] / 2 ) ) ).toBeGreaterThan( 4 );
+
+	} );
+
+	it( 'raises the cutouts by surprise in a fixed order, spares the unarmed and sends back a body that hits one or lets a foe go', () => {
+
+		const s = COURSE.stands.find( ( x ) => x.id === 'pop' ), P = s.pop, T = 100 + s.index; // the stand begins at T
+		const mk = () => { const o = setup(); reach( o, 'pop', 100 ); o.mover.teleport( { x: s.x0 + 1.5, y: 0, z: 0 }, - Math.PI / 2 ); return o; };
+		// Deterministic: the same seed gives the same order and times, and the course rises them in that order.
+		const items = [ ...s.targets.map( ( id ) => ( { id, armed: true, x: 0 } ) ), ...s.spares.map( ( id ) => ( { id, armed: false, x: 0 } ) ) ];
+		const sched = createPops( items, P ).schedule();
+		expect( createPops( items, P ).schedule() ).toEqual( sched );
+		expect( createPops( items, { ...P, seed: P.seed + 1 } ).schedule().map( ( p ) => p.id ) ).not.toEqual( sched.map( ( p ) => p.id ) );
+		expect( sched ).toHaveLength( 6 );
+		const o = mk();
+		for ( let t = T; t < T + sched[ 1 ].rise + 0.5; t += 1 / 60 ) o.course.update( o.mover.state, t );
+		expect( o.events.filter( ( e ) => e.n === 'cutoutRose' ).map( ( e ) => e.targetId ).slice( 0, 2 ) ).toEqual( [ sched[ 0 ].id, sched[ 1 ].id ] );
+		// Everything starts down: no board can be hit before it rises.
+		const a = mk(); a.course.update( a.mover.state, T );
+		expect( s.targets.every( ( id ) => ! a.course.isUp( id ) ) ).toBe( true );
+		a.bus.emit( 'shotFired', { shooterId: 'you' } );
+		a.bus.emit( 'paintballImpact', { colliderId: s.targets[ 0 ], outcome: 'break' } );
+		expect( a.course.done ).toBe( false );
+		// A ball on an unarmed cutout that is up starts the stand again.
+		const b = mk(); b.course.update( b.mover.state, T );
+		let t = T;
+		while ( ! s.spares.some( ( id ) => b.course.isUp( id ) ) && t < 120 ) { t += 1 / 60; b.course.update( b.mover.state, t ); if ( s.targets.some( ( id ) => b.course.isUp( id ) ) ) for ( const id of s.targets ) if ( b.course.isUp( id ) ) b.bus.emit( 'paintballImpact', { colliderId: id, outcome: 'break' } ); }
+		const spare = s.spares.find( ( id ) => b.course.isUp( id ) );
+		expect( spare ).toBeDefined();
+		b.bus.emit( 'paintballImpact', { colliderId: spare, outcome: 'break' } );
+		expect( b.events.at( - 1 ) ).toMatchObject( { n: 'standFailed' } );
+		expect( b.events.at( - 1 ).text ).toMatch( /civilian/ );
+		// An armed one left up too long has got away.
+		const c = mk();
+		for ( let u = T; u < T + 12 + P.stay && ! c.events.some( ( e ) => e.n === 'standFailed' ); u += 1 / 60 ) c.course.update( c.mover.state, u );
+		expect( c.events.at( - 1 ) ).toMatchObject( { n: 'standFailed' } );
+		expect( c.events.at( - 1 ).text ).toMatch( /got away/ );
+		// A cutout a body walks up to rises sooner than its timer.
+		const d = mk(); d.mover.teleport( { x: s.x0 + 12, y: 0, z: 0 }, - Math.PI / 2 ); d.course.update( d.mover.state, T ); d.course.update( d.mover.state, T + 0.1 );
+		expect( d.events.some( ( e ) => e.n === 'cutoutRose' ) ).toBe( true );
+
+	} );
+
+	it( 'gives the whole course a medal by its total time, and none to a run that skipped a stand', () => {
+
+		expect( MEDAL_SECONDS.gold ).toBeLessThan( MEDAL_SECONDS.silver );
+		expect( MEDAL_SECONDS.silver ).toBeLessThan( MEDAL_SECONDS.bronze );
+		expect( medalFor( MEDAL_SECONDS.gold ) ).toBe( 'gold' );
+		expect( medalFor( MEDAL_SECONDS.gold + 1 ) ).toBe( 'silver' );
+		expect( medalFor( MEDAL_SECONDS.silver + 1 ) ).toBe( 'bronze' );
+		expect( medalFor( MEDAL_SECONDS.bronze + 1 ) ).toBe( null );
+		expect( medalFor( 10, true ) ).toBe( null );
+		// Skipping every stand ends the course at once: no medal, whatever the time.
+		const o = setup(); o.course.update( o.mover.state, 0 );
+		for ( let k = 0; k < COURSE.stands.length; k ++ ) {
+
+			o.course.skip(); o.mover.teleport( { x: COURSE.stands[ k ].x0 + COURSE.stands[ k ].length + 2, y: 0, z: 0 }, - Math.PI / 2 ); o.course.update( o.mover.state, 1 + k );
+
+		}
+
+		const end = o.events.find( ( e ) => e.n === 'courseFinished' );
+		expect( end ).toBeDefined();
+		expect( end.medal ).toBe( null );
 
 	} );
 

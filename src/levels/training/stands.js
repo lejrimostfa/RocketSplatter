@@ -18,8 +18,11 @@
 //                 { head, from, to }  the eyes stay under `head` m between u `from` and `to`
 //                 { targets }   every board of the stand is hit. A ball on a cutout that is not a target
 //                               (a civilian) starts the stand again. With `lean`: only a ball fired
-//                               while leaning counts.
+//                               while leaning counts. With `lob`: only a ball that comes down on the board counts (its fall per metre, at least this).
+//                               With `pop` (and the stand's `pop` data, levels/training/pop.js): the cutouts rise by surprise, an armed one not hit in time starts it again.
 //                 { notes }     each thing named is done once: 'reload', 'wipe' (course.note)
+//                 { shooter }   a fixed shooter (course.js): { cover, from, to, first, every, post: { u, z, y } }. A body whose eyes are over `cover` m
+//                               between u `from` and `to` when it fires is hit and starts again
 //                 { guard }     ... without the stand's guard seeing the body (levels/staff.js)
 //   guard       the stand's guard: { name, route: [ [ u, z, wait, face ] ] }, a round of stops
 //   demo        how a body does it, for the tests and a later replay: steps
@@ -95,8 +98,10 @@ export const STANDS = [
 		demo: [ { to: [ 4.25, TZ + 2.4 ], within: 0.08 }, { to: [ 4.25, TZ ], y: DUCT.floor, pitch: 0.2 }, { to: [ 11.7, TZ ], prone: true, fall: true }, { to: [ 17, 0 ] } ],
 	},
 	{
-		id: 'trench', title: 'Trench', length: 18, rule: { head: 1.3, from: 4.5, to: 14.5 },
-		text: 'Crouch before the trench and stay low to its end. If your eyes rise over the banks, you start again.',
+		id: 'trench', title: 'Trench', length: 18,
+		// A fixed shooter, a gun port in the far wall, fires every 2.2 s at where the body stands. The banks are 1.3 m: a crouched body is under the ball.
+		rule: { shooter: { cover: 1.3, from: 3.2, to: 14.4, first: 1.6, every: 2.2, post: { u: 14.75, z: - 2.2, y: 1.6 } } },
+		text: 'A gun port in the far wall fires every two seconds at head height. Crouch before the trench and stay low to its end: the banks cover you. Hit standing, you start again.',
 		blocks: ( b ) => [
 			...b.wall( 'trenchIn', 3, [ { at: 0, width: 1.4, kind: 'door' } ] ), ...b.wall( 'trenchOut', 15, [ { at: 0, width: 1.4, kind: 'door' } ] ),
 			...[ - 1, 1 ].map( ( s ) => ( { id: `bank${ s }`, kind: 'wall', u: 9, z: s * 0.85, w: 11.7, d: 0.3, h: 1.3 } ) ),
@@ -119,10 +124,33 @@ export const STANDS = [
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 23, 0 ] } ],
 	},
 	{
+		id: 'pop', title: 'Surprise', length: 24, rule: { targets: true, pop: true }, line: 5,
+		// All six start down and rise one by one (levels/training/pop.js), or sooner when the body comes near. Armed ones stay up 3.5 s.
+		pop: { seed: 11, first: 1.5, gap: 1.8, stay: 3.5, near: 9 },
+		text: 'Cutouts are down, then rise by surprise. An armed one stays up 3.5 s: hit it in time or it gets away and you start again. An unarmed one, a child or an adult with empty hands, rises too: hold your fire. Fire from behind the yellow line.',
+		blocks: () => [
+			cutout( 'p0', 'foe', 12, - 2.4 ), cutout( 'p1', 'adult', 13.5, 2.5 ), cutout( 'p2', 'foe', 15, 0.8 ),
+			cutout( 'p3', 'child', 17, - 1.2 ), cutout( 'p4', 'foe', 19, 2.2 ), cutout( 'p5', 'adult', 20.5, - 2.6 ),
+		],
+		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 23, 0 ] } ],
+	},
+	{
 		id: 'ballistics', title: 'The ball drops', length: 56, rule: { targets: true }, line: 4,
 		text: 'A ball falls as it flies. From the yellow line the boards are 14, 30 and 46 m away. Aim at the first, a hand above the second, well above the third. Watch where your ball lands and correct.',
 		blocks: () => [ board( 'far0', 18, - 2, 0.6 ), board( 'far1', 34, 2, 0.7 ), board( 'far2', 50, 0, 0.8 ) ],
 		demo: [ { to: [ 4, 0 ], aim: true }, { to: [ 55, 0 ] } ],
+	},
+	{
+		id: 'lob', title: 'Lob over a wall', length: 80, rule: { targets: true, lob: 0.15 }, line: 4,
+		// A wall 4.2 m high, its door off to one side, and a board 30 m behind it: a flat ball hits the wall. A ball fired about 10 degrees up
+		// clears the wall and comes down on the board (70 m from the line: it falls 0.4 m for each metre it goes on).
+		text: 'A tall wall hides the board, 70 m from the yellow line. A flat shot hits the wall. Aim well up, about ten degrees, so your ball flies over and drops on the board. Only a ball that comes down on it counts.',
+		blocks: ( b ) => [
+			...b.wall( 'high', 44, [ { at: 3, width: 1.4, kind: 'door' } ] ),
+			{ id: 'mark', kind: 'partition', u: 74, z: - 1.5, w: 0.08, d: 2.4, h: 2.5, at: 0.3, color: '#e9e1c6', target: true },
+		],
+		// lob: the shot is fired about 10 degrees up (the driver of a real run reads it).
+		demo: [ { to: [ 4, 0 ], aim: true, lob: true, pitch: 0.17 }, { to: [ 40, 3 ] }, { to: [ 79, 0 ] } ],
 	},
 	{
 		id: 'lean', title: 'Lean out', length: 20, rule: { targets: true, lean: true }, line: 8.3,

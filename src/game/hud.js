@@ -160,6 +160,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 
 		} ),
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === localId ) line( `${ e.name } has seen you. Run!` ); } ),
+		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'winded' && e.targetId === localId ) line( `${ e.name } is out of breath.`, 'good' ); } ),
 		bus.on( 'staffHit', ( e ) => { if ( e.shooterId === localId ) line( `Hit: ${ e.name.toLowerCase() }. Stopped for ${ e.seconds } s${ e.points ? ', one point' : '' }. The others are coming.`, 'good' ); } ),
 		bus.on( 'civilianHit', ( e ) => { if ( e.shooterId === localId ) line( 'You hit a shopper: one point off, and every staff member is after you.' ); } ),
 		bus.on( 'cellClock', ( e ) => { if ( e.playerId === localId ) banner.querySelector( 'span' ).textContent = `${ caughtBy } Out in ${ e.left } s. Your shots do not count in here.`; } ),
@@ -170,7 +171,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		bus.on( 'standFailed', ( e ) => line( e.text ) ),
 		bus.on( 'standHint', ( e ) => line( e.text ) ),
 		bus.on( 'targetDown', ( e ) => line( e.left ? `Board down. ${ e.left } left` : 'All boards down', 'good' ) ),
-		bus.on( 'courseFinished', ( e ) => { const s = q( '.stand' ); s.children[ 2 ].textContent = 'Course done'; s.children[ 3 ].textContent = `${ Math.floor( e.seconds / 60 ) } min ${ Math.round( e.seconds % 60 ) } s. N starts it again.`; } ),
+		bus.on( 'courseFinished', ( e ) => { const s = q( '.stand' ); s.children[ 2 ].textContent = 'Course done'; s.children[ 3 ].textContent = `${ Math.floor( e.seconds / 60 ) } min ${ Math.round( e.seconds % 60 ) } s${ e.medal ? `, ${ e.medal } medal` : ', no medal' }. N starts it again.`; } ),
 		bus.on( 'roundReset', () => { top.textContent = ''; banner.className = 'banner'; banner.style.background = ''; feed.innerHTML = ''; } ),
 		bus.on( 'hitAdjudicated', ( e ) => {
 

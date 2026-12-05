@@ -8,6 +8,9 @@
 // its rule (levels/training/stands.js). Then its gate opens: the gate's
 // collider drops under the floor, and the next stand starts when the body
 // passes it. A stand done wrong sends the body back to the stand's start.
+// A stand with a `shooter` rule has a fixed gun: it fires at a steady rhythm at where the body stands, and a body whose eyes are
+// over the cover (the banks) when it fires is hit: the stand starts again. A rule `lob` counts a board only for a ball that
+// came down on it (its path fell at least that much per metre). A rule `pop` makes the cutouts rise by surprise (levels/training/pop.js).
 // Bus: listens to slideStarted, shotFired, paintballImpact, reloadEnded and
 // staffNoticed (the guard saw the body). Emits
 //   standHint     { index, text }                 a word of advice, nothing starts again
@@ -15,8 +18,13 @@
 //   standCleared  { index, title, seconds, skipped }
 //   standFailed   { index, text }
 //   targetDown    { index, targetId, left }
-//   courseFinished { seconds }                    past the last gate
-// The runtime listens to these for the gates and the boards; the HUD for its panel.
+//   shooterFired  { index, post, at, hit }        the fixed gun fired: from post to at ( { x, y, z } ), hit: it hit the body
+//   cutoutRose / cutoutLowered { index, targetId, armed }   a cutout of a `pop` stand rises, goes down unhit
+//   courseFinished { seconds, medal }             past the last gate. medal: 'gold' | 'silver' | 'bronze' | null (levels/training/medal.js)
+// The runtime listens to these for the gates, the boards and the gun's flash; the HUD for its panel.
+
+import { createPops } from './pop.js';
+import { medalFor } from './medal.js';
 
 const LINE = 2, DOWN = 10;
 
@@ -31,19 +39,34 @@ const LINE = 2, DOWN = 10;
 export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 	const byId = new Map( colliders.map( ( c ) => [ c.id, c ] ) );
-	const home = new Map( [ ...stands.map( ( s ) => s.gate ), ...stands.flatMap( ( s ) => s.targets ) ].map( ( id ) => [ id, byId.get( id ).center.y ] ) );
+	const home = new Map( [ ...stands.map( ( s ) => s.gate ), ...stands.flatMap( ( s ) => [ ...s.targets, ...s.spares ] ) ].map( ( id ) => [ id, byId.get( id ).center.y ] ) );
 	const sunk = new Set();
 	const sink = ( id, down ) => { byId.get( id ).center.y = home.get( id ) - ( down ? DOWN : 0 ); if ( down ) sunk.add( id ); else sunk.delete( id ); };
 	let k = 0, done = false, since = 0, runFrom = null, slid = false, t = 0, began = null, finished = false;
 	let lean = 0, shotLeaning = false, hinted = false, at = 0, shotBehind = true, hintedLine = false;
-	const noted = new Set();
+	const noted = new Set(), felled = new Set();
+	let pops = null, nextShot = Infinity, skips = 0;
 	const cur = () => stands[ k ];
 	const startOf = ( s ) => ( { x: s.x0 + 1.2, y: 0, z: 0 } );
 
+	/** A stand's gun and its cutouts start over: the gun waits `first` s, every cutout is down. */
+	function arm( s ) {
+
+		nextShot = s.rule?.shooter ? t + s.rule.shooter.first : Infinity;
+		pops = null;
+		if ( ! s.pop ) return;
+		const x = ( id ) => byId.get( id ).center.x;
+		pops = createPops( [ ...s.targets.map( ( id ) => ( { id, armed: true, x: x( id ) } ) ), ...s.spares.map( ( id ) => ( { id, armed: false, x: x( id ) } ) ) ], s.pop );
+		pops.start( t );
+		for ( const id of pops.ids ) sink( id, true );
+
+	}
+
 	function begin( index ) {
 
-		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; hintedLine = false; noted.clear();
+		k = index; done = false; since = t; runFrom = null; slid = false; hinted = false; hintedLine = false; noted.clear(); felled.clear();
 		const s = cur();
+		arm( s );
 		bus.emit( 'standChanged', { index: k, total: stands.length, title: s.title, text: s.text } );
 
 	}
@@ -53,7 +76,9 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		if ( done ) return;
 		const s = cur();
 		done = true;
+		if ( skipped ) skips ++;
 		sink( s.gate, true );
+		if ( pops ) for ( const id of pops.ids ) sink( id, true );
 		bus.emit( 'standCleared', { index: k, title: s.title, seconds: t - since, skipped } );
 
 	}
@@ -63,6 +88,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		const s = cur();
 		runFrom = null; slid = false;
 		for ( const id of s.targets ) sink( id, false );
+		felled.clear(); arm( s );
 		bus.emit( 'standFailed', { index: k, text } );
 		send( startOf( s ) );
 
@@ -88,12 +114,19 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 
 			const s = cur();
 			if ( done || ! s.rule?.targets ) return;
-			if ( s.spares.includes( e.colliderId ) ) return fail( 'You hit a civilian. Armed and masked: fire. Empty hands: hold.' );
+			if ( s.spares.includes( e.colliderId ) ) return pops && ! pops.isUp( e.colliderId ) ? undefined : fail( 'You hit a civilian. Armed and masked: fire. Empty hands: hold.' );
 			if ( ! s.targets.includes( e.colliderId ) || sunk.has( e.colliderId ) ) return;
 			if ( ! shotBehind ) { if ( ! hintedLine ) bus.emit( 'standHint', { index: k, text: 'That ball was fired past the yellow line. Go back behind it: a board only counts from there.' } ); hintedLine = true; return; }
 			if ( s.rule.lean && ! shotLeaning ) { if ( ! hinted ) bus.emit( 'standHint', { index: k, text: 'That ball was fired standing straight. Hold E or Q, then fire.' } ); hinted = true; return; }
-			sink( e.colliderId, true );
-			const left = s.targets.filter( ( id ) => ! sunk.has( id ) ).length;
+			if ( s.rule.lob ) {
+
+				const v = e.velocity, fall = v ? - v.y / ( Math.hypot( v.x, v.z ) || 1 ) : 0;
+				if ( fall < s.rule.lob ) { if ( ! hinted ) bus.emit( 'standHint', { index: k, text: 'That ball hit the board flat. Aim up so it flies over the wall and drops on the board.' } ); hinted = true; return; }
+
+			}
+
+			sink( e.colliderId, true ); felled.add( e.colliderId ); pops?.hit( e.colliderId );
+			const left = s.targets.filter( ( id ) => ! felled.has( id ) ).length;
 			bus.emit( 'targetDown', { index: k, targetId: e.colliderId, left } );
 			if ( ! left ) clear();
 
@@ -105,6 +138,8 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		get index() { return k; },
 		get done() { return done; },
 		get finished() { return finished; },
+		/** True while a cutout can be hit: a board always, a cutout of a `pop` stand only when it has risen. */
+		isUp: ( id ) => ! sunk.has( id ),
 		/** True while a gate or a board is under the floor. */
 		isDown: ( id ) => sunk.has( id ),
 		startOf: ( index = k ) => startOf( stands[ index ] ),
@@ -118,8 +153,29 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 			at = u;
 			if ( done ) {
 
-				if ( k + 1 < stands.length ) { if ( u > s.length + 0.6 ) begin( k + 1 ); } else if ( ! finished && u > s.length + 1.5 ) { finished = true; bus.emit( 'courseFinished', { seconds: t - began } ); }
+				if ( k + 1 < stands.length ) { if ( u > s.length + 0.6 ) begin( k + 1 ); } else if ( ! finished && u > s.length + 1.5 ) { finished = true; bus.emit( 'courseFinished', { seconds: t - began, medal: medalFor( t - began, skips > 0 ) } ); }
 				return;
+
+			}
+
+			if ( pops ) {
+
+				for ( const p of pops.update( t, body.pos.x ) ) {
+
+					sink( p.id, p.to !== 'up' );
+					bus.emit( p.to === 'up' ? 'cutoutRose' : 'cutoutLowered', { index: k, targetId: p.id, armed: pops.schedule().find( ( q ) => q.id === p.id ).armed } );
+					if ( p.to === 'escaped' ) return fail( 'An armed cutout got away. Hit each one within 3.5 s of its rising.' );
+
+				}
+
+			}
+
+			if ( r.shooter && t >= nextShot ) {
+
+				const g = r.shooter, hit = u >= g.from && u <= g.to && body.pos.y + body.eyeHeight > g.cover;
+				nextShot = t + g.every;
+				bus.emit( 'shooterFired', { index: k, post: { x: s.x0 + g.post.u, y: g.post.y, z: g.post.z }, at: { x: body.pos.x, y: body.pos.y + 1.6, z: body.pos.z }, hit } );
+				if ( hit ) return fail( 'The gun hit you: your head was over the bank. Crouch and stay low to the end of the trench.' );
 
 			}
 
@@ -140,7 +196,7 @@ export function createCourse( { bus, stands, colliders, playerId, send } ) {
 		reset() {
 
 			for ( const id of [ ...sunk ] ) sink( id, false );
-			finished = false; began = null; k = 0; done = false;
+			finished = false; began = null; k = 0; done = false; skips = 0; pops = null; felled.clear(); nextShot = Infinity;
 
 		},
 
