@@ -294,6 +294,30 @@ const SCENES = {
 
 	} },
 
+	// The guard runs after the shooter, tires and drags. No picture: speeds and times from the real game.
+	staffRun: { url: '?supermarket', async run( page ) {
+
+		return page.evaluate( () => {
+
+			const g = window.game, m = g.staff.members[ 0 ], s = m.player.mover.state;
+			H.watch( 'staffNoticed', 'playerJailed' ); H.noCrowd();
+			g.start(); g.advance( 3.2 );
+			m.runner.params.runChance = 1; // this time he runs: the chance is tested apart
+			m.player.mover.teleport( { x: - 12, y: 0, z: 10 }, - Math.PI / 2 ); m.brain.state.yaw = - Math.PI / 2;
+			let shots = 0;
+			g.bus.on( 'shotFired', () => shots ++ );
+			// The player keeps 11 m ahead of him along the front aisle, and fired twice.
+			const paces = [];
+			H.place( g.you, - 1, 10, Math.PI / 2 );
+			H.script( () => ( { x: - 30, y: 1.4, z: 30 } ), () => shots < 2 );
+			let last = s.pos.x;
+			for ( let t = 0; t < 16; t += 0.5 ) { g.you.mover.teleport( { x: Math.min( 13.5, s.pos.x + 11 ), y: 0, z: 10 }, Math.PI / 2 ); g.advance( 0.5 ); paces.push( `${ t + 0.5 }s ${ m.pace } ${ ( ( s.pos.x - last ) / 0.5 ).toFixed( 1 ) } m/s breath ${ m.runner.breath.toFixed( 2 ) }` ); last = s.pos.x; }
+			return { paces, winded: H.log.filter( ( e ) => e.type === 'winded' ).map( ( e ) => e.t ), err: window.errorCount };
+
+		} );
+
+	} },
+
 };
 
 const S = SCENES[ scene ];
