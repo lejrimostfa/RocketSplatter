@@ -122,7 +122,8 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - Trailer: a new one once the game has advanced. Do not fix S09 or polish v2 meanwhile.
 - Meshy turn and stop clips for the characters (3 credits per clip per character): offered, not chosen.
 - `bevel.js` and `createAtlasBox` are unused, kept until the user says.
-- `game/mannequin.js` (546 lines), `game/main.js` (680), `levels/staff.js` (248), `levels/products.js` (226) are over 200 lines: a split is to propose.
+- Split on 2026-12-05, behaviour unchanged: `levels/staff.js` (197 lines, with `staffFrame.js`, `staffFlee.js`), `levels/products.js` (148, with `productsStock.js`, `productsMotion.js`), `game/mannequin.js` (274, with `mannequinSkin.js`, `mannequinHits.js`, `mannequinArms.js`, `mannequinRig.js`). The solver left in `mannequin.js` shares ten variables a frame: going lower means rewriting it.
+- `game/main.js` (686 lines) is not split: other sessions edit it often. Proposed order, one small commit each, a headless run after each: the settings panel, the warm-up, the firing, the cover and view parts, the spawns and cell listeners, the bots and bodies of a frame, the placing of the level, then the local input once its state is one object. No test imports `main.js`.
 - `.gitignore` has an uncommitted `.gstack/` line from another session.
 
 ## How to work on it

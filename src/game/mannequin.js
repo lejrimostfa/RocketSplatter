@@ -7,77 +7,30 @@
 // Event bus: none. The owner calls pose() each frame, puts its camera at
 // eyeWorld(), gives hitCapsules() to world.setPlayerShape, and maps paint
 // hits with restFromWorld() before stamping the rest geometry.
+// Split out: the skin (mannequinSkin.js), the hit capsules and paint map
+// (mannequinHits.js), the arms (mannequinArms.js), the bone tree (mannequinRig.js).
 
 import * as THREE from 'three/webgpu';
 import { MOVEMENT_DEFAULTS } from '../sim/movementParams.js';
-import { buildMannequinGeometry, BONES, REST, LEN, ARMS, EYE, CAPSULES, SEGMENTS } from './mannequinGeometry.js';
+import { buildMannequinGeometry, REST, LEN, ARMS, EYE } from './mannequinGeometry.js';
 import { createPoser, vaultEye, O } from './mannequinPose.js';
-import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, damp, closestOnTube, secant } from './mannequinIK.js';
+import { solveTwoBone, floorMid, aimQuaternion, eulerQuat, clamp, wrapAngle, follow, smooth, damp, secant } from './mannequinIK.js';
 import { createFootPlanter } from './mannequinFeet.js';
 import { createMarkerModel, createMarkerHold } from './markerModel.js';
-import { bestElbow, shareTwist, hingeFrames, ELBOW_SEARCH } from './armTwist.js';
-import { OUTSIDE_LAYER } from '../render/layers.js';
+import { skinGeometry, skinBindInverses, skinAnchors, headMesh, gloveFor } from './mannequinSkin.js';
+import { createHitMap } from './mannequinHits.js';
+import { createArmSolver } from './mannequinArms.js';
+import { buildBones, writeBones } from './mannequinRig.js';
 
 const TWIST = 70 * Math.PI / 180;
-// Share of the hand's roll the forearm bone takes (armTwist.js). The wrist keeps the rest.
-const FOREARM_ROLL = 0.5;
-// Each hand on its grip also picks its elbow, but a raised elbow costs:
-// the arm hangs unless the wrist needs it up. On the left LIFT fades out
-// while the hand loads a pod, which keeps the loading arm as measured.
-const LIFT = 6, GRIP_ELBOW = { ...ELBOW_SEARCH }, RIGHT_ELBOW = { ...ELBOW_SEARCH, lift: LIFT };
 const V = ( x = 0, y = 0, z = 0 ) => new THREE.Vector3( x, y, z );
-const FRONT = V( 0, 0, - 1 ), BACK = V( 0, 0, 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
-const ARM_LENS = [ LEN.upperArm, LEN.lowerArm ], LEG_LENS = [ LEN.thigh, LEN.shin ];
+const FRONT = V( 0, 0, - 1 ), X_AXIS = V( 1, 0, 0 ), Y_AXIS = V( 0, 1, 0 );
+const LEG_LENS = [ LEN.thigh, LEN.shin ];
 const sub = ( a, b ) => REST[ a ].clone().sub( REST[ b ] );
 const LEG_AXES = { L: [ sub( 'shinL', 'thighL' ), sub( 'footL', 'shinL' ) ], R: [ sub( 'shinR', 'thighR' ), sub( 'footR', 'shinR' ) ] };
-const EYE_LOCAL = EYE.clone().sub( REST.head ), _eyeBody = new THREE.Vector3();
+const EYE_LOCAL = EYE.clone().sub( REST.head );
 
-// Normal of triangle `face` of an indexed geometry.
-function faceNormal( g, face, out ) {
-
-	const i = g.index.array, p = g.attributes.position, a = V().fromBufferAttribute( p, i[ face * 3 ] ), b = V().fromBufferAttribute( p, i[ face * 3 + 1 ] ), c = V().fromBufferAttribute( p, i[ face * 3 + 2 ] );
-	return out.subVectors( b, a ).cross( c.sub( a ) ).normalize();
-
-}
-
-// The contact points of the tubes (seat, knees, shoulders), found again on a
-// skin. A point of the game's rest pose is taken through the inverse fit of
-// every joint. The joint that lands it nearest to the modelled surface is
-// the one it belongs to, and the point is put on that surface.
-function skinAnchors( skin, anchors ) {
-
-	const out = {}, m = new THREE.Matrix4(), p = V(), hit = {};
-	const inv = skin.fit.map( ( j ) => { const a = j.matrix; return new THREE.Matrix4().set( a[ 0 ], a[ 1 ], a[ 2 ], a[ 3 ], a[ 4 ], a[ 5 ], a[ 6 ], a[ 7 ], a[ 8 ], a[ 9 ], a[ 10 ], a[ 11 ], 0, 0, 0, 1 ).invert(); } );
-	for ( const [ name, at ] of Object.entries( anchors ) ) {
-
-		let best = Infinity, point = null, face = - 1;
-		for ( const k of inv ) { const h = skin.bvh.closestPointToPoint( p.copy( at.point ).applyMatrix4( k ), hit ); if ( h && h.distance < best ) { best = h.distance; point = h.point.clone(); face = h.faceIndex; } }
-		out[ name ] = point ? { ...at, point, normal: faceNormal( skin.geometry, face, V() ) } : at;
-
-	}
-
-	return out;
-
-}
-
-/** The triangles of the skin that the headless body left out, on the body's skeleton. */
-function headMesh( skin, body ) {
-
-	const all = skin.geometry.index.array, kept = new Set(), h = skin.headlessIndex, key = ( a, b, c ) => a + ',' + b + ',' + c;
-	for ( let i = 0; i < h.length; i += 3 ) kept.add( key( h[ i ], h[ i + 1 ], h[ i + 2 ] ) );
-	const rest = [];
-	for ( let i = 0; i < all.length; i += 3 ) if ( ! kept.has( key( all[ i ], all[ i + 1 ], all[ i + 2 ] ) ) ) rest.push( all[ i ], all[ i + 1 ], all[ i + 2 ] );
-	const g = skin.geometry.clone();
-	g.setIndex( new THREE.BufferAttribute( Uint32Array.from( rest ), 1 ) );
-	const m = new THREE.SkinnedMesh( g, body.material );
-	m.name = 'head';
-	m.castShadow = m.receiveShadow = true;
-	m.frustumCulled = false;
-	m.layers.set( OUTSIDE_LAYER );
-	m.bind( body.skeleton, body.bindMatrix );
-	return m;
-
-}
+let bodyCount = 0;
 
 /**
  * @param {{ hideHead?: boolean, markerModel?: ReturnType<typeof createMarkerModel>, params?: object, skin?: object }} [o]
@@ -86,63 +39,15 @@ function headMesh( skin, body ) {
  *   tubes, on the same bones. Each of its joints rides the logical bone it
  *   stands for, with its fit as bind matrix.
  */
-// A glove on the hand bone of side k. skin.glove = { object, d, palm }: the
-// mesh of a left glove and its axes (wrist to fist, out of the palm) in its
-// own frame. The right one is its mirror. The bone's rest frame is the
-// arm's (ARMS: all rest rotations are identity), so the glove's axes are
-// turned onto ARMS[ k ].d and ARMS[ k ].palm.
-function gloveFor( glove, k ) {
-
-	const g = new THREE.Group(), m = glove.object.clone(), x = k === 'L' ? 1 : - 1;
-	m.scale.x *= x;
-	m.traverse( ( o ) => { if ( o.isMesh ) { o.castShadow = o.receiveShadow = true; } } );
-	g.add( m );
-	const d = glove.d.clone(), palm = glove.palm.clone();
-	d.x *= x; palm.x *= x;
-	aimQuaternion( d, palm, ARMS[ k ].d, ARMS[ k ].palm, g.quaternion );
-	if ( glove.offset ) g.position.copy( glove.offset[ k ] );
-	g.name = 'glove' + k;
-	return g;
-
-}
-
-let bodyCount = 0;
-
 export function createMannequin( { hideHead = false, markerModel = createMarkerModel(), params = MOVEMENT_DEFAULTS, skin = null } = {} ) {
 
 	const tubes = buildMannequinGeometry( { hideHead } ), { segments } = tubes;
 	let { geometry, atlasMetres, anchors } = tubes;
-	if ( skin ) {
+	// A skin is drawn in place of the tubes, on the same bones (mannequinSkin.js).
+	if ( skin ) { geometry = skinGeometry( skin, hideHead ); atlasMetres = skin.atlasMetres; }
 
-		// First person: the same surface without the head's triangles. With
-		// gloves, without the hands too. The attributes are shared.
-		geometry = skin.geometry;
-		const index = skin.glove ? ( hideHead ? skin.headlessHandlessIndex : skin.handlessIndex ) : hideHead ? skin.headlessIndex : null;
-		if ( index ) {
-
-			geometry = new THREE.BufferGeometry();
-			for ( const [ k, a ] of Object.entries( skin.geometry.attributes ) ) geometry.setAttribute( k, a );
-			geometry.setIndex( new THREE.BufferAttribute( index, 1 ) );
-			geometry.boundingBox = skin.geometry.boundingBox; geometry.boundingSphere = skin.geometry.boundingSphere;
-
-		}
-		atlasMetres = skin.atlasMetres;
-
-	}
-
-	const root = new THREE.Group(), bones = {}, list = [], P = {}, Q = {}, OFF = {};
-	root.name = 'mannequin';
-	for ( const [ name, parent, rest ] of BONES ) {
-
-		const b = new THREE.Bone();
-		b.name = name;
-		b.position.copy( rest ).sub( parent ? REST[ parent ] : V() );
-		( parent ? bones[ parent ] : root ).add( b );
-		bones[ name ] = b; list.push( b );
-		P[ name ] = V(); Q[ name ] = new THREE.Quaternion(); OFF[ name ] = b.position.clone();
-
-	}
-
+	// The bone tree, and the solver's body space pose of each bone (mannequinRig.js).
+	const { root, bones, list, P, Q, OFF } = buildBones();
 	const mesh = new THREE.SkinnedMesh( geometry, new THREE.MeshStandardNodeMaterial( { color: 0x4d5b6b, roughness: 0.85 } ) );
 	mesh.castShadow = mesh.receiveShadow = true;
 	mesh.frustumCulled = false;
@@ -151,7 +56,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const skeleton = new THREE.Skeleton( list );
 	const restWorld = skeleton.boneInverses.map( ( m ) => m.clone().invert() ), boneIdx = Object.fromEntries( list.map( ( b, i ) => [ b.name, i ] ) );
 	// Bind matrices of the skin: the fit of a joint, then into its bone's rest frame.
-	const skinInv = skin ? skin.fit.map( ( j ) => { const a = j.matrix; return new THREE.Matrix4().set( a[ 0 ], a[ 1 ], a[ 2 ], a[ 3 ], a[ 4 ], a[ 5 ], a[ 6 ], a[ 7 ], a[ 8 ], a[ 9 ], a[ 10 ], a[ 11 ], 0, 0, 0, 1 ).premultiply( skeleton.boneInverses[ boneIdx[ j.bone ] ] ); } ) : null;
+	const skinInv = skin ? skinBindInverses( skin, skeleton.boneInverses, boneIdx ) : null;
 	if ( skin ) mesh.bind( new THREE.Skeleton( skin.fit.map( ( j ) => bones[ j.bone ] ), skinInv ), new THREE.Matrix4() );
 	else mesh.bind( skeleton );
 	// First person: the head left out of the body is drawn on its own, on
@@ -167,21 +72,15 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	const podObject = markerModel.pod?.object;
 	if ( podObject ) { bones.handL.add( podObject ); podObject.position.copy( hold.pod.position ); podObject.quaternion.copy( hold.pod.quaternion ); }
 
-	const caps = CAPSULES.map( ( [ part, bone, a, b, r, surface ] ) => ( { bone, la: a.clone().sub( REST[ bone ] ), lb: b.clone().sub( REST[ bone ] ), cap: { part, bone, a: V(), b: V(), r, surface } } ) );
-	caps.push( { bone: null, la: hold.butt.clone(), lb: markerModel.muzzle.position.clone(), cap: { part: 'marker', a: V(), b: V(), r: 0.045, surface: 'plastic' } } );
-	const hitList = caps.map( ( c ) => c.cap ), bareList = hitList.filter( ( c ) => c.part !== 'marker' ), partSegs = {};
-	for ( const s of SEGMENTS ) ( partSegs[ s.part ] ??= [] ).push( s );
-
 	// Each body breathes and shifts its weight on its own beat.
 	const poser = createPoser( params ), mem = { travelYaw: 0, first: true, dead: 0, travel: 0, t: 0, breath: 0, seed: ( bodyCount ++ ) * 2.4, carry: { x: 0, v: 0 }, eye: { x: 0, v: 0 } };
 	// Standing still, the feet stay on the ground and step when the hips turn (mannequinFeet.js).
 	const planter = createFootPlanter(), feet = { L: { x: 0, y: 0, z: 0, yaw: 0 }, R: { x: 0, y: 0, z: 0, yaw: 0 }, home: { L: [ 0, 0 ], R: [ 0, 0 ] } };
-	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V(), m: new THREE.Matrix4() };
-	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), n: V(), hd: V(), straight: V() };
-	// Loading a pod: where the left hand finds one on the pack (pack frame),
-	// and how far it swings out around the flank on the way to the hopper.
-	const POD_AT = V( - 0.2, 0.02, 0.08 ), SWING = V( - 0.12, 0, - 0.05 ), ld = { pour: V(), pack: V(), q: new THREE.Quaternion() };
-	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null, unarmed: false };
+	const t = { q: new THREE.Quaternion(), q2: new THREE.Quaternion(), v: V(), v2: V() };
+	const tmp = { w: V(), e: V(), pole: V(), d: V(), plant: V(), p: V(), hd: V(), straight: V() };
+	const M = { pos: V(), q: new THREE.Quaternion() }, eye = V(), ho = { offsets: null, unarmed: false }, rig = { root, bones, P, Q, M, marker };
+	// The hit capsules and the paint's map onto the rest body (mannequinHits.js).
+	const { hitCapsules, restFromWorld } = createHitMap( { bones, marker, markerModel, hold, ho, skin, skinInv, restWorld, boneIdx } );
 	let ctx = null, spec = null, wC = 0, ff = 0, yawRel = 0, aimPitch = 0;
 	const reachErr = { L: 0, R: 0 }, armErr = { L: 0, R: 0 };
 
@@ -202,50 +101,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 	}
 
-	// A hand that cannot reach its target brings its shoulder toward it first,
-	// as the shoulder blade does, by up to REACH_MORE. Then the two bone IK.
-	// The arms are the generated body's, 8 cm shorter than the grips were
-	// laid out for: holding at 40 degrees up or down, sighting or leaning,
-	// the left shoulder comes 5 to 9 cm forward.
-	// The hand's rotation Q[ 'hand' + k ] is set before. `free` 0..1 moves the
-	// elbow toward where the forearm lines up with the hand (armTwist.js):
-	// used while the left hand loads a pod, far from its grip. Then the
-	// forearm takes its share of the hand's roll.
-	// The memories of the frame before (elbow chosen, twist of the wrist). The
-	// eye fit solves several times a frame: each pass reads `was`, writes
-	// `now`, and pose() commits once the frame is solved.
-	// The elbow search reads cover through this: body frame to world, then the test.
-	const avoidCtx = { test: null, st: null, yaw: 0 }, avoidPt = V();
-	const avoidElbow = ( e ) => avoidCtx.test( avoidCtx.st.pos, avoidPt.copy( e ).applyAxisAngle( Y_AXIS, avoidCtx.yaw ).add( avoidCtx.st.pos ) );
-	const REACH_MORE = 0.1, mem2 = Object.fromEntries( [ 'L', 'R' ].map( ( k ) => [ k, { was: V(), now: V(), on: false, next: false, twist: null, twistNow: null } ] ) );
-	const commitArms = () => { for ( const m of Object.values( mem2 ) ) { m.was.copy( m.now ); m.on = m.next; m.twist = m.twistNow; } };
-	const arm = ( k, target, free = 0, search = ELBOW_SEARCH ) => {
-
-		const sh = P[ 'upperArm' + k ], short = sh.distanceTo( target ) - ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.999;
-		if ( short > 0 ) sh.add( tmp.p.subVectors( target, sh ).setLength( Math.min( short, REACH_MORE ) ) );
-		vec( 'armPole' + k, tmp.pole ).applyQuaternion( Q.chest );
-		if ( free > 0 ) {
-
-			const len = tmp.pole.length() || 1, m = mem2[ k ];
-			m.next = false;
-			if ( bestElbow( sh, target, ARM_LENS[ 0 ], ARM_LENS[ 1 ], Q[ 'hand' + k ], ARMS[ k ].d, BACK, m.on ? m.was : null, tmp.straight, m.twist, search ) ) {
-
-				m.now.copy( tmp.straight ); m.next = true;
-				// The pole toward that elbow, from the middle of shoulder and wrist.
-				tmp.hd.addVectors( sh, target ).multiplyScalar( 0.5 );
-				tmp.pole.multiplyScalar( 1 / len ).lerp( tmp.straight.sub( tmp.hd ).normalize(), free );
-
-			}
-
-		} else mem2[ k ].next = false;
-
-		chain( sh, P[ 'lowerArm' + k ], P[ 'hand' + k ], ARM_LENS, target,
-			tmp.pole, 0.05, [ ARMS[ k ].d, ARMS[ k ].d ], BACK, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
-		// Rolls from the elbow's hinge, then the forearm's share of the hand's roll.
-		hingeFrames( sh, P[ 'lowerArm' + k ], P[ 'hand' + k ], ARMS[ k ].d, BACK, tmp.pole, Q[ 'upperArm' + k ], Q[ 'lowerArm' + k ] );
-		mem2[ k ].twistNow = shareTwist( Q[ 'lowerArm' + k ], Q[ 'hand' + k ], ARMS[ k ].d, FOREARM_ROLL, mem2[ k ].twist );
-
-	};
+	// The arms: the marker in both hands, a pod loaded, or empty hands that hang (mannequinArms.js).
+	const arms = createArmSolver( { P, Q, t, tmp, hold, M, ho, hideHead, vec, chain } );
 
 	/** FK and IK in body space, pelvis raised by kp, chest pitched by kc. Returns the eye height. */
 	function solve( kp, kc ) {
@@ -279,50 +136,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 
 		}
 
-		if ( ho.unarmed ) return hang();
-		// Marker from the aim, right hand on its grip (the marker follows if out of reach), then the left hand.
-		// offsets.rest keeps a prone marker above the gaze (bodycam.js); the head still looks down.
-		const plant = spec[ O.misc + 1 ];
-		Object.assign( ho, { shoulder: P.upperArmR, chestP: P.chest, chestQ: Q.chest, aimPitch: aimPitch + ( ho.offsets?.rest || 0 ), yawRel, twist, carry: spec[ O.misc ], out: mem.dead, high: hideHead ? 0 : 1, roll: spec[ O.extra + 1 ], eye: _eyeBody.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ) } );
-		const w = hold.grip( 'R', hold.place( M, ho ), P.upperArmR, tmp.w, Q.handR ) && tmp.w; // Q.handR from M.q only: the shift below does not change it
-		arm( 'R', w, 1, RIGHT_ELBOW );
-		M.pos.add( t.v.subVectors( P.handR, w ) );
-		hold.grip( 'L', M, P.upperArmL, tmp.w, Q.handL );
-		if ( plant > 0 ) tmp.w.lerp( hold.plantWrist( ctx.plantPoint, t.v ), plant );
-		// Loading (reloadAnim.js): the left hand leaves the marker for the pack
-		// (at 0), then holds the pod over the hopper (at 1) and tips it.
-		const load = ctx.reload?.reach > 0 ? ctx.reload : null;
-		if ( load ) {
-
-			hold.pourGrip( M, load.tilt, ld.pour, ld.q, P.upperArmL );
-			ld.pack.copy( POD_AT ).applyQuaternion( Q.pack ).add( P.pack ).lerp( ld.pour, load.at );
-			ld.pack.add( t.v.copy( SWING ).applyQuaternion( Q.chest ).multiplyScalar( Math.sin( Math.PI * load.at ) ) );
-			tmp.w.lerp( ld.pack, load.reach );
-
-		}
-
-		if ( plant > 0 ) Q.handL.slerp( hold.plantQ, plant );
-		if ( load ) Q.handL.slerp( t.q.copy( Q.pack ).slerp( ld.q, load.at ), load.reach );
-		GRIP_ELBOW.lift = LIFT * ( 1 - Math.min( 1, ( load?.reach ?? 0 ) * 2.5 ) );
-		arm( 'L', tmp.w, 1, GRIP_ELBOW );
-		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
-
-	}
-
-	// A body with no marker (opts.unarmed: levels/staff.js): each arm hangs from its shoulder, the palm to
-	// the thigh, and swings with the walk, one against the other.
-	function hang() {
-
-		for ( const k of [ 'L', 'R' ] ) {
-
-			const s = k === 'L' ? - 1 : 1, swing = Math.sin( ctx.phase + ( s > 0 ? Math.PI : 0 ) ) * 0.2 * ctx.amp;
-			t.v2.set( s * 0.06, - 1, - 0.06 - swing ).normalize();
-			tmp.w.copy( P[ 'upperArm' + k ] ).addScaledVector( t.v2, ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.97 );
-			aimQuaternion( ARMS[ k ].d, ARMS[ k ].palm, t.v2, t.v.set( - s, 0, 0 ), Q[ 'hand' + k ] );
-			arm( k, tmp.w );
-
-		}
-
+		if ( ho.unarmed ) arms.hang( ctx );
+		else arms.holdMarker( spec, ctx, aimPitch, yawRel, twist, mem.dead );
 		return eye.copy( EYE_LOCAL ).applyQuaternion( Q.head ).add( P.head ).y;
 
 	}
@@ -348,27 +163,6 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		let kc = a.u * dc;
 		if ( Math.abs( a.e ) > 0.004 ) kc += clamp( secant( ( u ) => solve( a.u * dp, kc + u ) - target, Infinity ).u, - 0.5, 0.5 );
 		solve( a.u * dp, kc );
-
-	}
-
-	function writeBones( st, bodyYaw ) {
-
-		root.position.set( st.pos.x, st.pos.y, st.pos.z );
-		yawQ( bodyYaw, root.quaternion );
-		for ( const [ name, parent ] of BONES ) {
-
-			const b = bones[ name ];
-			if ( ! parent ) { b.position.copy( P[ name ] ); b.quaternion.copy( Q[ name ] ); continue; }
-			t.q.copy( Q[ parent ] ).invert();
-			b.position.subVectors( P[ name ], P[ parent ] ).applyQuaternion( t.q );
-			b.quaternion.multiplyQuaternions( t.q, Q[ name ] );
-
-		}
-
-		t.q.copy( Q.handR ).invert();
-		marker.position.subVectors( M.pos, P.handR ).applyQuaternion( t.q );
-		marker.quaternion.multiplyQuaternions( t.q, M.q );
-		root.updateMatrixWorld( true );
 
 	}
 
@@ -399,8 +193,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		yawRel = wrapAngle( aimYaw - bodyYaw );
 		// opts.reachTest (markerClearance.js): an elbow in cover costs the
 		// elbow search, so an arm over a low panel bends round it.
-		Object.assign( avoidCtx, { test: alive && opts.reachTest?.near( st.pos ) ? opts.reachTest : null, st, yaw: bodyYaw } );
-		GRIP_ELBOW.avoid = RIGHT_ELBOW.avoid = avoidCtx.test ? avoidElbow : null;
+		arms.avoid( alive && opts.reachTest?.near( st.pos ) ? opts.reachTest : null, st, bodyYaw );
 
 		// Velocity in the body frame: right = (cos, 0, -sin), forward = (-sin, 0, -cos).
 		const sy = Math.sin( bodyYaw ), cy = Math.cos( bodyYaw ), vx = st.vel?.x ?? 0, vz = st.vel?.z ?? 0;
@@ -454,73 +247,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 		if ( ! outside || first || Math.abs( eyeAt - mem.eye.x ) > 1.2 ) { mem.eye.x = eyeAt; mem.eye.v = 0; }
 		else eyeAt = damp( mem.eye, eyeAt, W.prone > 0.05 || st.posture === 'prone' ? 0.1 : 0.05, dt );
 		fitEye( eyeAt + spec[ O.eye ] + ctx.vaultEye );
-		commitArms();
-		writeBones( st, bodyYaw );
-
-	}
-
-	/** HitCapsule list in world space for the last pose. Same objects every call. */
-	function hitCapsules() {
-
-		for ( const { bone, la, lb, cap } of caps ) {
-
-			const m = bone ? bones[ bone ].matrixWorld : marker.matrixWorld;
-			cap.a.copy( la ).applyMatrix4( m ); cap.b.copy( lb ).applyMatrix4( m );
-
-		}
-
-		return ho.unarmed ? bareList : hitList;
-
-	}
-
-	/**
-	 * Maps a hit on the posed body to the rest geometry. Among the segments of
-	 * that hit part, the one whose surface is nearest to the point (in its own
-	 * bone's rest frame) wins. Returns { point, normal, dir } in rest space,
-	 * the point on the rest surface, or null for 'marker' or an unknown part.
-	 */
-	function restFromWorld( part, worldPoint, worldDir ) {
-
-		if ( skin ) return skinFromWorld( part, worldPoint, worldDir );
-		const cand = partSegs[ part ];
-		if ( ! cand ) return null;
-		const point = V(), normal = V();
-		let best = Infinity, bone = null;
-		for ( const s of cand ) {
-
-			t.m.copy( bones[ s.bone ].matrixWorld ).invert().premultiply( restWorld[ boneIdx[ s.bone ] ] );
-			const d = closestOnTube( s, s.frame, t.v.copy( worldPoint ).applyMatrix4( t.m ), tmp.p, tmp.n );
-			if ( d < best ) { best = d; bone = s.bone; point.copy( tmp.p ); normal.copy( tmp.n ); }
-
-		}
-
-		t.m.copy( bones[ bone ].matrixWorld ).invert().premultiply( restWorld[ boneIdx[ bone ] ] );
-		return { point, normal, dir: worldDir ? V().copy( worldDir ).transformDirection( t.m ) : null };
-
-	}
-
-	// The skin's version: the hit is taken back to the modelled pose through
-	// each joint of the part that was hit, and the joint that lands nearest
-	// to the modelled surface wins. The point is then put on that surface.
-	const partBones = {}, hitTarget = {};
-	for ( const [ part, bone ] of CAPSULES ) ( partBones[ part ] ??= new Set() ).add( bone );
-	function skinFromWorld( part, worldPoint, worldDir ) {
-
-		const set = partBones[ part ];
-		if ( ! set ) return null;
-		let best = Infinity, point = null, face = - 1, joint = - 1;
-		for ( let j = 0; j < skin.fit.length; j ++ ) {
-
-			if ( ! set.has( skin.fit[ j ].bone ) ) continue;
-			t.m.multiplyMatrices( bones[ skin.fit[ j ].bone ].matrixWorld, skinInv[ j ] ).invert();
-			const h = skin.bvh.closestPointToPoint( t.v.copy( worldPoint ).applyMatrix4( t.m ), hitTarget );
-			if ( h && h.distance < best ) { best = h.distance; point = h.point.clone(); face = h.faceIndex; joint = j; }
-
-		}
-
-		if ( ! point ) return null;
-		t.m.multiplyMatrices( bones[ skin.fit[ joint ].bone ].matrixWorld, skinInv[ joint ] ).invert();
-		return { point, normal: faceNormal( skin.geometry, face, V() ), dir: worldDir ? V().copy( worldDir ).transformDirection( t.m ) : null };
+		arms.commit();
+		writeBones( rig, st, bodyYaw );
 
 	}
 
