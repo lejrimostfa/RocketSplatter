@@ -33,6 +33,8 @@ const EVENTS = {
 	roundStarted: { t: 0 },
 	roundEnded: { winner: 'red', reason: 'elimination', t: 60 },
 	civilianScreamed: { civilianId: 'shopper3', point: { x: 2, y: 1.5, z: - 9 }, kind: 'fright', pitch: 1.1 },
+	shelfToppled: { runId: 'shelfS3', byId: 'me', dir: 1, point: { x: 3, y: 1.1, z: 4 }, knockedBy: null },
+	shelfLanded: { runId: 'shelfS3', byId: 'me', point: { x: 4.5, y: 0.3, z: 4 }, under: [] },
 	goodsFell: { point: { x: 4, y: 0.1, z: - 6 }, count: 4, speed: 3.5 },
 };
 
@@ -383,6 +385,27 @@ describe( 'paintballs heard up close', () => {
 		expect( hit( 'fabric', 'b2' ) ).toBe( 'impactBody' );
 		expect( hit( 'visor', 'b2' ) ).toBe( 'impactVisor' );
 		expect( hit( 'fabric', null ) ).toBe( 'impactFabric' );
+
+	} );
+
+} );
+
+describe( 'a run of shelves that goes over', () => {
+
+	const at = ( z ) => ( { x: 0, y: 0.3, z } );
+
+	it( 'groans as it tips and crashes as it lands, the crash far louder than goods that fall, and heard across the shop', () => {
+
+		const land = ( z ) => voiceFor( 'shelfLanded', { runId: 'r', point: at( z ), under: [] }, ctx() );
+		const goods = voiceFor( 'goodsFell', { point: at( - 4 ), count: 6, speed: 7 }, ctx() ), near = land( - 4 ), far = land( - 30 );
+		expect( near.layers.map( ( l ) => l.recipe ) ).toEqual( [ 'crash' ] );
+		expect( near.gain ).toBeGreaterThan( 2 * goods.gain );
+		// 30 m off, at the other end of the shop, it is still as loud as goods falling at 4 m.
+		expect( far.gain ).toBeGreaterThan( goods.gain );
+		const tip = voiceFor( 'shelfToppled', { runId: 'r', point: at( - 4 ), knockedBy: null }, ctx() ), next = voiceFor( 'shelfToppled', { runId: 's', point: at( - 4 ), knockedBy: 'r' }, ctx() );
+		expect( tip.layers.map( ( l ) => l.recipe ) ).toEqual( [ 'creak' ] );
+		expect( next.gain ).toBeLessThan( tip.gain ); // the row goes down as one long noise
+		expect( near.priority ).toBeGreaterThan( tip.priority );
 
 	} );
 

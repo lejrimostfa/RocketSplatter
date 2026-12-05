@@ -15,6 +15,7 @@ export const AUDIO_EVENTS = [
 	'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'coverTouched', 'postureChanged',
 	'markerEvent', 'playerEliminated', 'roundStarting', 'roundStarted', 'roundEnded',
 	'civilianScreamed', // a civilian cries out (levels/life.js)
+	'shelfToppled', 'shelfLanded', // a run of shelves goes over, then strikes the floor (levels/toppleWire.js)
 	'goodsFell', // packs of a shelf struck the floor (levels/runtime/supermarket.js)
 ];
 

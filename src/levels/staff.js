@@ -38,6 +38,7 @@ export const STAFF_DEFAULTS = {
 	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
+	workDeaf: 9, // m: at work on a shelf (levels/toppleJobs.js) he only minds a noise this near
 	waitMax: 40, // s he walks to and waits at a way out of a hide (levels/staffWait.js)
 	stunTime: 3, hitPoints: 1, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter, s before he is worth points again
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near

@@ -134,6 +134,25 @@ describe( 'a shelf pushed over in the supermarket', () => {
 
 	} );
 
+	it( 'puts back what balls knocked off a run that stands, even while a fight goes on at the other end of the shop', () => {
+
+		const { wire, products, life, bus, log, step, me } = setup( { jobs: { restockEvery: 0.05 } } ), r = wire.topples.get( 'shelfS1' ), rng = mulberry32( 2 );
+		me.mover.teleport( { x: 20, y: 0, z: - 33 }, 0 ); // the yard, 40 m from that shelf
+		// Three balls knock packs off its east face.
+		for ( const dz of [ - 2, 0, 2 ] ) products.burst( r.pieces[ 0 ].id, { x: r.x + r.halfX, y: 1.0, z: r.pieces[ 0 ].center.z + dz * 0.5 }, rng, 0xff0000, { x: - 70, y: 0, z: 0 } );
+		const missing = () => r.pieces.flatMap( ( c ) => products.of( c.id ) ).filter( ( p ) => p.state !== 'shelf' ).length, at0 = missing();
+		expect( at0 ).toBeGreaterThan( 4 );
+		// Shots every second in the yard, the whole time: the staff are never on a quiet round.
+		let worker = null;
+		step( 90, ( t ) => { if ( Math.round( t * 30 ) % 30 === 0 ) bus.emit( 'shotFired', { projId: t, shooterId: 'bot1', origin: { x: 20, y: 1.4, z: - 30 }, velocity: { x: 0, y: 0, z: - 80 }, color: 0, t } ); worker ??= life.staff.members.find( ( m ) => m.job?.run === 'shelfS1' && m.busy ); } );
+		expect( worker ).toBeTruthy();
+		expect( r.state ).toBe( 'up' ); // it never fell: there was nothing to lift
+		expect( missing() ).toBe( 0 );
+		expect( log.some( ( e ) => e.n === 'shelfRestocked' && e.runId === 'shelfS1' ) ).toBe( true );
+		expect( log.some( ( e ) => e.n === 'shelfRaised' ) ).toBe( false );
+
+	} );
+
 	it( 'leaves the job when a shooter shows up, and a new round stands everything up', () => {
 
 		const { wire, life, step, me, bus, rules } = setup(), r = wire.topples.get( 'shelfN6' );

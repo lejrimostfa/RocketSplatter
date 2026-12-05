@@ -153,3 +153,14 @@ export function screamVoice( type, p, ctx ) {
 	return finish( type, PRIORITY.slide + 3, [ layer( 'scream', 1, { pitch: clamp( p.pitch ?? 1, 0.7, 1.5 ), hit } ) ], placed( ctx, p.point, hit ? 0.5 : 0.42, 2.5, 0.9, { reverb: 0.55, echo: 0.4 } ) );
 
 }
+
+// A run of shelves goes over. Toppled: the groan of its frame as it tips, where it stands. Landed: the crash,
+// the loudest thing in the shop after a marker, heard from one end to the other and ringing in the hall.
+// A run knocked by its neighbour groans more softly: the row goes down as one long noise, not as seven.
+export function shelfVoice( type, p, ctx ) {
+
+	if ( ! p.point ) return null;
+	if ( type === 'shelfToppled' ) return finish( type, PRIORITY.farImpact, [ layer( 'creak', 1, {} ) ], placed( ctx, p.point, p.knockedBy ? 0.3 : 0.55, 2.5, 0.9, { reverb: 0.4 } ) );
+	return finish( type, PRIORITY.closeImpact, [ layer( 'crash', 1, {} ) ], placed( ctx, p.point, 1.0, 4, 0.7, { reverb: 0.7, echo: 0.6 } ) );
+
+}

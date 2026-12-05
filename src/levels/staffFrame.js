@@ -37,7 +37,7 @@ export function createMemberStep( { P, bus, world, rules, pick, heard } ) {
 		m.stunned = Math.max( 0, m.stunned - dt );
 		// Stopped by a ball: his brain is off. Drawn as a person he flinches back, as a mannequin he ducks.
 		if ( ! stunned ) m.target = live ? pick( m ) : null;
-		const o = stunned ? { input: { ...STILL, yaw: p.aim.yaw, crouch: ! m.look }, events: [] } : m.brain.think( dt, ms, { t: time, sounds: live && ! m.wait ? heard() : [], evidence: [], child: m.target && ! m.wait ? seenAs( m.target ) : null } ); // waiting at a way out: he keeps to it
+		const o = stunned ? { input: { ...STILL, yaw: p.aim.yaw, crouch: ! m.look }, events: [] } : m.brain.think( dt, ms, { t: time, sounds: ! live || m.wait ? [] : m.job ? heard().filter( ( k ) => flat( k.point, ms.pos ) < P.workDeaf ) : heard(), evidence: [], child: m.target && ! m.wait ? seenAs( m.target ) : null } ); // waiting at a way out: he keeps to it. At work on a shelf: only a noise close by takes him off it
 		const s = m.brain.state;
 		if ( ! stunned && m.busy && s.mode === 'check' ) { o.input.moveX = 0; o.input.moveZ = 0; o.input.yaw = m.busy.yaw; s.yaw = m.busy.yaw; }
 		// After somebody (he saw him, or he hurries to a way out of a hide): he may run, and tires.

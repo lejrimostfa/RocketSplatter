@@ -8,7 +8,8 @@
 //             the row follows (the domino is in topple.js)
 //   landed    whoever stood where it lies is on top of it; a staff member there is stopped
 //   drawn     the run's parts turn with it (levels/dress.js pose)
-//   after     the staff stand it up and put the goods back one by one (levels/toppleJobs.js);
+//   after     the staff stand it up and put the goods back one by one (levels/toppleJobs.js). They also put back
+//             what balls knocked off a run that stands: every `scanEvery` seconds such a run becomes a job;
 //             the shoppers keep out of the aisle meanwhile (levels/crowd.js setBlocked)
 // Bus: emits shelfToppled { runId, byId, dir, point, knockedBy }, shelfLanded { runId, byId, point,
 // under }, shelfRaised { runId }, shelfRestocked { runId }, and goodsFell for the crash. Listens to nothing.
@@ -16,7 +17,7 @@
 import { createTopples } from './topple.js';
 import { createToppleJobs } from './toppleJobs.js';
 
-export const WIRE_DEFAULTS = { charge: 4.5, lean: 1.4, memory: 0.35, botEvery: 0.3, botChance: 0.6, botAgain: 20, botPass: 5, botReach: [ 0.2, 0.9 ], behind: 2.6, stun: 3 };
+export const WIRE_DEFAULTS = { charge: 4.5, lean: 1.4, memory: 0.35, botEvery: 0.3, botChance: 0.6, botAgain: 20, botPass: 5, botReach: [ 0.2, 0.9 ], behind: 2.6, stun: 3, scanEvery: 4 };
 
 /**
  * @param {object} o
@@ -28,7 +29,7 @@ export function createToppleWire( { bus, colliders, products, dress = null, bodi
 
 	const P = { ...WIRE_DEFAULTS, ...params }, topples = createTopples( { colliders, params: params.topple } ), jobs = createToppleJobs( { topples, products, params: params.jobs } );
 	const mem = new Map( bodies.map( ( p ) => [ p.id, { fast: 0, fastFor: 0, lean: 0, run: null, think: rng() * P.botEvery, rest: 0 } ] ) );
-	let staff = null, posed = new Set();
+	let staff = null, posed = new Set(), scanIn = 0;
 	const point = ( r ) => ( { x: r.x, y: 1.1, z: r.z } );
 	/** The side of a run a body is on, or 0 when it is not beside one of its long faces. */
 	const beside = ( r, pos ) => ( Math.abs( pos.z - r.z ) < r.halfZ && Math.abs( pos.x - r.x ) > r.halfX ? Math.sign( r.x - pos.x ) : 0 );
@@ -98,6 +99,8 @@ export function createToppleWire( { bus, colliders, products, dress = null, bodi
 
 			}
 
+			// Goods knocked off a run that stands are a job too, once there is staff to do it.
+			if ( staff && live && ( scanIn -= dt ) <= 0 ) { scanIn = P.scanEvery; jobs.scan(); }
 			for ( const e of jobs.update( dt, staff?.members ?? [], live ) ) if ( e.type === 'restocked' ) bus.emit( 'shelfRestocked', { runId: e.run.id } );
 			// Drawn: a run that is not upright turns about the foot of the face it fell to.
 			if ( dress ) for ( const r of topples.runs ) {

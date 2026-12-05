@@ -221,3 +221,37 @@ export function scream( ac, dest, when, p, kit ) {
 	return Math.max( end, burst( ac, kit, dest, when, { type: 'bandpass', freq: 2600 * k, q: 0.8, attack: 0.02, decay: long * 0.25, gain: 0.1 } ) );
 
 }
+
+/** A steel frame that tips: two low tones that slide down, a little rough, over half a second. */
+export function creak( ac, dest, when, p, kit ) {
+
+	const f = jitter( kit, 150, 210 );
+	let end = when;
+	for ( const [ mul, g, d ] of [ [ 1, 0.5, 0.16 ], [ 1.52, 0.3, 0.12 ], [ 2.9, 0.12, 0.07 ] ] ) end = Math.max( end, tone( ac, dest, when, { type: 'sawtooth', freq: f * mul, freqEnd: f * mul * 0.72, sweep: 0.5, attack: 0.04, decay: d, gain: g } ) );
+	return Math.max( end, burst( ac, kit, dest, when + 0.05, { type: 'bandpass', freq: 900, q: 2.5, attack: 0.05, decay: 0.12, gain: 0.25 } ) );
+
+}
+
+/**
+ * A run of shelves on a hard floor: the blow (a low thump and a burst of noise), the steel that rings after it,
+ * and its boards and goods that settle for half a second.
+ */
+export function crash( ac, dest, when, p, kit ) {
+
+	let end = tone( ac, dest, when, { freq: 82, freqEnd: 36, sweep: 0.12, decay: 0.09, gain: 1 } );
+	end = Math.max( end, burst( ac, kit, dest, when, { type: 'lowpass', freq: 900, q: 0.7, attack: 0.002, decay: 0.07, gain: 0.9 } ) );
+	end = Math.max( end, burst( ac, kit, dest, when, { type: 'highpass', freq: 2400, q: 0.7, attack: 0.001, decay: 0.03, gain: 0.5 } ) );
+	end = Math.max( end, modes( ac, dest, when + 0.004, [ [ 212, 0.16, 0.3 ], [ 371, 0.13, 0.26 ], [ 648, 0.1, 0.2 ], [ 1130, 0.07, 0.14 ], [ 1790, 0.05, 0.08 ] ], jitter( kit, 0.92, 1.08 ) ) );
+	let t = when + 0.06;
+	for ( let i = 0; i < 9; i ++ ) {
+
+		const g = ( 1 - i / 10 ) * jitter( kit, 0.4, 0.9 );
+		end = Math.max( end, tone( ac, dest, t, { freq: jitter( kit, 160, 320 ), freqEnd: 120, sweep: 0.03, decay: 0.02, gain: 0.35 * g } ) );
+		end = Math.max( end, burst( ac, kit, dest, t, { type: 'bandpass', freq: jitter( kit, 1400, 4200 ), q: 1.8, decay: jitter( kit, 0.006, 0.016 ), gain: 0.45 * g } ) );
+		t += jitter( kit, 0.03, 0.09 );
+
+	}
+
+	return end;
+
+}
