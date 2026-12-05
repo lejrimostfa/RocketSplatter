@@ -46,6 +46,7 @@ import { BODYCAM, TEMPLE } from './ballSize.js';
 import { createBodycam } from './bodycam.js';
 import { createHud } from './hud.js';
 import { createCamOsd } from './camOsd.js';
+import { createCamFx } from './camFx.js';
 import { createPauseMenu } from './pauseMenu.js';
 import { createAutoWipe } from './autoWipe.js';
 import { createInput } from './input.js';
@@ -195,6 +196,8 @@ export async function play( mode, prepared ) {
 	// The camera's data, top right (camOsd.js): REC, the clock, the time played, the scores, the frames a second,
 	// and the body when it is hit. It listens to the bus only.
 	const camOsd = createCamOsd( { bus, parent: hud.root, canvas: renderer.domElement, localId: you.id, mine: [ you.id, you.side ], names } );
+	// The interface as a camera's screen shows it: pixels, a colour fringe, a glitch now and then (camFx.js).
+	const camFx = createCamFx( { bus, localId: you.id } );
 	// Some windows refuse to capture the mouse. The game then plays with a free one, and says so.
 	const input = createInput( { element: renderer.domElement, onFreeMouse: ( on ) => {
 
@@ -590,6 +593,7 @@ export async function play( mode, prepared ) {
 	if ( daylight.photo || ! outdoor ) sunHeight.disable(); // the picture of the sky fixes it; indoor rooms have their own sun
 	fCam.add( settings, 'dot' ).name( 'aim dot always' );
 	fCam.add( camOsd.settings, 'on' ).name( 'camera data (REC, clock)' ).onChange( camOsd.refresh );
+	fCam.add( camFx.settings, 'amount', 0, 1.5, 0.01 ).name( 'interface glitch (0: none)' ).onChange( camFx.apply );
 	fCam.add( settings, 'stats' );
 	const fBall = gui.addFolder( 'Paintball (calibration)' );
 	fBall.add( marks.settings, 'size', 0.6, 2.5, 0.05 ).name( 'splash size (1 is real)' );
@@ -665,7 +669,7 @@ export async function play( mode, prepared ) {
 	renderer.setAnimationLoop( () => { const dt = Math.min( clock.getDelta(), 0.05 ); if ( stepped || paused ) { run.paused?.( camera ); post.render( 0 ); } else frame( dt ); } );
 
 	window.game = {
-		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, camOsd, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
+		bots, life, staff: life.staff, crowd: life.crowd, splat: null, range: null, templeView: null, ...exposed, bus, world, wind, clouds, ripples, air, rules, balls, ballistics, painter, marks, players, you, input, props, firs, outer, understory, post, visor, bodycam, camOsd, camFx, daylight, camera, renderer, scene, colliders, settings, mode, level, setRivals, skin,
 		start() { started = true; hud.setStarted( true ); pauseMenu.enable(); newRound(); },
 		pauseMenu,
 		demo() { demo = createDemo( { colliders } ); },
