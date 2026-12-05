@@ -21,6 +21,7 @@ import { drawBodyChart } from './bodyChartDraw.js';
 import { PART } from './hud.js';
 
 const SIZE = 118; // CSS px of the body's drawing
+const SHOWN_SIZE = `min(${ SIZE }px,11vh)`; // on screen it follows the picture's height, so it ends above the elimination banner
 const SHOWN = 3000; // ms the body stays after a hit in the elements mode
 const HIT_SHOWN = 6000; // ms it stays after a hit that scored on the local player
 const YELLOW = '#ffe36a';
@@ -33,7 +34,7 @@ export function createCamOsd( { bus, parent, canvas, localId, mine = [ localId ]
 	const root = document.createElement( 'div' );
 	root.className = 'camosd';
 	root.style.cssText = 'position:absolute;right:7%;top:6%;white-space:pre;text-align:left;font:700 clamp(13px,2.4vh,26px)/1.25 "DIN Condensed","Bahnschrift Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:rgba(240,240,235,.84);text-shadow:0 0 3px rgba(0,0,0,.9),0 1px 4px rgba(0,0,0,.8)';
-	root.innerHTML = `<i style="position:absolute;right:100%;top:.2em;width:.62em;height:.62em;margin-right:.45em;border-radius:50%"></i><div></div><div></div><div class="scores" style="text-transform:uppercase"></div><div style="opacity:.7"></div><div class="hurt" style="display:none;width:${ SIZE }px;margin:.5em 0 0 auto;text-align:center"><canvas style="display:block;width:${ SIZE }px;height:${ SIZE }px"></canvas><div style="font-size:.8em"></div></div>`;
+	root.innerHTML = `<i style="position:absolute;right:100%;top:.2em;width:.62em;height:.62em;margin-right:.45em;border-radius:50%"></i><div></div><div></div><div class="scores" style="text-transform:uppercase"></div><div style="opacity:.7"></div><div class="hurt" style="display:none;width:${ SHOWN_SIZE };margin:.5em 0 0 auto;text-align:center"><canvas style="display:block;width:${ SHOWN_SIZE };height:${ SHOWN_SIZE }"></canvas><div style="font-size:.8em"></div></div>`;
 	// First in the HUD: the start screen and the banner draw over it.
 	parent.insertBefore( root, parent.firstChild );
 	const [ dot, first, data, scoresEl, cam, hurt ] = root.children;
