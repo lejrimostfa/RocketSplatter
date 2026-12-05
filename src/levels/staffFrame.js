@@ -1,10 +1,10 @@
 // One staff member's frame (levels/staff.js): his stun, his brain, his pace, his body and his events.
 // A ball that broke on him stops him for `stunTime`: his brain is off, he sees, hears and catches nobody.
 // Drawn as a person he flinches (the Meshy clip of his body, game/villager.js), as a mannequin he ducks.
-// After somebody he may run, and tires (levels/staffRun.js). A catch sends the caught player to the cell.
+// After somebody he may run, and tires (levels/staffRun.js).
 // At work on a job (`busy`: levels/toppleJobs.js) he stands and faces it while his brain is calm; it still sees and hears.
 // Event bus: emits adultAwareness { adultId, level } and staffNoticed { staffId, name, targetId, type, ... }
-// (every event of his brain, and 'winded'). Listens to nothing.
+// (every event of his brain, and 'winded'). Listens to nothing. What a catch does is the caller's (`caught`, levels/staff.js).
 
 import { trailHips } from '../game/aimModel.js';
 import { awarenessOf } from '../game/awareness.js';
@@ -25,9 +25,10 @@ export function tellLevel( bus, m, l ) {
  * @param {object} o.P  the staff params (levels/staff.js STAFF_DEFAULTS merged)
  * @param {( m ) => object|null} o.pick  the target he follows this frame (levels/staff.js)
  * @param {() => object[]} o.heard  the sounds of this frame (read at each call: a reset clears them)
+ * @param {( m, childId: string ) => void} o.caught  he caught that player
  * @returns {( m, dt: number, time: number, live: boolean ) => void}
  */
-export function createMemberStep( { P, bus, world, rules, pick, heard } ) {
+export function createMemberStep( { P, bus, world, pick, heard, caught } ) {
 
 	return function step( m, dt, time, live ) {
 
@@ -65,8 +66,8 @@ export function createMemberStep( { P, bus, world, rules, pick, heard } ) {
 
 		for ( const e of o.events ?? [] ) {
 
-			bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: m.target?.id ?? null, ...e } );
-			if ( e.type === 'caught' && e.childId ) rules.jail( e.childId, P.cellTime, m.id );
+			bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, jails: m.jails, targetId: m.target?.id ?? null, ...e } );
+			if ( e.type === 'caught' && e.childId ) caught( m, e.childId );
 
 		}
 

@@ -19,7 +19,7 @@ useSite( 'supermarket' );
 const colliders = buildColliders( 'supermarket' );
 const STILL = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, prone: false, lean: 0, slide: false, vault: false };
 
-function setup( params = {} ) {
+function setup( params = {}, pickCrew = ( z ) => z.filter( ( c ) => c.id === 'security' ) ) {
 
 	const bus = createBus(), world = createWorld( { groundAt, colliders } );
 	world.nav = siteNav( world );
@@ -39,7 +39,7 @@ function setup( params = {} ) {
 	const shooter = body( 'shooter', { x: - 6, z: 10 } ), quiet = body( 'quiet', { x: 6, z: 10 } );
 	const players = [ shooter, quiet ];
 	for ( const p of players ) rules.addPlayer( { id: p.id, team: p.id } );
-	const crew = siteZones().staff.filter( ( c ) => c.id === 'security' );
+	const crew = pickCrew( siteZones().staff );
 	const staff = createStaff( { bus, world, rules, players, crew, rng: mulberry32( 3 ), params, makeBody: ( o ) => body( o.id, o.spawn ) } );
 	rules.startRound(); rules.update( 5 );
 	const log = [];
@@ -77,6 +77,23 @@ describe( 'staff', () => {
 		expect( jailed[ 0 ] ).toMatchObject( { playerId: 'shooter', byId: 'security' } );
 		expect( log.some( ( e ) => e.n === 'staffNoticed' && e.type === 'sawChild' && e.targetId === 'shooter' ) ).toBe( true );
 		expect( jailed.some( ( e ) => e.playerId === quiet.id ) ).toBe( false );
+
+	} );
+
+	it( 'a worker does not send to the cell: he shouts, shoves the shooter off and calls the guard', () => {
+
+		// The clerk starts two metres from the shooter; the guard is on his round at the front.
+		const { rules, staff, shooter, log, fire, step } = setup( {}, ( z ) => [ { ...z.find( ( c ) => c.id === 'clerk' ), spawn: { x: - 6, z: 12, yaw: 0 } }, z.find( ( c ) => c.id === 'security' ) ] );
+		const clerk = staff.members.find( ( m ) => m.id === 'clerk' );
+		expect( clerk.jails ).toBe( false );
+		let fired = 0, pushed = 0;
+		step( 12, ( t ) => { if ( t > fired && ! rules.isJailed( shooter.id ) ) { fire( shooter ); fired = t + 0.5; } pushed = Math.max( pushed, Math.hypot( shooter.mover.state.vel.x, shooter.mover.state.vel.z ) ); } );
+		const scolded = log.filter( ( e ) => e.type === 'scolded' );
+		expect( scolded.length ).toBeGreaterThanOrEqual( 1 );
+		expect( scolded[ 0 ] ).toMatchObject( { staffId: 'clerk', targetId: 'shooter' } );
+		expect( pushed ).toBeGreaterThan( 3 );
+		expect( log.some( ( e ) => e.type === 'called' && e.staffId === 'security' && e.byId === 'clerk' && e.targetId === 'shooter' ) ).toBe( true );
+		expect( log.some( ( e ) => e.n === 'playerJailed' && e.byId === 'clerk' ) ).toBe( false );
 
 	} );
 

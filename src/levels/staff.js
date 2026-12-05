@@ -10,8 +10,10 @@
 //   nearest   otherwise the nearest wanted one; his eyes still decide
 //             whether he sees him (the gauge, the cone, the walls)
 // He hears every shot and every ball that breaks. A ball on him fills his
-// gauge for the shooter at once. A catch sends the caught player to the
-// cell (rules.jail: sim/rulesPoints.js).
+// gauge for the shooter at once. A catch by a guard sends the caught player
+// to the cell (rules.jail: sim/rulesPoints.js). A member with `jails: false`
+// in the crew (a shop worker) cannot: he shouts at him, shoves him `shove`
+// m/s away and calls the guards, who come for him from where they stand.
 // He is a target too. A ball that breaks on him stops him for `stunTime`:
 // he sees, hears and catches nobody, and flinches (levels/staffFrame.js: one member's frame). The shooter scores
 // `hitPoints`, at most once per `hitPointEvery` seconds per member, and every
@@ -24,7 +26,8 @@
 // Bus: listens to shotFired and paintballImpact. Emits adultAwareness
 // { adultId, level } (the "?" and "!" over a head, game/awareness.js),
 // staffHit { staffId, name, shooterId, bodyPart, seconds, points } and
-// staffNoticed { staffId, name, type, targetId, ... } for every event of a brain.
+// staffNoticed { staffId, name, type, targetId, ... } for every event of a brain,
+// 'scolded' (a worker shoved him off) and 'called' (a guard is sent for him, from a worker).
 
 import { createWarden } from '../ai/warden.js';
 import { createAwarenessMark } from '../game/awareness.js';
@@ -38,6 +41,7 @@ export const STAFF_DEFAULTS = {
 	watchAll: false, // true: everybody is watched, shot or not (the training course's guard)
 	shotLoud: 22, breakLoud: 9, // m a shot and a breaking ball carry (ai/adultSenses.js)
 	cellTime: 8, // s in the cell for a catch
+	shove: 4.5, // m/s a worker who catches a shooter pushes him off with
 	workDeaf: 9, // m: at work on a shelf (levels/toppleJobs.js) he only minds a noise this near
 	waitMax: 40, // s he walks to and waits at a way out of a hide (levels/staffWait.js)
 	stunTime: 3, hitPoints: 1, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter, s before he is worth points again
@@ -74,7 +78,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		const brain = createWarden( { id: c.id, world, route: c.route, params: P.brain, nav: world.nav?.graph ?? null, rng } );
 		const mark = scene ? createAwarenessMark( { bus, adultId: c.id, parent: look ? look.root : player.mannequin.root } ) : null;
 		if ( look ) look.root.rotation.order = 'YXZ'; // the flinch pitches him about his own side axis
-		return { id: c.id, name: c.name, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity, wait: null, waited: null, job: null, busy: null, runner: createRunner( { rng, params: P.run } ), pace: 'plain', chasing: false };
+		return { id: c.id, name: c.name, jails: c.jails !== false, player, look, brain, mark, level: 'unaware', target: null, stunned: 0, scoredAt: - Infinity, wait: null, waited: null, job: null, busy: null, runner: createRunner( { rng, params: P.run } ), pace: 'plain', chasing: false };
 
 	} );
 	const byId = new Map( members.map( ( m ) => [ m.id, m ] ) );
@@ -105,7 +109,20 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 	}
 
 	const tell = ( m, l ) => tellLevel( bus, m, l );
-	const step = createMemberStep( { P, bus, world, rules, pick, heard: () => sounds } ); // read live: reset() may swap the list mid-frame
+	// A catch: a guard takes him to the cell. A worker shouts at him, shoves him off and calls the guards.
+	function caught( m, id ) {
+
+		if ( m.jails ) return rules.jail( id, P.cellTime, m.id );
+		const p = players.find( ( q ) => q.id === id );
+		if ( ! p ) return;
+		const a = m.player.mover.state.pos, b = p.mover.state.pos, d = flat( a, b ) || 1;
+		p.mover.push( { x: ( b.x - a.x ) / d * P.shove, z: ( b.z - a.z ) / d * P.shove } );
+		bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: id, type: 'scolded' } );
+		api.call( id, m );
+
+	}
+
+	const step = createMemberStep( { P, bus, world, pick, heard: () => sounds, caught } ); // read live: reset() may swap the list mid-frame
 
 	const offs = [
 		bus.on( 'shotFired', ( e ) => { lastShot.set( e.shooterId, time ); sounds.push( { kind: 'shot', point: e.origin, loudness: P.shotLoud } ); } ),
@@ -181,6 +198,28 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 				if ( s.mode === 'alert' || s.mode === 'scold' ) continue;
 				Object.assign( s, { mode: 'search', since: time, point: at, lastSeen: at, look: null, notice: Math.max( s.notice, 0.6 ) } );
 				bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: p.id, type: 'alarm' } );
+
+			}
+
+		},
+
+		/**
+		 * A worker calls the guards for `id`: each guard not already after somebody takes him as his target
+		 * and searches from where he stands. by: the worker.
+		 */
+		call( id, by ) {
+
+			const p = players.find( ( q ) => q.id === id );
+			if ( ! p || ! inFight( p ) ) return;
+			lastShot.set( p.id, time );
+			const at = { x: p.mover.state.pos.x, y: p.mover.state.pos.y, z: p.mover.state.pos.z };
+			for ( const m of members ) {
+
+				const s = m.brain.state;
+				if ( ! m.jails || s.mode === 'alert' || s.mode === 'scold' ) continue;
+				m.target = p;
+				Object.assign( s, { mode: 'search', since: time, point: at, lastSeen: at, look: null, notice: Math.max( s.notice, 0.6 ) } );
+				bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: p.id, type: 'called', byId: by.id, byName: by.name } );
 
 			}
 

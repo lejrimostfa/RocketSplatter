@@ -139,8 +139,9 @@ const stop = ( x, z, wait, face ) => ( { x, z, wait, face } );
 const E = - Math.PI / 2, W = Math.PI / 2, S = Math.PI, N = 0;
 const CREW = [
 	{ id: 'security', name: 'The security guard', model: 'policeman', height: 1.80, route: [ stop( - 12, 10, 3, N ), stop( 12, 10, 3, N ), stop( 12, 16, 2, W ), stop( - 12, 16, 2, E ) ] },
-	{ id: 'manager', name: 'The floor manager', model: 'mayor', height: 1.76, route: [ stop( - 14, - 2, 3, E ), stop( 10.4, - 2, 3, W ), stop( 10.4, - 15, 2, W ), stop( - 14, - 15, 2, E ) ] },
-	{ id: 'clerk', name: 'The clerk', model: 'clerk', height: 1.74, route: [ stop( - 5, - 14, 4, S ), stop( 6, - 15, 3, S ), stop( 14.5, - 8, 3, S ), stop( 14.5, 8, 3, N ) ] },
+	// Only the guard takes a shooter to the cell. The manager and the clerk shout at him, push him off and call the guard (levels/staff.js).
+	{ id: 'manager', name: 'The floor manager', model: 'mayor', height: 1.76, jails: false, route: [ stop( - 14, - 2, 3, E ), stop( 10.4, - 2, 3, W ), stop( 10.4, - 15, 2, W ), stop( - 14, - 15, 2, E ) ] },
+	{ id: 'clerk', name: 'The clerk', model: 'clerk', height: 1.74, jails: false, route: [ stop( - 5, - 14, 4, S ), stop( 6, - 15, 3, S ), stop( 14.5, - 8, 3, S ), stop( 14.5, 8, 3, N ) ] },
 ].map( ( c ) => ( { ...c, spawn: { x: c.route[ 0 ].x, z: c.route[ 0 ].z, yaw: c.route[ 0 ].face } } ) );
 
 // Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
