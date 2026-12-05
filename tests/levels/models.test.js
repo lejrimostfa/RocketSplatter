@@ -20,7 +20,69 @@ function glb( name ) {
 
 }
 
+// The triangles of a GLB's first mesh, read from its binary chunk: [ [ ax, ay, az ], [ b... ], [ c... ] ].
+function triangles( name ) {
+
+	const b = readFileSync( new URL( `../../public/props/${ name }.glb`, import.meta.url ) ), jl = b.readUInt32LE( 12 ), j = JSON.parse( b.subarray( 20, 20 + jl ).toString() ), bin = b.subarray( 20 + jl + 8 );
+	const view = ( acc ) => { const a = j.accessors[ acc ], v = j.bufferViews[ a.bufferView ]; return { a, at: ( v.byteOffset ?? 0 ) + ( a.byteOffset ?? 0 ) }; };
+	const prim = j.meshes[ 0 ].primitives[ 0 ], P = view( prim.attributes.POSITION ), I = view( prim.indices ), out = [];
+	const pos = ( i ) => [ 0, 1, 2 ].map( ( k ) => bin.readFloatLE( P.at + ( i * 3 + k ) * 4 ) ), idx = ( i ) => ( I.a.componentType === 5125 ? bin.readUInt32LE( I.at + i * 4 ) : bin.readUInt16LE( I.at + i * 2 ) );
+	for ( let i = 0; i < I.a.count; i += 3 ) out.push( [ pos( idx( i ) ), pos( idx( i + 1 ) ), pos( idx( i + 2 ) ) ] );
+	return out;
+
+}
+
+// The first surface a ray from far outside meets, along -dir toward the model: its normal must look back at the eye.
+// Three.js draws one side of a face: a face wound the wrong way is a hole.
+function seenFrom( tris, from, dir ) {
+
+	let best = null;
+	for ( const [ a, b, c ] of tris ) {
+
+		const e1 = [ 0, 1, 2 ].map( ( k ) => b[ k ] - a[ k ] ), e2 = [ 0, 1, 2 ].map( ( k ) => c[ k ] - a[ k ] );
+		const h = [ dir[ 1 ] * e2[ 2 ] - dir[ 2 ] * e2[ 1 ], dir[ 2 ] * e2[ 0 ] - dir[ 0 ] * e2[ 2 ], dir[ 0 ] * e2[ 1 ] - dir[ 1 ] * e2[ 0 ] ], det = e1[ 0 ] * h[ 0 ] + e1[ 1 ] * h[ 1 ] + e1[ 2 ] * h[ 2 ];
+		if ( Math.abs( det ) < 1e-10 ) continue;
+		const s = [ 0, 1, 2 ].map( ( k ) => from[ k ] - a[ k ] ), u = ( s[ 0 ] * h[ 0 ] + s[ 1 ] * h[ 1 ] + s[ 2 ] * h[ 2 ] ) / det;
+		if ( u < 0 || u > 1 ) continue;
+		const q = [ s[ 1 ] * e1[ 2 ] - s[ 2 ] * e1[ 1 ], s[ 2 ] * e1[ 0 ] - s[ 0 ] * e1[ 2 ], s[ 0 ] * e1[ 1 ] - s[ 1 ] * e1[ 0 ] ], v = ( dir[ 0 ] * q[ 0 ] + dir[ 1 ] * q[ 1 ] + dir[ 2 ] * q[ 2 ] ) / det;
+		if ( v < 0 || u + v > 1 ) continue;
+		const t = ( e2[ 0 ] * q[ 0 ] + e2[ 1 ] * q[ 1 ] + e2[ 2 ] * q[ 2 ] ) / det;
+		if ( t > 1e-6 && ( ! best || t < best.t ) ) best = { t, facing: det }; // det > 0: the face looks back along the ray
+	}
+
+	return best;
+
+}
+
 describe( 'outdoor models', () => {
+
+	it( 'have no hole: from above, from each side and from each end, the first face met looks at the eye', () => {
+
+		for ( const name of [ 'car', 'truck', 'container' ] ) {
+
+			const tris = triangles( name ), g = glb( name ), holes = [];
+			const cx = ( g.min[ 0 ] + g.max[ 0 ] ) / 2, cz = ( g.min[ 2 ] + g.max[ 2 ] ) / 2;
+			// A grid of rays down from above, and across from the four sides, a little inside the bounds.
+			for ( let u = 0.06; u < 1; u += 0.04 ) for ( let v = 0.1; v < 1; v += 0.1 ) {
+
+				const x = g.min[ 0 ] + ( g.max[ 0 ] - g.min[ 0 ] ) * v, z = g.min[ 2 ] + ( g.max[ 2 ] - g.min[ 2 ] ) * u, y = g.min[ 1 ] + ( g.max[ 1 ] - g.min[ 1 ] ) * v;
+				for ( const [ label, from, dir ] of [ [ `top ${ x.toFixed( 2 ) },${ z.toFixed( 2 ) }`, [ x, 20, z ], [ 0, - 1, 0 ] ], [ `east ${ y.toFixed( 2 ) },${ z.toFixed( 2 ) }`, [ 20, y, z ], [ - 1, 0, 0 ] ], [ `west ${ y.toFixed( 2 ) },${ z.toFixed( 2 ) }`, [ - 20, y, z ], [ 1, 0, 0 ] ],
+					[ `front ${ x.toFixed( 2 ) },${ y.toFixed( 2 ) }`, [ x, y, 20 ], [ 0, 0, - 1 ] ], [ `back ${ x.toFixed( 2 ) },${ y.toFixed( 2 ) }`, [ x, y, - 20 ], [ 0, 0, 1 ] ] ] ) {
+
+					const h = seenFrom( tris, from, dir );
+					if ( h && h.facing <= 0 ) holes.push( label );
+
+				}
+
+			}
+
+			void cx; void cz;
+			expect( holes, `${ name }: ${ holes.slice( 0, 6 ).join( ' | ' ) }` ).toEqual( [] );
+
+		}
+
+	} );
+
 
 	it( 'each file is one indexed mesh with positions, normals, a paint atlas and vertex colours, and is small', () => {
 

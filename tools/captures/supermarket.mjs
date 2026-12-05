@@ -416,6 +416,9 @@ const SCENES = {
 		await view( [ 17, 2.2, - 25.5 ], [ 7, 1.8, - 32.5 ] ); await shot( '78-yard-truck.jpg' );
 		await view( [ - 2.5, 2.0, - 26 ], [ - 8, 1.3, - 30 ] ); await shot( '79-yard-containers-back-wall.jpg' );
 		await view( [ 9, 2.2, 33 ], [ - 1, 2.6, 22 ] ); await shot( '80-facade-front.jpg' );
+		// A car from the front, low: its bonnet and nose, where faces wound the wrong way once left a hole.
+		const c = await page.evaluate( () => window.S.car.center );
+		await view( [ c.x + 1.3, 1.25, c.z + ( c.z < 30 ? 4.3 : - 4.3 ) ], [ c.x, 0.9, c.z ] ); await shot( '85-car-from-the-front.jpg' );
 		return { ...a, err: await page.evaluate( () => window.errorCount ) };
 
 	} },

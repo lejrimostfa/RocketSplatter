@@ -131,6 +131,9 @@ def car():
         a, c = S[i], S[i + 1]
         za, zc, zm = a[0], c[0], (a[0] + c[0]) / 2
         ra, rc = ring(a), ring(c)
+        # A point inside this slice of the body: half way up it. One height for the whole car was above the nose and
+        # the tail, whose top faces were then wound downward: a hole in the bonnet seen from the front.
+        inside = (a[1] + a[3] + c[1] + c[3]) / 4
         cabin = a[3] > 1.3 and c[3] > 1.3
         slope = (a[3] > 1.3) != (c[3] > 1.3)
         pillar = any(p0 - 1e-6 <= za and zc <= p1 + 1e-6 for p0, p1 in PILLARS)
@@ -138,9 +141,9 @@ def car():
         cols = [DARK if arch else BODY, BODY, GLASS if cabin and not pillar else BODY, GLASS if slope else BODY, GLASS if cabin and not pillar else BODY, BODY, DARK if arch else BODY, DARK]
         for k in range(8):
             p0, p1, q0, q1 = ra[k], ra[(k + 1) % 8], rc[k], rc[(k + 1) % 8]
-            b.face([(p0[0], p0[1], za), (p1[0], p1[1], za), (q1[0], q1[1], zc), (q0[0], q0[1], zc)], cols[k], away=(0, 0.95, zm))
-    b.face([(x, y, S[0][0]) for x, y in ring(S[0])], BODY, away=(0, 0.95, 0))
-    b.face([(x, y, S[-1][0]) for x, y in reversed(ring(S[-1]))], BODY, away=(0, 0.95, 0))
+            b.face([(p0[0], p0[1], za), (p1[0], p1[1], za), (q1[0], q1[1], zc), (q0[0], q0[1], zc)], cols[k], away=(0, inside, zm))
+    b.face([(x, y, S[0][0]) for x, y in ring(S[0])], BODY, away=(0, (S[0][1] + S[0][3]) / 2, 0))
+    b.face([(x, y, S[-1][0]) for x, y in reversed(ring(S[-1]))], BODY, away=(0, (S[-1][1] + S[-1][3]) / 2, 0))
     for s, z in ((1, 2.09), (-1, -2.09)):  # bumpers, plates, lights
         b.box(0, 0.64, z, 1.5, 0.2, 0.1, DARK)
         b.box(0, 0.7, z + s * 0.045, 0.46, 0.11, 0.02, WHITE)
