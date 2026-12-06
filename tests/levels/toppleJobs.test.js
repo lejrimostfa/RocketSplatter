@@ -1,5 +1,5 @@
 // A shelf pushed over in the supermarket, end to end (src/levels/toppleWire.js, toppleJobs.js), on the
-// real world, nav, staff and crowd: the goods are thrown, the row goes like dominoes, the shoppers
+// real world, nav, staff and crowd: the goods are thrown, the run rests on the next one, the shoppers
 // keep out of the aisles, the staff walk over, stand each run up and put every pack back.
 import { describe, it, expect, afterAll, vi } from 'vitest';
 import { createBus } from '../../src/core/bus.js';
@@ -62,21 +62,21 @@ describe( 'a shelf pushed over in the supermarket', () => {
 
 	} );
 
-	it( 'throws its goods the way it falls, knocks the rest of the row, wakes the staff and empties the aisles of shoppers', () => {
+	it( 'throws its goods the way it falls, rests on the next run, wakes the staff and empties the aisles of shoppers', () => {
 
 		const { wire, products, life, log, step } = setup(), r = wire.topples.get( 'shelfN4' );
 		const had = r.pieces.flatMap( ( c ) => products.of( c.id ) ).length;
 		expect( had ).toBeGreaterThan( 250 );
 		wire.topples.push( 'shelfN4', 1, 'you' );
 		step( 6 );
-		expect( log.filter( ( e ) => e.n === 'shelfToppled' ).map( ( e ) => e.runId ) ).toEqual( [ 'shelfN4', 'shelfN5', 'shelfN6' ] );
-		expect( log.filter( ( e ) => e.n === 'shelfLanded' ) ).toHaveLength( 3 );
+		expect( log.filter( ( e ) => e.n === 'shelfToppled' ).map( ( e ) => e.runId ) ).toEqual( [ 'shelfN4' ] );
+		expect( log.filter( ( e ) => e.n === 'shelfLanded' ) ).toHaveLength( 1 );
 		const off = r.pieces.flatMap( ( c ) => products.of( c.id ) );
 		expect( off.every( ( p ) => p.state !== 'shelf' ) ).toBe( true );
 		// Thrown east, the way it fell, the high ones farthest: most lie east of where the run stood, none west of it.
 		expect( off.filter( ( p ) => p.x > r.x ).length / off.length ).toBeGreaterThan( 0.7 );
 		expect( off.every( ( p ) => p.x > r.x - 0.7 ) ).toBe( true );
-		expect( Math.max( ...off.map( ( p ) => p.x ) ) ).toBeGreaterThan( r.x + 2.5 );
+		expect( Math.max( ...off.map( ( p ) => p.x ) ) ).toBeGreaterThan( r.x + 1.5 );
 		// The staff heard it: none is on a quiet round. The pusher is wanted.
 		expect( life.staff.members.some( ( m ) => m.brain.state.mode !== 'patrol' || m.job ) ).toBe( true );
 		// No shopper stands where a run lies, and none is walking to a node there.
@@ -124,13 +124,16 @@ describe( 'a shelf pushed over in the supermarket', () => {
 		expect( log.filter( ( e ) => e.n === 'shelfToppled' ) ).toHaveLength( 0 );
 		// The player steps into the aisle east of it: the bot sends the run over onto him, within a few tries.
 		me.mover.teleport( { x: r.x + r.halfX + 1.1, y: 0, z: r.z - 1 }, 0 );
-		let onTop = null; // his height a moment after it lands: later the staff stand the run up and he is on the floor again
-		step( 30, () => { if ( onTop === null && log.some( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' ) ) onTop = me.mover.state.pos.y; } );
+		let under = null; // where he is a moment after it lands: later the staff stand the run up and he gets up
+		step( 30, () => { if ( under === null && log.some( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' ) ) under = { x: me.mover.state.pos.x, y: me.mover.state.pos.y, posture: me.mover.state.posture }; } );
 		expect( log.find( ( e ) => e.n === 'shelfToppled' ) ).toMatchObject( { runId: 'shelfS2', byId: 'bot1', dir: 1 } );
-		// He was where it fell: he is on top of it, not inside it.
-		const landed = log.find( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' );
+		// He was where it fell: it rests on the next run over him, and he lies on the floor in the room along that run's face.
+		const landed = log.find( ( e ) => e.n === 'shelfLanded' && e.runId === 'shelfS2' ), k = wire.topples.shape( r );
 		expect( landed.under ).toContain( 'you' );
-		expect( onTop ).toBeCloseTo( 2 * r.halfX, 1 ); // the run's depth: 0.9 m
+		expect( under.y ).toBeCloseTo( 0, 2 );
+		expect( under.posture ).toBe( 'prone' );
+		expect( ( under.x - k.foot ) * k.dir ).toBeGreaterThan( k.crawl );
+		expect( ( under.x - k.foot ) * k.dir ).toBeLessThan( k.contact );
 
 	} );
 

@@ -16,16 +16,18 @@ const world = createWorld( { groundAt, colliders } );
 const nav = siteNav( world );
 
 // Walks a body from `start` to `goal` by the nav, as a bot does: a traverse by its keys, else straight to the point given.
+let walks = 0;
 function walk( start, goal, seconds, sneak = true ) {
 
-	const mover = createMover( { id: 'b', world } );
+	const who = `b${ walks ++ }`; // its own key: a traverse the last walker left held is not his
+	const mover = createMover( { id: who, world } );
 	mover.teleport( { x: start.x, y: 0, z: start.z }, 0 );
 	const acts = [], s = mover.state;
 	let last = null;
 	for ( let t = 0; t < seconds; t += 1 / 60 ) {
 
 		if ( Math.hypot( s.pos.x - goal.x, s.pos.z - goal.z ) < 0.6 && s.pos.y < 0.3 ) break;
-		const to = nav.route( s.pos, goal, 'b', { sneak } );
+		const to = nav.route( s.pos, goal, who, { sneak } );
 		if ( to.act && to !== last ) acts.push( to.act );
 		last = to;
 		let input;
@@ -54,7 +56,7 @@ describe( 'hidden routes', () => {
 		const count = ( act ) => HIDDEN.filter( ( r ) => r.act === act ).length;
 		expect( count( 'vault' ) ).toBe( 4 );
 		expect( count( 'ladder' ) ).toBe( 2 );
-		expect( count( 'prone' ) ).toBe( 14 + 22 + 2 * 7 ); // bays, cars, and from each ladder: to the first grille, and three stretches past each of the first two
+		expect( count( 'prone' ) ).toBe( 16 + 22 + 2 * 7 ); // bays, cars, and from each ladder: to the first grille, and three stretches past each of the first two
 		expect( nav.hidden ).toBe( HIDDEN );
 
 	} );
@@ -92,7 +94,8 @@ describe( 'hidden routes', () => {
 
 	it( 'crawls past the first grille by its ledge, and drops from the middle one, from either ladder', () => {
 
-		const mid = HIDDEN.find( ( r ) => r.act === 'prone' && r.oneWay && r.b.y === undefined && Math.abs( r.b.x ) < 1 ).b;
+		const drops = HIDDEN.filter( ( r ) => r.act === 'prone' && r.oneWay && r.b.y === undefined ).map( ( r ) => r.b ), xs = drops.map( ( d ) => d.x );
+		const centre = ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, mid = drops.reduce( ( a, b ) => ( Math.abs( b.x - centre ) < Math.abs( a.x - centre ) ? b : a ) ); // the middle grille of three
 		for ( const start of [ { x: - 19, z: 1.5 }, { x: 16.9, z: 0.2 } ] ) {
 
 			const r = walk( start, { x: mid.x, z: - 3.2 }, 60 );

@@ -110,7 +110,8 @@ export function createCrowd( { graph, colliders, count, rng, standable = () => t
 	function takeRefuge( a, from ) {
 
 		const d = distances( adj, nodes, [ a.node ], P.refugeReach ), here = flat( a, from );
-		const taken = ( id ) => agents.filter( ( o ) => o !== a && o.refuge === id ).length;
+		// Taken: another ran to it, or crouches there already.
+		const taken = ( id ) => agents.filter( ( o ) => o !== a && ( o.refuge === id || ( o.state === 'hide' && o.node === id ) ) ).length;
 		const worth = ( n ) => flat( n, from ) - P.refugeWalk * d.get( n.id ) - P.refugeTaken * taken( n.id );
 		const best = ( list ) => list.filter( ( n ) => d.get( n.id ) <= P.refugeReach && ! shut( n.id ) && flat( n, from ) > here ).reduce( ( m, n ) => ( ! m || worth( n ) > worth( m ) ? n : m ), null );
 		const n = best( hides ) ?? best( joined ) ?? byId.get( a.node );
@@ -173,7 +174,10 @@ export function createCrowd( { graph, colliders, count, rng, standable = () => t
 		// Others crowd round a node, so near enough is there: 0.35 m.
 		// One who stands at his node (he hides there, or has nowhere to go) stays where the others pushed him, within
 		// `stand` of it: walking back to it each time, a group went round and round on the spot.
-		const near = a.exact ? 0 : a.to === a.node ? P.stand : 0.35;
+		// A node somebody stands on (he hides there) is reached within `stand` of it: a runner whose way went
+		// through it went round and round him, pushed aside each time he came near.
+		const taken = a.to !== a.node && agents.some( ( o ) => o !== a && o.node === a.to && o.to === o.node );
+		const near = a.exact ? 0 : a.to === a.node || taken ? P.stand : 0.35;
 		if ( d > Math.max( s, near ) ) { a.x += dx / d * s; a.z += dz / d * s; a.yaw = Math.atan2( - dx, - dz ); return; }
 		if ( d <= s ) { a.x = t.x; a.z = t.z; } else a.off = true; // short of the node: the next leg starts off its link
 		a.prev = a.node; a.node = a.to; a.exact = false;

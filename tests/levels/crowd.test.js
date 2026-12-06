@@ -43,13 +43,14 @@ describe( 'crowd', () => {
 
 	it( 'pushed off his link, walks back to a node and not through the glass front', () => {
 
-		// The case seen in play: a shopper going out by the entrance, on the link from ( -0.1, 20.4 ) to
-		// ( -1.8, 23.8 ), was pushed west by the others. The straight way to his node then crossed the glass.
+		// The case seen in play: a shopper going out by the entrance, on a link through the door from inside to
+		// the car park, was pushed sideways by the others. The straight way to his node then crossed the glass.
+		// Here the link from ( -0.4, 20.4 ) to ( 1.05, 23.8 ), and a push east.
 		const crowd = createCrowd( { graph: nav.graph, colliders, count: 1, rng: mulberry32( 3 ), standable: nav.standable, walkable: nav.walkable, floor: ( x, z ) => groundAt( x, z ).y } );
 		const at = ( x, z ) => nav.graph.nodes.reduce( ( m, n ) => ( Math.hypot( n.x - x, n.z - z ) < Math.hypot( m.x - x, m.z - z ) ? n : m ) );
-		const from = at( - 0.1, 20.4 ), to = at( - 1.8, 23.8 ), [ a ] = crowd.agents;
+		const from = at( - 0.4, 20.4 ), to = at( 1.05, 23.8 ), [ a ] = crowd.agents;
 		expect( nav.graph.links.some( ( [ p, q ] ) => ( p === from.id && q === to.id ) || ( q === from.id && p === to.id ) ) ).toBe( true );
-		Object.assign( a, { x: - 1.76, z: 20.94, node: from.id, to: to.id, prev: null, wait: 0, off: true } );
+		Object.assign( a, { x: 1.5, z: 20.94, node: from.id, to: to.id, prev: null, wait: 0, off: true } );
 		expect( nav.walkable( { x: a.x, y: 0, z: a.z }, { ...to, y: 0 } ) ).toBe( false );
 		for ( let t = 0; t < 8; t += 1 / 30 ) {
 

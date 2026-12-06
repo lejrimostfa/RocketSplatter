@@ -247,6 +247,15 @@ export function createMover( { id, bus, world, params, start } ) {
 			return true;
 
 		},
+		/** Puts the body down flat where it is (a shelf came down over it: levels/toppleWire.js). It rises when there is room and it wants to. */
+		lieDown() {
+
+			if ( state.mode === 'vault' || state.mode === 'ladder' ) return false;
+			state.slide.active = false;
+			ctx.setPosture( 'prone' );
+			return true;
+
+		},
 		/** A velocity added from outside (a bounce ball, a bounce pad). Upward, it takes the body off the ground. */
 		push( v ) {
 

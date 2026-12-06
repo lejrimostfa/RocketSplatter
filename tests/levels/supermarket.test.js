@@ -120,12 +120,12 @@ describe( 'supermarket', () => {
 	it( 'has a crawl bay in every run of shelves: a prone body crosses it, a crouched one and the bots do not', () => {
 
 		const bays = colliders.filter( ( c ) => c.block === 'shelfTop' );
-		expect( bays ).toHaveLength( 14 );
-		expect( bays.filter( ( c ) => c.bay.full ).length ).toBe( 7 );
+		expect( bays ).toHaveLength( 16 );
+		expect( bays.filter( ( c ) => c.bay.full ).length ).toBe( 8 ); // one in two
 		const bus = createBus();
 		for ( const c of bays.slice( 0, 4 ) ) {
 
-			const west = { x: c.center.x - 1.6, z: c.center.z }, east = { x: c.center.x + 1.6, z: c.center.z };
+			const west = { x: c.center.x - 1.4, z: c.center.z }, east = { x: c.center.x + 1.4, z: c.center.z }; // the middles of the aisles either side
 			// The bots' and the staff's routes do not go through.
 			expect( nav.walkable( west, east ), c.id ).toBe( false );
 			const cross = ( posture ) => {

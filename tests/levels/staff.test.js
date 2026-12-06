@@ -82,8 +82,9 @@ describe( 'staff', () => {
 
 	it( 'a worker does not send to the cell: he shouts, shoves the shooter off and calls the guard', () => {
 
-		// The clerk starts two metres from the shooter; the guard is on his round at the front.
-		const { rules, staff, shooter, log, fire, step } = setup( {}, ( z ) => [ { ...z.find( ( c ) => c.id === 'clerk' ), spawn: { x: - 6, z: 12, yaw: 0 } }, z.find( ( c ) => c.id === 'security' ) ] );
+		// The clerk starts two metres from the shooter; the guard stands at the back of the shop.
+		const guard = ( z ) => ( { ...z.find( ( c ) => c.id === 'security' ), spawn: { x: 14, z: - 15, yaw: 0 }, route: [ { x: 14, z: - 15, wait: 60, face: 0 } ] } ); // at the back, out of sight: he only hears of it
+		const { rules, staff, shooter, log, fire, step } = setup( {}, ( z ) => [ { ...z.find( ( c ) => c.id === 'clerk' ), spawn: { x: - 6, z: 12, yaw: 0 } }, guard( z ) ] );
 		const clerk = staff.members.find( ( m ) => m.id === 'clerk' );
 		expect( clerk.jails ).toBe( false );
 		let fired = 0, pushed = 0;

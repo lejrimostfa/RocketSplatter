@@ -89,16 +89,18 @@ describe( 'staff at the ways out of the duct', () => {
 
 	it( 'catches him when he drops from the grille where one waits', () => {
 
-		const { staff, rules, shooter, step, chase, intoDuct } = setup();
+		const { staff, rules, shooter, step, chase, intoDuct, log } = setup();
 		step( 0.1 ); chase(); intoDuct();
-		step( 15, { ...STILL, prone: true } );
+		step( 18, { ...STILL, prone: true } ); // they walk there from their rounds, inside the 20 s they remember him
 		const under = staff.members.find( ( m ) => m.wait?.exit === GRILLE_1 );
 		expect( under ).toBeTruthy();
 		shooter.mover.teleport( { x: GRILLE_1.x, y: 0, z: GRILLE_1.z }, 0 ); // through the first grille, to the aisle's floor
 		step( 0.1 );
 		expect( staff.members.every( ( m ) => m.wait === null ) ).toBe( true );
 		step( 6 );
-		expect( rules.isJailed( shooter.id ) ).toBe( true );
+		// A guard sends him to the cell; the manager, who does not, shouts at him and calls the guard (staff.js caught).
+		if ( under.jails ) expect( rules.isJailed( shooter.id ) ).toBe( true );
+		else expect( log.some( ( e ) => e.type === 'scolded' && e.staffId === under.id && e.targetId === shooter.id ) ).toBe( true );
 
 	} );
 
@@ -142,7 +144,7 @@ describe( 'staff at the ways out of the duct', () => {
 		const waiting = staff.members.filter( ( m ) => m.wait );
 		expect( waiting.length ).toBeGreaterThanOrEqual( 1 );
 		for ( const m of waiting ) expect( bay.exits ).toContain( m.wait.exit );
-		step( 12, { ...STILL, prone: true } );
+		step( 16, { ...STILL, prone: true } ); // the guard walks over from the front of the shop
 		for ( const m of waiting ) expect( flat( m.player.mover.state.pos, m.wait.exit ), m.id ).toBeLessThan( 2.5 ); // he stands at the nav's node nearest the mouth, in the aisle
 		expect( rules.isJailed( shooter.id ) ).toBe( false );
 

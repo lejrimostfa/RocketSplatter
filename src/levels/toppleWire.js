@@ -4,9 +4,10 @@
 //             it), or leans on it for `lean` seconds: it goes over away from him.
 //             A bot pushes one when it stands at a run and a rival stands in the aisle behind it,
 //             six times in ten, then not again for a while.
-//   toppled   the run's goods are thrown the way it falls (products.spill), and the next run of
-//             the row follows (the domino is in topple.js)
-//   landed    whoever stood where it lies is on top of it; a staff member there is stopped
+//   toppled   the run's goods are thrown the way it falls (products.spill)
+//   landed    askew on the next run (topple.js): whoever stood under it is down on the floor, lying,
+//             in the room left along the face it rests on, and has to crawl out. Flat: whoever stood
+//             where it lies is on top of it. A staff member caught either way is stopped
 //   drawn     the run's parts turn with it (levels/dress.js pose)
 //   after     the staff stand it up and put the goods back one by one (levels/toppleJobs.js). They also put back
 //             what balls knocked off a run that stands: every `scanEvery` seconds such a run becomes a job;
@@ -87,9 +88,19 @@ export function createToppleWire( { bus, colliders, products, dress = null, bodi
 
 				} else if ( e.type === 'landed' ) {
 
-					// Whoever stood where it lies is on top of it now; a staff member is stopped for a while.
-					const k = topples.zone( r ), inside = ( pos ) => pos.x > k.x0 && pos.x < k.x1 && pos.z > k.z0 && pos.z < k.z1 && pos.y < k.top, under = [];
-					for ( const p of [ ...bodies, ...( staff?.members ?? [] ).map( ( m ) => m.player ) ] ) { const s = p.mover.state; if ( inside( s.pos ) ) { p.mover.teleport( { x: s.pos.x, y: k.top, z: s.pos.z }, s.yaw ); under.push( p.id ); } }
+					// Askew: whoever stood under it lies on the floor in the room along the face it rests on. Flat: on top of it.
+					// A staff member is stopped for a while.
+					const k = topples.zone( r ), f = topples.shape( r ), inside = ( pos ) => pos.x > k.x0 && pos.x < k.x1 && pos.z > k.z0 && pos.z < k.z1 && pos.y < k.top, under = [];
+					const room = ( x ) => { const u = ( x - f.foot ) * f.dir, lo = f.crawl + 0.3, hi = f.contact - 0.3; return f.foot + f.dir * Math.min( hi, Math.max( lo, u ) ); };
+					for ( const p of [ ...bodies, ...( staff?.members ?? [] ).map( ( m ) => m.player ) ] ) {
+
+						const s = p.mover.state;
+						if ( ! inside( s.pos ) ) continue;
+						if ( f.flat ) p.mover.teleport( { x: s.pos.x, y: k.top, z: s.pos.z }, s.yaw );
+						else { p.mover.teleport( { x: room( s.pos.x ), y: 0, z: s.pos.z }, s.yaw ); p.mover.lieDown?.(); }
+						under.push( p.id );
+
+					}
 					for ( const m of staff?.members ?? [] ) if ( under.includes( m.id ) ) m.stunned = Math.max( m.stunned, P.stun );
 					jobs.add( r );
 					bus.emit( 'shelfLanded', { runId: r.id, byId: e.by, point: { x: ( k.x0 + k.x1 ) / 2, y: 0.3, z: r.z }, under } );

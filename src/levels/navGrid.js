@@ -1,5 +1,5 @@
 // The bots' waypoint graph of a block level, made from its blocks: no hand
-// work per level. A grid of points `step` apart over the level's bounds,
+// work per level. A grid of points `step` apart (or `{ x, z }`, one for each axis) over the level's bounds,
 // through `origin` (a level puts it in the middle of an aisle, with the
 // aisles' spacing a multiple of the step, so every aisle has its nodes);
 // a point is a node where a body stands there, and two neighbours (the 8
@@ -27,13 +27,14 @@ const FAR = [ [ 2, 0 ], [ 0, 2 ], [ 2, 2 ], [ 2, - 2 ], [ 2, 1 ], [ 2, - 1 ], [ 
 export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, margin = 0.6, isWall, coarse = null, portals = [] } ) {
 
 	const probe = createWaypointNav( { world, nodes: [], links: [], isWall } );
-	const first = ( o, half ) => o - Math.floor( ( o + half - margin ) / step ) * step;
-	const x0 = first( origin.x, bounds.halfX ), z0 = first( origin.z, bounds.halfZ );
-	const nx = Math.floor( ( bounds.halfX - margin - x0 ) / step ), nz = Math.floor( ( bounds.halfZ - margin - z0 ) / step );
+	const sx = step.x ?? step, sz = step.z ?? step, far = 2 * Math.max( sx, sz );
+	const first = ( o, half, s ) => o - Math.floor( ( o + half - margin ) / s ) * s;
+	const x0 = first( origin.x, bounds.halfX, sx ), z0 = first( origin.z, bounds.halfZ, sz );
+	const nx = Math.floor( ( bounds.halfX - margin - x0 ) / sx ), nz = Math.floor( ( bounds.halfZ - margin - z0 ) / sz );
 	const at = new Map(), nodes = [], links = [];
 	for ( let i = 0; i <= nx; i ++ ) for ( let j = 0; j <= nz; j ++ ) {
 
-		const x = x0 + i * step, z = z0 + j * step, wide = !! coarse?.( x, z );
+		const x = x0 + i * sx, z = z0 + j * sz, wide = !! coarse?.( x, z );
 		if ( ( wide && ( i % 2 || j % 2 ) ) || ! probe.standable( x, z ) ) continue;
 		// y: on the ground. Without it a march starts from the highest layer there (the top of a duct).
 		const n = { id: `g${ i }_${ j }`, x, z, y: world.groundAt( x, z ).y, i, j, wide };
@@ -54,7 +55,7 @@ export function gridGraph( { world, bounds, step = 2, origin = { x: 0, z: 0 }, m
 	portals.forEach( ( p, k ) => {
 
 		const node = { id: `p${ k }`, x: p.x, z: p.z, y: world.groundAt( p.x, p.z ).y, portal: true }; // a doorway: nobody hides in it (levels/crowd.js)
-		for ( const m of nodes ) if ( Math.hypot( m.x - p.x, m.z - p.z ) <= step * 2 ) link( node, m );
+		for ( const m of nodes ) if ( Math.hypot( m.x - p.x, m.z - p.z ) <= far ) link( node, m );
 		nodes.push( node );
 
 	} );
@@ -70,7 +71,7 @@ export function createGridNav( world, bounds, { step = 2, origin, coarse, portal
 	const inside = ( x, z ) => Math.abs( x ) < bounds.halfX && Math.abs( z ) < bounds.halfZ;
 	const { nodes, links } = gridGraph( { world, bounds, step, origin, isWall, coarse, portals } );
 	// A goal or a start a little off the grid still finds the nodes round it, not the whole level.
-	const nav = createWaypointNav( { world, nodes, links, isWall, inside, params: { near: step * 4 } } );
+	const nav = createWaypointNav( { world, nodes, links, isWall, inside, params: { near: 4 * Math.max( step.x ?? step, step.z ?? step ) } } );
 	// The same graph for the staff's brains (ai/adultNav.js plans over { nodes, links }).
 	nav.graph = { nodes, links };
 	// The ways only a fighter takes (ai/hiddenRoutes.js): the staff and the crowd keep to the graph above.

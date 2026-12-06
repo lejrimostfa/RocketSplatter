@@ -129,7 +129,8 @@ describe( 'the crowd, each on his own', () => {
 		// A shot in the middle of the shop, then one every 2 s: the ones who hide are at their places after 12 s.
 		const at = { x: 0, y: 1, z: 0 };
 		run( crowd, 12, ( t ) => { if ( Math.round( t * 30 ) % 60 === 0 ) crowd.hear( 'shot', at ); } );
-		const hidden = crowd.agents.filter( ( a ) => a.state === 'hide' && a.to === a.node );
+		// Those who hear the shots that go on (within hearShot): one hidden farther off calms down 20 s after his own fright and may walk again.
+		const hidden = crowd.agents.filter( ( a ) => a.state === 'hide' && a.to === a.node && Math.hypot( a.x - at.x, a.z - at.z ) < C.hearShot );
 		expect( hidden.length ).toBeGreaterThanOrEqual( 3 );
 		// From then on each of them stays within a step of where he is: before, five at the entrance walked
 		// 10 to 13 m in 15 s inside a square metre, round each other.

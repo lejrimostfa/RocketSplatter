@@ -7,7 +7,7 @@
 //   z  21.7  south wall, a glass front in its middle
 //      14..21 entrance hall: two pallets of offers, two pillars
 //      12..14 five tills, across the shop
-//      0..8 and -12..-4  seven aisles of shelves, two runs each, a cross aisle between
+//      0..8 and -12..-4  eight runs of shelves a row, two rows, a cross aisle between
 //      east   three freezer islands
 //      -20   the deli counter along the back wall
 //  -21.7  north wall
@@ -24,8 +24,10 @@
 // The cell is the stock room in the north-west corner, 3.5 m square, shut
 // on every side: a caught player is put inside and comes out by its door,
 // east of it (game/main.js, sim/rulesPoints.js).
-// Aisles are 2.2 m wide, on a 3.4 m pitch. The nav grid (levels/navGrid.js)
-// takes half that pitch through an aisle's middle, so each aisle has nodes.
+// Aisles are 2 m wide, on a 2.9 m pitch, eight runs a row (the user, 2026-12-06: closer, so that a run
+// pushed over rests on the next one, askew, and the aisle under it is crawled: levels/topple.js). The nav
+// grid (levels/navGrid.js) takes half that pitch across, through an aisle's middle, so each aisle has
+// nodes, and 1.7 m along, the rows the doors stand on.
 // Outside, inside a fence 48 x 76 m (docs/levels-plan.md, Routes):
 //   south  the car park: two rows of cars, nose to the shop. A prone body
 //          passes under a car. The entrance is a door in the glass front.
@@ -50,7 +52,7 @@ const OUT = { entrance: - 0.1, corridor: - 17.1, storage: ROOMS.lane, wallZ: BUI
 // The car park: cars every 3.4 m, between the nav's columns, in two rows.
 const PARK = { rows: [ 27.2, 34 ], first: - 20.5, pitch: 3.4, empty: [ [ 6 ], [ 2, 6, 9 ] ] };
 // A run is 0.9 m deep, as a real two-sided gondola (it was 1.2 m: too wide, said the user). The aisles are 2.5 m.
-const PITCH = 3.4, SHELF = { w: 0.9, run: 8 };
+const PITCH = 2.9, RUNS = 8, ROW = 1.7, SHELF = { w: 0.9, run: 8 }; // ROW: the nav's spacing along z
 const FIRST = - 12; // x of the westmost run of shelves
 const AISLE_X = FIRST + PITCH / 2; // the middle of the first aisle
 // Skylights over the 2nd, 4th and 6th aisles. The slabs between them, as [ x from, x to ].
@@ -102,10 +104,10 @@ export const LAYOUT = [
 	...row( { id: 'stall', kind: 'partition', x: 18.85, z: - 4.2, w: 1.7, d: 0.08 }, 5, 0, 1.6 ),
 	{ id: 'palletS1', kind: 'pallet', x: 18.9, z: - 10, w: 1.2, d: 1.0 },
 	{ id: 'palletS2', kind: 'pallet', x: 18.9, z: - 17, w: 1.2, d: 1.0, yaw: 0.2 },
-	// Seven aisles, two runs each. Every run has a crawl bay (kit.js shelfRun): alternately north and south of
+	// Two rows of eight runs. Every run has a crawl bay (kit.js shelfRun): alternately north and south of
 	// its middle, so crossing the shop under the shelves zigzags. One in two is full of goods, and looks like a shelf.
-	...row( { id: 'shelfN', x: FIRST, z: - 8, w: SHELF.w, d: SHELF.run }, 7, PITCH, 0 ).flatMap( ( o, i ) => shelfRun( o, i % 2 ? - 2.2 : 2.2, i % 2 === 1 ) ),
-	...row( { id: 'shelfS', x: FIRST, z: 4, w: SHELF.w, d: SHELF.run }, 7, PITCH, 0 ).flatMap( ( o, i ) => shelfRun( o, i % 2 ? 2.2 : - 2.2, i % 2 === 0 ) ),
+	...row( { id: 'shelfN', x: FIRST, z: - 8, w: SHELF.w, d: SHELF.run }, RUNS, PITCH, 0 ).flatMap( ( o, i ) => shelfRun( o, i % 2 ? - 2.2 : 2.2, i % 2 === 1 ) ),
+	...row( { id: 'shelfS', x: FIRST, z: 4, w: SHELF.w, d: SHELF.run }, RUNS, PITCH, 0 ).flatMap( ( o, i ) => shelfRun( o, i % 2 ? 2.2 : - 2.2, i % 2 === 0 ) ),
 	// Freezer islands, east.
 	...row( { id: 'freezer', kind: 'freezer', x: 12.6, z: - 9, w: 1.4, d: 4 }, 3, 0, 6 ),
 	// The deli counter along the back.
@@ -158,7 +160,7 @@ export const ZONES = {
 	// Each crawl bay: a body lying in it is out of the staff's reach, so whoever saw him go in waits at a mouth
 	// (the user, 2026-12-06: a shooter camped in a bay with nothing to fear).
 	...LAYOUT.filter( ( c ) => c.kind === 'shelfTop' ).map( ( t ) => ( { id: t.id, prone: true, box: { x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y: - 0.5 },
-		exits: [ { x: t.x - t.w / 2 - 0.9, z: t.z }, { x: t.x + t.w / 2 + 0.9, z: t.z } ] } ) ) ],
+		exits: [ { x: t.x - PITCH / 2, z: t.z }, { x: t.x + PITCH / 2, z: t.z } ] } ) ) ], // the aisles' middles, where the nav's nodes are
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		// Three ways out, so nobody can wait at one door (game/spawnPick.js freeExit): into the shop by its door,
@@ -192,7 +194,7 @@ const ductWay = ( s ) => {
 
 };
 export const HIDDEN = [
-	...LAYOUT.filter( ( o ) => o.kind === 'shelfTop' ).map( ( o ) => across( 'prone', o.x, o.z, 1.5 ) ),
+	...LAYOUT.filter( ( o ) => o.kind === 'shelfTop' ).map( ( o ) => across( 'prone', o.x, o.z, PITCH / 2 ) ), // mouth to mouth, aisle middle to aisle middle
 	across( 'vault', - SHOP.halfX, 5.1, 1.5 ), across( 'vault', SHOP.halfX, - 3.4, 1.5 ),
 	across( 'vault', - BUILDING.halfX + 0.15, - 8, 1.65 ), across( 'vault', BUILDING.halfX - 0.15, - 1.8, 1.65 ),
 	...LAYOUT.filter( ( o ) => o.kind === 'car' ).map( ( o ) => across( 'prone', o.x, o.z, PARK.pitch / 2, { ease: 1 } ) ),
@@ -213,6 +215,6 @@ export const SITE = {
 	spawns: SPAWNS,
 	zones: ZONES,
 	// Outdoors one grid point in two; a node in each door to the outside, which stands between two rows.
-	nav: ( world ) => createGridNav( world, BOUNDS, { step: PITCH / 2, origin: { x: AISLE_X, z: 0 }, coarse: outdoors, hidden: HIDDEN,
+	nav: ( world ) => createGridNav( world, BOUNDS, { step: { x: PITCH / 2, z: ROW }, origin: { x: AISLE_X, z: 0 }, coarse: outdoors, hidden: HIDDEN,
 		portals: [ { x: OUT.entrance, z: OUT.wallZ }, { x: OUT.corridor, z: - OUT.wallZ }, { x: OUT.storage, z: - OUT.wallZ } ] } ),
 };

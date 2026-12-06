@@ -416,7 +416,7 @@ describe( 'training course', () => {
 
 	} );
 
-	it( 'has a stand where a shelf is pushed over: a run at it or a lean topples both runs, a touch does not, and only its own shelves fall', () => {
+	it( 'has a stand where a shelf is pushed over: a run at it or a lean topples it, a touch does not, and only its own shelves fall', () => {
 
 		const s = COURSE.stands.find( ( x ) => x.id === 'push' ), east = { moveX: 0, moveZ: 1, yaw: - Math.PI / 2, pitch: 0, crouch: false, prone: false, lean: 0, slide: false, vault: false };
 		const play = ( o, seconds, keys, t0 ) => { for ( let t = 0; t < seconds; t += 1 / 60 ) { o.mover.step( 1 / 60, { ...east, ...keys } ); o.topple.update( 1 / 60, true ); o.course.update( o.mover.state, t0 + t ); } };
@@ -427,9 +427,9 @@ describe( 'training course', () => {
 		play( a, 0.8, { moveZ: 0.45, sprint: false }, 200 );
 		expect( lying( a ) ).toEqual( [] );
 		expect( a.course.done ).toBe( false );
-		// Leaning on: over, and the second with it. The stand is done when both lie.
+		// Leaning on: over. The stand is done when it lies.
 		play( a, 5, { moveZ: 0.45, sprint: false }, 201 );
-		expect( lying( a ) ).toEqual( [ 'push_row0', 'push_row1' ] );
+		expect( lying( a ) ).toEqual( [ 'push_row0' ] );
 		expect( a.course.done ).toBe( true );
 		// A run at it from the start of the stand: over at the touch.
 		const b = setup(); reach( b, 'push', 100 );

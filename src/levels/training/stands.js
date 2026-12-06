@@ -71,11 +71,12 @@ export const STANDS = [
 		demo: [ { to: [ 4.3, 0 ] }, { to: [ 8, 0 ], prone: true }, { to: [ 11, 0 ] } ],
 	},
 	{
-		id: 'push', title: 'Push a shelf over', length: 18, rule: { topple: 2 },
-		text: 'Run into the shelf, or lean on it for a second and a half: it goes over and knocks the next one down, like dominoes. Both must lie. Then climb over them: a run at one vaults it.',
-		// Two runs of shelves across the lane, an aisle apart: the first falls on the second (levels/toppleWire.js).
-		blocks: ( b ) => [ ...b.local( shelfRun( { id: 'row0', x: 6, z: 0, w: 0.9, d: 2 * LANE.half }, 2.6, false ) ), ...b.local( shelfRun( { id: 'row1', x: 9.4, z: 0, w: 0.9, d: 2 * LANE.half }, - 2.6, false ) ) ],
-		demo: [ { to: [ 5.0, 0 ], sprint: true, within: 0.45 }, { to: [ 7.6, 0 ], sprint: true, vault: true, y: 0.9 }, { to: [ 9.3, 0 ] }, { to: [ 11.0, 0 ], sprint: true, vault: true, y: 0.9 }, { to: [ 15.5, 0 ] } ],
+		id: 'push', title: 'Push a shelf over', length: 18, rule: { topple: 1 },
+		text: 'Run into the shelf, or lean on it for a second and a half: it goes over. Then climb over it: a run at it vaults it. In the shop a shelf comes to rest on the next one, askew: crawl under it.',
+		// One run of shelves across the lane, nothing behind it: it falls flat (levels/topple.js). In the shop the runs
+		// stand closer and one rests on the next; across the lane that would shut the way, so it stands alone here.
+		blocks: ( b ) => b.local( shelfRun( { id: 'row0', x: 6, z: 0, w: 0.9, d: 2 * LANE.half }, 2.6, false ) ),
+		demo: [ { to: [ 5.0, 0 ], sprint: true, within: 0.45 }, { to: [ 7.6, 0 ], sprint: true, vault: true, y: 0.9 }, { to: [ 15.5, 0 ] } ],
 	},
 	{
 		id: 'slide', title: 'Slide', length: 22, rule: { slide: true },
