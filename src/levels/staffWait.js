@@ -1,6 +1,7 @@
-// The staff at the ways out of a place they cannot enter (a level's zones.hides: an air duct).
+// The staff at the ways out of a place they cannot enter (a level's zones.hides: an air duct, a crawl bay).
 // A hide is { id, box: { x0, x1, z0, z1, y }, exits: [ { x, z } ] }: a body inside the box and at or above
-// y is in it; it can only come out at the exits (the foot of a ladder, the floor under a grille).
+// y is in it; it can only come out at the exits (the foot of a ladder, the floor under a grille). prone: true,
+// only a body lying down is in it (a crawl bay: the same floor is open to all once its shelf has gone over).
 // A staff member who is after a player ("!", ai/warden.js alert) when that player is in a hide saw him
 // go in. He does not stand under it looking up: he walks to a way out and waits there, looking round.
 // The exits are taken nearest first from where the player went in, one member each, so the first
@@ -13,7 +14,7 @@
 // Event bus: none. onWait( member, wait ) lets staff.js emit staffNoticed { type: 'waiting' }.
 
 const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
-const within = ( h, p ) => p.y >= h.box.y && p.x >= h.box.x0 && p.x <= h.box.x1 && p.z >= h.box.z0 && p.z <= h.box.z1;
+const within = ( h, p, posture ) => ( ! h.prone || posture === 'prone' ) && p.y >= h.box.y && p.x >= h.box.x0 && p.x <= h.box.x1 && p.z >= h.box.z0 && p.z <= h.box.z1;
 
 export function createWaits( { hides = [], waitMax = 40, onWait = null } ) {
 
@@ -42,7 +43,7 @@ export function createWaits( { hides = [], waitMax = 40, onWait = null } ) {
 			for ( const p of players ) {
 
 				const pos = p.mover.state.pos, was = inside.get( p.id );
-				const h = live && p.alive ? hides.find( ( k ) => within( k, pos ) ) ?? null : null;
+				const h = live && p.alive ? hides.find( ( k ) => within( k, pos, p.mover.state.posture ) ) ?? null : null;
 				if ( h && ! was ) inside.set( p.id, { hide: h, entry: { x: pos.x, z: pos.z } } );
 				else if ( ! h && was ) inside.delete( p.id );
 

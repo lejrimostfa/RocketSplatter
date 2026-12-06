@@ -127,4 +127,25 @@ describe( 'staff at the ways out of the duct', () => {
 
 	} );
 
+	it( 'waits at a mouth of a crawl bay he saw him go into, and only while he lies in it', () => {
+
+		const world = createWorld( { groundAt, colliders } ), nav = siteNav( world );
+		const bays = zones.hides.filter( ( h ) => h.prone );
+		expect( bays.length ).toBeGreaterThanOrEqual( 14 );
+		for ( const b of bays ) for ( const e of b.exits ) expect( nav.standable( e.x, e.z ), `${ b.id } ${ e.x } ${ e.z }` ).toBe( true );
+		const { staff, rules, shooter, step, chase } = setup();
+		const bay = bays[ 3 ], mid = { x: ( bay.box.x0 + bay.box.x1 ) / 2, z: ( bay.box.z0 + bay.box.z1 ) / 2 };
+		step( 0.1 ); chase();
+		shooter.mover.teleport( { x: mid.x, y: 0, z: mid.z }, 0 );
+		step( 1, { ...STILL, prone: true } );
+		expect( shooter.mover.state.posture ).toBe( 'prone' );
+		const waiting = staff.members.filter( ( m ) => m.wait );
+		expect( waiting.length ).toBeGreaterThanOrEqual( 1 );
+		for ( const m of waiting ) expect( bay.exits ).toContain( m.wait.exit );
+		step( 12, { ...STILL, prone: true } );
+		for ( const m of waiting ) expect( flat( m.player.mover.state.pos, m.wait.exit ), m.id ).toBeLessThan( 2.5 ); // he stands at the nav's node nearest the mouth, in the aisle
+		expect( rules.isJailed( shooter.id ) ).toBe( false );
+
+	} );
+
 } );

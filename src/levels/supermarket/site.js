@@ -152,9 +152,13 @@ export const ZONES = {
 	// Shoppers (levels/crowd.js): at a shot they take refuge behind the nearest shelves, counters or cars, and stay in sight.
 	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ] },
 	// Where the staff cannot follow, and where a body comes out of it (levels/staffWait.js): the duct and its
-	// landings, the foot of each ladder and the floor under each grille.
+	// landings, the foot of each ladder and the floor under each grille; and the crawl bays.
 	hides: [ { id: 'duct', box: { x0: - BUILDING.halfX, x1: BUILDING.halfX, z0: TRUNK.z - 0.6, z1: - 0.2, y: 1.5 },
-		exits: [ { x: - 19, z: 1.1 }, ...TRUNK.grilles.map( ( x ) => ( { x, z: TRUNK.z } ) ), { x: 19, z: 1.1 } ] } ],
+		exits: [ { x: - 19, z: 1.1 }, ...TRUNK.grilles.map( ( x ) => ( { x, z: TRUNK.z } ) ), { x: 19, z: 1.1 } ] },
+	// Each crawl bay: a body lying in it is out of the staff's reach, so whoever saw him go in waits at a mouth
+	// (the user, 2026-12-06: a shooter camped in a bay with nothing to fear).
+	...LAYOUT.filter( ( c ) => c.kind === 'shelfTop' ).map( ( t ) => ( { id: t.id, prone: true, box: { x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y: - 0.5 },
+		exits: [ { x: t.x - t.w / 2 - 0.9, z: t.z }, { x: t.x + t.w / 2 + 0.9, z: t.z } ] } ) ) ],
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
 		// Three ways out, so nobody can wait at one door (game/spawnPick.js freeExit): into the shop by its door,
