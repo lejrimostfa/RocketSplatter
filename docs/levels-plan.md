@@ -175,7 +175,7 @@ Steps 0 to 5 are the shared systems. Once they exist, a new level is mostly one 
 - He hears every shot (22 m) and every breaking ball (9 m). A ball on him sets him on its shooter at once. A catch is `rules.jail( id, 8, staffId )`.
 - A bot chased by an alert staff member within 10 m sprints to the spot farthest from him, round the shelves, and holds its fire.
 - The supermarket has three: the security guard (front), the floor manager (cross aisle, east lane, back), the clerk (back aisle, behind the freezers).
-- Done 2026-12-05: the staff's hands are empty (`mannequin.js`, pose option `unarmed`: the arms hang and swing, the marker is no hit capsule). They are targets: a ball that breaks on one stops him for 3 s (`stunTime`), he sees and catches nobody, the shooter scores a point at most once per 12 s per member (`hitPoints`, `hitPointEvery`, `rules.award`), and the others come (`alarm`). Bus: `staffHit`. `stunTime: 0` (the training course) makes them no targets.
+- Done 2026-12-05: the staff's hands are empty (`mannequin.js`, pose option `unarmed`: the arms hang and swing, the marker is no hit capsule). They are targets: a ball that breaks on one stops him for 3 s (`stunTime`), he sees and catches nobody, the others come (`alarm`). Since 2026-12-06 he is worth no point (`hitPoints: 0`): the user found the staff paid better than the rivals. Bus: `staffHit`. `stunTime: 0` (the training course) makes them no targets.
 
 ### Step 4 as built
 

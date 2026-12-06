@@ -145,7 +145,7 @@ describe( 'staff', () => {
 
 	} );
 
-	it( 'is a target: a ball stops him for 3 s, scores once, and he catches nobody meanwhile', () => {
+	it( 'is a target: a ball stops him for 3 s, scores nothing, and he catches nobody meanwhile', () => {
 
 		const { bus, rules, staff, shooter, quiet, log, step } = setup();
 		const m = staff.members[ 0 ], hits = [];
@@ -157,21 +157,21 @@ describe( 'staff', () => {
 		shooter.mover.teleport( { x: g.x, y: 0, z: g.z - 0.8 }, 0 );
 		ball(); ball(); // the second ball lands on a man already stopped
 		expect( hits ).toHaveLength( 1 );
-		expect( hits[ 0 ] ).toMatchObject( { staffId: 'security', shooterId: 'shooter', seconds: 3, points: 1 } );
-		expect( rules.scores().shooter ).toBe( 1 );
+		expect( hits[ 0 ] ).toMatchObject( { staffId: 'security', shooterId: 'shooter', seconds: 3, points: 0 } );
+		expect( rules.scores().shooter ).toBe( 0 );
 		const at = { x: g.x, z: g.z };
 		step( 2.8 );
 		expect( rules.isJailed( shooter.id ) ).toBe( false );
 		expect( Math.hypot( g.x - at.x, g.z - at.z ) ).toBeLessThan( 0.05 );
 		expect( staff.threatFor( shooter.id, shooter.mover.state.pos ) ).toBeNull();
-		// Back on his feet he goes for the shooter, who has stepped 5 m away. A second hit within 12 s stops him again, for no point.
+		// Back on his feet he goes for the shooter, who has stepped 5 m away. A second hit stops him again.
 		shooter.mover.teleport( { x: g.x + 5, y: 0, z: g.z }, 0 );
 		step( 0.4 );
 		expect( m.stunned ).toBe( 0 );
 		expect( m.target ).toBe( shooter );
 		ball();
 		expect( hits[ 1 ] ).toMatchObject( { points: 0 } );
-		expect( rules.scores().shooter ).toBe( 1 );
+		expect( rules.scores().shooter ).toBe( 0 );
 		expect( rules.scores()[ quiet.id ] ).toBe( 0 );
 		step( 12 );
 		expect( log.some( ( e ) => e.n === 'playerJailed' && e.playerId === 'shooter' ) ).toBe( true );

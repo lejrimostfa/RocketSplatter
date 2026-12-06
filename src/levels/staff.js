@@ -15,9 +15,10 @@
 // in the crew (a shop worker) cannot: he shouts at him, shoves him `shove`
 // m/s away and calls the guards, who come for him from where they stand.
 // He is a target too. A ball that breaks on him stops him for `stunTime`:
-// he sees, hears and catches nobody, and flinches (levels/staffFrame.js: one member's frame). The shooter scores
-// `hitPoints`, at most once per `hitPointEvery` seconds per member, and every
-// other member comes for him (alarm). stunTime 0: he is no target.
+// he sees, hears and catches nobody, and flinches (levels/staffFrame.js: one member's frame). He is worth
+// no point (the user, 2026-12-06: else the staff paid better than the rivals). `hitPoints` gives some back,
+// at most once per `hitPointEvery` seconds per member. Every other member comes for him (alarm).
+// stunTime 0: he is no target.
 // His hands hold nothing: the body is posed unarmed (game/mannequin.js).
 // After a shooter he runs, sometimes, and tires (levels/staffRun.js): `run` in the params. One member's frame: levels/staffFrame.js.
 // A player he is after who goes where he cannot follow (zones.hides: the air duct): he waits at a way
@@ -44,7 +45,7 @@ export const STAFF_DEFAULTS = {
 	shove: 4.5, // m/s a worker who catches a shooter pushes him off with
 	workDeaf: 9, // m: at work on a shelf (levels/toppleJobs.js) he only minds a noise this near
 	waitMax: 40, // s he walks to and waits at a way out of a hide (levels/staffWait.js)
-	stunTime: 3, hitPoints: 1, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter, s before he is worth points again
+	stunTime: 3, hitPoints: 0, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter (none), s before he is worth points again
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
 	// A shop worker: sees farther and wider than the village sentry, jogs after a shooter.
 	brain: { sightRange: 16, fovDeg: 100, catchRange: 1.0, loseTime: 2.5, searchTime: 6 },
