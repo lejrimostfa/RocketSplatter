@@ -35,7 +35,10 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 	ringGeo.rotateX( - Math.PI / 2 );
 	const halo = ( scale, opacity ) => {
 
-		const s = new THREE.Sprite( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity } ) );
+		// alphaTest: the clear corners of the quad are not drawn. Drawn, they wrote the sprite's
+		// normal into the scene pass over the whole square (the pass's MRT, whatever the blending),
+		// the temple's occlusion read it and a dark square stood around each reservoir.
+		const s = new THREE.Sprite( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, alphaTest: 0.02 } ) );
 		s.scale.setScalar( scale );
 		return s;
 
