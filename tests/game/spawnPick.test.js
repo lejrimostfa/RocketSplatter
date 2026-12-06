@@ -2,7 +2,7 @@
 // its door, on the supermarket's own places.
 import { describe, it, expect } from 'vitest';
 import { mulberry32 } from '../../src/sim/rng.js';
-import { pickSpot, roomAt, around } from '../../src/game/spawnPick.js';
+import { pickSpot, roomAt, around, freeExit } from '../../src/game/spawnPick.js';
 import { SPAWNS, ZONES } from '../../src/levels/supermarket/site.js';
 
 const spawns = [ ...SPAWNS.home, ...SPAWNS.away ], cell = ZONES.cell;
@@ -67,6 +67,20 @@ describe( 'where a body comes back', () => {
 		expect( second.yaw ).toBe( cell.exit.yaw ); // he faces the shop, as at the door
 		// A place the nav refuses is left out.
 		expect( around( cell.exit, { r: 1.1, ok: () => false } ) ).toHaveLength( 1 );
+
+	} );
+
+	it( 'lets a body out of the cell by a way nobody stands at, and not always the same', () => {
+
+		const { exits } = cell, rng = mulberry32( 3 );
+		// A rival waits at the door: never out there.
+		const camper = [ { x: exits[ 0 ].x + 1, z: exits[ 0 ].z } ];
+		const used = new Set();
+		for ( let i = 0; i < 40; i ++ ) { const e = freeExit( exits, camper, { rng } ); expect( e ).not.toBe( exits[ 0 ] ); used.add( e ); }
+		expect( used.size ).toBe( exits.length - 1 );
+		// Somebody at every way out: the one with the most room.
+		const all = exits.map( ( e, i ) => ( { x: e.x + ( i === 2 ? 4 : 1 ), z: e.z } ) );
+		expect( freeExit( exits, all, { rng } ) ).toBe( exits[ 2 ] );
 
 	} );
 

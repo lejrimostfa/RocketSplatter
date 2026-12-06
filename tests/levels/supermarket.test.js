@@ -104,6 +104,16 @@ describe( 'supermarket', () => {
 		}
 
 		for ( const sp of [ ...SPAWNS.home, ...SPAWNS.away ] ) expect( Math.hypot( sp.x - exit.x, sp.z - exit.z ) ).toBeGreaterThan( 2 );
+		// Every way out is free floor outside the cell, and they are far apart: a rival cannot watch two.
+		const { exits } = ZONES.cell;
+		expect( exits.length ).toBeGreaterThanOrEqual( 3 );
+		for ( const e of exits ) {
+
+			expect( nav.standable( e.x, e.z ), `${ e.x } ${ e.z }` ).toBe( true );
+			for ( const s of inside ) expect( nav.walkable( s, e ) ).toBe( false );
+			for ( const o of exits ) if ( o !== e ) expect( Math.hypot( o.x - e.x, o.z - e.z ) ).toBeGreaterThan( 5 );
+
+		}
 
 	} );
 

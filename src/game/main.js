@@ -27,7 +27,7 @@ import { createAudio } from '../audio/index.js';
 import { buildColliders, groundAt, SPAWNS, siteNav, siteZones, useSite, FIELD } from './field.js';
 import { levelFor } from '../levels/registry.js';
 import { createLife } from '../levels/life.js';
-import { pickSpot, around } from './spawnPick.js';
+import { pickSpot, around, freeExit } from './spawnPick.js';
 import { loadLifeModels } from '../levels/lifeModels.js';
 import { createVillagerBody } from './villager.js';
 import { createGround } from './ground.js';
@@ -248,8 +248,17 @@ export async function play( mode, prepared ) {
 		inCell.add( p.id );
 
 	} );
-	// Out by the cell's door, or a step beside it when somebody stands there: two let out together do not come out on one spot.
-	bus.on( 'playerReleased', ( e ) => { const p = byId[ e.playerId ]; inCell.delete( e.playerId ); if ( p && cell ) place( p, pickSpot( around( cell.exit, { r: 1.1, ok: ( x, z ) => world.nav?.standable?.( x, z ) ?? true } ), everybody( p ).filter( ( o ) => Math.hypot( o.x - cell.exit.x, o.z - cell.exit.z ) < 3 ), { rng: () => 0 } ) ); } );
+	// Out by a way nobody stands at (spawnPick.js freeExit), or a step beside it when somebody does: two let out together do not come out on one spot.
+	bus.on( 'playerReleased', ( e ) => {
+
+		const p = byId[ e.playerId ];
+		inCell.delete( e.playerId );
+		if ( ! p || ! cell ) return;
+		const others = [ ...players.filter( ( o ) => o !== p && ! inCell.has( o.id ) ), ...( life.staff?.members ?? [] ).map( ( m ) => m.player ) ].map( ( o ) => o.mover.state.pos );
+		const out = freeExit( cell.exits ?? [ cell.exit ], others, { rng: spawnRng } );
+		place( p, pickSpot( around( out, { r: 1.1, ok: ( x, z ) => world.nav?.standable?.( x, z ) ?? true } ), everybody( p ).filter( ( o ) => Math.hypot( o.x - out.x, o.z - out.z ) < 3 ), { rng: () => 0 } ) );
+
+	} );
 	// Paint carried (ammo.js): a hopper and pods each. On the range the pods never run out (level.pods). In SPLAT! they can be confiscated.
 	for ( const p of players ) p.ammo = createAmmo( { bus, playerId: p.id, params: level.pods !== undefined ? { pods: level.pods } : {} } );
 	// The hopper on each marker follows its load, ball for ball (hopper.js):

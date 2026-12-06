@@ -212,4 +212,26 @@ describe( 'staff', () => {
 
 	} );
 
+	it( 'forgets a shooter he has not seen for 20 s: he gives up, and the 3 m rule no longer holds', () => {
+
+		const { staff, shooter, fire, step, rules } = setup();
+		const m = staff.members[ 0 ], g = m.player.mover.state.pos;
+		step( 0.1 );
+		// One shot in the guard's sight, then the shooter is out of it, behind the shop's back wall.
+		shooter.mover.teleport( { x: g.x, y: 0, z: g.z - 6 }, 0 );
+		fire( shooter ); step( 0.5 );
+		expect( m.target ).toBe( shooter );
+		shooter.mover.teleport( { x: - 17.1, y: 0, z: - 30 }, 0 );
+		step( 21 );
+		expect( m.target ).toBeNull();
+		// He walks by the guard: he is not caught.
+		shooter.mover.teleport( { x: m.player.mover.state.pos.x + 1.5, y: 0, z: m.player.mover.state.pos.z }, 0 );
+		step( 3 );
+		expect( rules.isJailed( shooter.id ) ).toBe( false );
+		// He fires again: wanted again.
+		fire( shooter ); step( 3 );
+		expect( rules.isJailed( shooter.id ) ).toBe( true );
+
+	} );
+
 } );

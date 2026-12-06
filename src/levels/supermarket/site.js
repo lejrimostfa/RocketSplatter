@@ -127,7 +127,9 @@ export const LAYOUT = [
 export const SPAWNS = {
 	home: [ { x: 0, z: 19.5, yaw: 0 } ],
 	// The first two are the rivals' starts. A respawn takes the one farthest from the others, outdoors too.
-	away: [ { x: - 9.5, z: - 16, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI }, { x: 12, z: 30.6, yaw: 0 }, { x: - 12, z: - 25.5, yaw: Math.PI }, { x: - 22.2, z: 6.8, yaw: 0 } ],
+	away: [ { x: - 9.5, z: - 16, yaw: Math.PI }, { x: 11, z: - 16.5, yaw: Math.PI }, { x: 0, z: - 16.5, yaw: Math.PI }, { x: 12, z: 30.6, yaw: 0 }, { x: - 12, z: - 25.5, yaw: Math.PI }, { x: - 22.2, z: 6.8, yaw: 0 },
+		// More for six fighters (the user, 2026-12-06: five rivals): the storage, the office, the east alley, the west corridor, the car park's west end, the yard's east end.
+		{ x: 18, z: - 13.5, yaw: 0 }, { x: 18, z: 12, yaw: Math.PI }, { x: 22.2, z: - 10, yaw: Math.PI }, { x: - 18, z: 16, yaw: 0 }, { x: - 12, z: 30.6, yaw: 0 }, { x: 16, z: - 30, yaw: 0 } ],
 };
 
 // The staff (levels/staff.js) and their rounds. yaw 0 looks north (-Z), - PI / 2 east, PI south.
@@ -144,7 +146,7 @@ const CREW = [
 	{ id: 'clerk', name: 'The clerk', model: 'clerk', height: 1.74, jails: false, route: [ stop( - 5, - 14, 4, S ), stop( 6, - 15, 3, S ), stop( 14.5, - 8, 3, S ), stop( 14.5, 8, 3, N ) ] },
 ].map( ( c ) => ( { ...c, spawn: { x: c.route[ 0 ].x, z: c.route[ 0 ].z, yaw: c.route[ 0 ].face } } ) );
 
-// Four places to stand in the cell, and its door: the floor just east of it, facing the shop.
+// Four places to stand in the cell, and its ways out.
 export const ZONES = {
 	staff: CREW,
 	// Shoppers (levels/crowd.js): at a shot they take refuge behind the nearest shelves, counters or cars, and stay in sight.
@@ -155,7 +157,10 @@ export const ZONES = {
 		exits: [ { x: - 19, z: 1.1 }, ...TRUNK.grilles.map( ( x ) => ( { x, z: TRUNK.z } ) ), { x: 19, z: 1.1 } ] } ],
 	cell: {
 		inside: [ [ - 14.8, - 20.8 ], [ - 13.2, - 20.8 ], [ - 14.8, - 19.2 ], [ - 13.2, - 19.2 ] ].map( ( [ x, z ] ) => ( { x, z, yaw: Math.PI } ) ),
-		exit: { x: - 11.2, z: - 17.4, yaw: Math.PI },
+		// Three ways out, so nobody can wait at one door (game/spawnPick.js freeExit): into the shop by its door,
+		// into the staff corridor, and out to the yard by the corridor's back door. exit: the first, the door.
+		exits: [ { x: - 11.2, z: - 17.4, yaw: Math.PI }, { x: - 18, z: - 16.5, yaw: Math.PI }, { x: OUT.corridor, z: - 24, yaw: 0 } ],
+		get exit() { return this.exits[ 0 ]; },
 	},
 };
 

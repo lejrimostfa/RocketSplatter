@@ -21,6 +21,9 @@
 // stunTime 0: he is no target.
 // His hands hold nothing: the body is posed unarmed (game/mannequin.js).
 // After a shooter he runs, sometimes, and tires (levels/staffRun.js): `run` in the params. One member's frame: levels/staffFrame.js.
+// Amnesia (the user, 2026-12-06): a shooter no member has seen and who has not fired for `forgetAfter`
+// seconds is forgotten. Whoever was after him gives up, and the 3 m rule no longer holds for him: before,
+// a single shot made a player catchable for the whole round.
 // A player he is after who goes where he cannot follow (zones.hides: the air duct): he waits at a way
 // out of it (levels/staffWait.js).
 // threatFor( id ) tells the bots who is chasing them; flee() is the input that runs away from him (levels/staffFlee.js, game/main.js).
@@ -28,7 +31,7 @@
 // { adultId, level } (the "?" and "!" over a head, game/awareness.js),
 // staffHit { staffId, name, shooterId, bodyPart, seconds, points } and
 // staffNoticed { staffId, name, type, targetId, ... } for every event of a brain,
-// 'scolded' (a worker shoved him off) and 'called' (a guard is sent for him, from a worker).
+// 'scolded' (a worker shoved him off), 'called' (a guard is sent for him, from a worker) and 'forgot' (amnesia).
 
 import { createWarden } from '../ai/warden.js';
 import { createAwarenessMark } from '../game/awareness.js';
@@ -44,7 +47,8 @@ export const STAFF_DEFAULTS = {
 	cellTime: 8, // s in the cell for a catch
 	shove: 4.5, // m/s a worker who catches a shooter pushes him off with
 	workDeaf: 9, // m: at work on a shelf (levels/toppleJobs.js) he only minds a noise this near
-	waitMax: 40, // s he walks to and waits at a way out of a hide (levels/staffWait.js)
+	waitMax: 20, // s he walks to and waits at a way out of a hide (levels/staffWait.js): no longer than he remembers
+	forgetAfter: 20, // s after the last time a member saw a shooter, or heard of him, before he is forgotten
 	stunTime: 3, hitPoints: 0, hitPointEvery: 12, // a ball on him: s he is stopped, points for the shooter (none), s before he is worth points again
 	fleeRange: 10, // m: a bot runs from a chasing staff member this near
 	// A shop worker: sees farther and wider than the village sentry, jogs after a shooter.
@@ -66,7 +70,7 @@ const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export function createStaff( { bus, world, rules, players, crew, makeBody, makeLook = null, rng, scene = null, params = {}, hides = [] } ) {
 
 	const P = { ...STAFF_DEFAULTS, ...params, brain: { ...STAFF_DEFAULTS.brain, ...params.brain } };
-	const lastShot = new Map();
+	const lastShot = new Map(), seenAt = new Map(); // id -> time of his last shot; id -> last time a member saw him
 	let time = 0, sounds = [], live = false;
 
 	const members = crew.map( ( c ) => {
@@ -86,10 +90,11 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 	const waits = createWaits( { hides, waitMax: P.waitMax, onWait: ( m, w ) => bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: w.playerId, type: 'waiting', point: { x: w.exit.x, y: 0, z: w.exit.z } } ) } );
 
 	const inFight = ( p ) => p.alive && ! rules.isJailed( p.id );
+	const forgotten = ( id ) => time - Math.max( lastShot.get( id ) ?? - Infinity, seenAt.get( id ) ?? - Infinity ) > P.forgetAfter;
 	const wanted = ( p, m ) => {
 
 		const last = lastShot.get( p.id );
-		if ( ! inFight( p ) || ( last === undefined && ! P.watchAll ) ) return false;
+		if ( ! inFight( p ) || ( ( last === undefined || forgotten( p.id ) ) && ! P.watchAll ) ) return false;
 		return P.watchAll || time - last < P.wantedFor || flat( p.mover.state.pos, m.player.mover.state.pos ) < P.closeRange;
 
 	};
@@ -161,6 +166,16 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 			// Whoever is after a player gone into a hide walks to a way out of it (the target of last frame: a search keeps it).
 			waits.update( time, members, players, live );
 			for ( const m of members ) step( m, dt, time, live );
+			// What the staff saw this frame, then what they forgot.
+			for ( const m of members ) if ( m.target && m.brain.state.childSeen ) seenAt.set( m.target.id, time );
+			for ( const m of members ) {
+
+				if ( ! m.target || P.watchAll || ! forgotten( m.target.id ) ) continue;
+				bus.emit( 'staffNoticed', { staffId: m.id, name: m.name, targetId: m.target.id, type: 'forgot' } );
+				m.target = null; m.wait = null;
+				if ( CHASE.has( m.brain.state.mode ) ) { Object.assign( m.brain.state, { mode: 'patrol', since: time, notice: 0, alert: 0, point: null, lastSeen: null, look: null, waitUntil: null } ); tell( m, 'unaware' ); } // back on his round where he left it
+
+			}
 
 			sounds = [];
 
@@ -229,7 +244,7 @@ export function createStaff( { bus, world, rules, players, crew, makeBody, makeL
 		/** A new round: everyone back on his round, nobody wanted. */
 		reset() {
 
-			lastShot.clear(); sounds = []; waits.reset( members );
+			lastShot.clear(); seenAt.clear(); sounds = []; waits.reset( members );
 			for ( const m of members ) { m.player.respawn(); m.brain.reset(); m.look?.reset(); m.target = null; m.stunned = 0; m.scoredAt = - Infinity; m.runner.reset(); m.pace = 'plain'; m.chasing = false; tell( m, 'unaware' ); }
 
 		},

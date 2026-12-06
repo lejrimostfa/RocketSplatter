@@ -7,6 +7,9 @@
 // went down when somebody left (the next one in got a place still taken), everybody left the cell
 // by one point, and a spawn was judged against the players who were up only: not the staff, not
 // a body lying where it fell.
+// The cell has several ways out (the user, 2026-12-06): a rival who waited at its one door scored on
+// everybody let out. freeExit() takes a way out with nobody within `busy` metres, by chance among those,
+// else the one with the most room.
 // Event bus: none. game/main.js calls it on playerRespawned, playerJailed and playerReleased.
 
 const flat = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
@@ -35,5 +38,19 @@ export function around( at, { r = 1, n = 6, ok = () => true } = {} ) {
 	const out = [ at ];
 	for ( let k = 0; k < n; k ++ ) { const a = 2 * Math.PI * k / n, x = at.x + Math.sin( a ) * r, z = at.z + Math.cos( a ) * r; if ( ok( x, z ) ) out.push( { ...at, x, z } ); }
 	return out;
+
+}
+
+/**
+ * A way out of the cell that nobody stands at.
+ * @param {{x:number,z:number}[]} exits
+ * @param {{x:number,z:number}[]} bodies  everybody else who is out of the cell
+ * @param {{ rng?: () => number, busy?: number }} [o]  busy: metres; a body this near makes a way out taken
+ */
+export function freeExit( exits, bodies, { rng = Math.random, busy = 6 } = {} ) {
+
+	const free = exits.filter( ( e ) => roomAt( e, bodies ) >= busy );
+	if ( free.length ) return free[ Math.floor( rng() * free.length ) % free.length ];
+	return exits.reduce( ( a, b ) => ( roomAt( b, bodies ) > roomAt( a, bodies ) ? b : a ) );
 
 }

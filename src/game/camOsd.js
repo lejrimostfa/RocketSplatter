@@ -71,7 +71,7 @@ export function createCamOsd( { bus, parent, canvas, localId, mine = [ localId ]
 	const name = ( id ) => names[ id ] ?? id;
 	function showScores( rows ) {
 
-		scoresEl.replaceChildren( ...rows.flatMap( ( r, i ) => { const s = document.createElement( 'span' ); s.textContent = `${ r.label }: ${ r.n }`; if ( r.local ) s.style.color = YELLOW; return i ? [ '   ', s ] : [ s ]; } ) );
+		scoresEl.replaceChildren( ...rows.flatMap( ( r, i ) => { const s = document.createElement( 'span' ); s.textContent = `${ r.label }: ${ r.n }`; if ( r.local ) s.style.color = YELLOW; return i ? [ i % 3 ? '   ' : '\n', s ] : [ s ]; } ) ); // three a line: six fighters would run off the screen
 		refresh();
 
 	}

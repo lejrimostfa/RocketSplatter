@@ -73,8 +73,8 @@ describe( 'staff at the ways out of the duct', () => {
 		expect( exits ).toContain( LADDER_W );
 		expect( exits ).toContain( GRILLE_1 );
 		expect( log.filter( ( e ) => e.n === 'staffNoticed' && e.type === 'waiting' && e.targetId === 'shooter' ) ).toHaveLength( 2 );
-		// He lies in the duct for 30 s. They reach their places and stay; nobody is caught through the duct's floor.
-		step( 30, { ...STILL, prone: true } );
+		// He lies in the duct for 15 s, under the 20 s they remember him. They reach their places and stay; nobody is caught through the duct's floor.
+		step( 15, { ...STILL, prone: true } );
 		for ( const m of [ guard, manager ] ) {
 
 			expect( m.wait, m.id ).not.toBeNull();
@@ -91,7 +91,7 @@ describe( 'staff at the ways out of the duct', () => {
 
 		const { staff, rules, shooter, step, chase, intoDuct } = setup();
 		step( 0.1 ); chase(); intoDuct();
-		step( 30, { ...STILL, prone: true } );
+		step( 15, { ...STILL, prone: true } );
 		const under = staff.members.find( ( m ) => m.wait?.exit === GRILLE_1 );
 		expect( under ).toBeTruthy();
 		shooter.mover.teleport( { x: GRILLE_1.x, y: 0, z: GRILLE_1.z }, 0 ); // through the first grille, to the aisle's floor

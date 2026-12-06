@@ -164,6 +164,7 @@ export function createHud( { bus, localId, names = {}, mode = 'match' } ) {
 		// Only a guard takes you to the cell (levels/staff.js): the others call him.
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'sawChild' && e.targetId === localId ) line( e.jails === false ? `${ e.name } has seen you. He will call the guard.` : `${ e.name } has seen you. Run, or the cell!` ); } ),
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'scolded' && e.targetId === localId ) line( `${ e.name } shouts at you and shoves you off. He calls the guard.` ); } ),
+		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'forgot' && e.targetId === localId ) line( `${ e.name } has lost track of you.`, 'good' ); } ),
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'called' && e.targetId === localId ) line( `${ e.name } is coming for you.` ); } ),
 		bus.on( 'staffNoticed', ( e ) => { if ( e.type === 'winded' && e.targetId === localId ) line( `${ e.name } is out of breath.`, 'good' ); } ),
 		bus.on( 'shelfToppled', ( e ) => { if ( e.byId === localId && ! e.knockedBy ) line( 'You pushed a shelf over. The staff heard it.' ); } ),
