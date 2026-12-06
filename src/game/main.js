@@ -605,7 +605,11 @@ export async function play( mode, prepared ) {
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
 	fCam.add( post.settings, 'lens', 0, 1, 0.01 ).name( 'lens (wide to fisheye)' ).onChange( ( v ) => { bodycam.settings.fov = post.setLens( v ).fov; } );
 	fCam.add( bodycam.settings, 'fov', 55, 110, 1 ).listen();
-	fCam.add( bodycam.settings, 'aimFov', 30, 70, 1 ).name( 'fov when sighting' );
+	fCam.add( bodycam.settings, 'aimZoom', 1, 1.8, 0.01 ).name( 'zoom when sighting (1: none)' );
+	fCam.add( bodycam.settings, 'torso', 0, 1, 0.01 ).name( 'view follows the chest (lag)' );
+	fCam.add( bodycam.settings, 'torsoMax', 0, 1.2, 0.01 ).name( 'chest lag at most (rad)' );
+	fCam.add( bodycam.settings, 'chestDrop', 0, 0.45, 0.01 ).name( 'camera below the eye (m)' );
+	fCam.add( bodycam.settings, 'chestForward', 0, 0.25, 0.01 ).name( 'camera ahead of the chest (m)' );
 	fCam.add( bodycam.settings, 'ready', 0, 1, 0.01 ).name( 'marker at the ready (0: shoulder)' );
 	fCam.add( post.settings, 'distortion', 0, 1, 0.01 ).name( 'lens distortion' ).listen();
 	fCam.add( post.settings, 'dof', 0, 2, 0.01 ).name( 'depth of field' );

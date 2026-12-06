@@ -20,11 +20,12 @@ describe( 'lens preset', () => {
 
 	} );
 
-	it( 'shows about 105 degrees across by default and about 130 at the fisheye end', () => {
+	it( 'shows about 105 degrees across when wide, about 128 by default and about 130 at the fisheye end', () => {
 
-		const d = lensPreset( LENS_DEFAULT ), f = lensPreset( 1 );
-		const hd = horizontalFov( d.fov, d.distortion, d.rim, A ), hf = horizontalFov( f.fov, f.distortion, f.rim, A );
-		expect( hd ).toBeGreaterThan( 100 ); expect( hd ).toBeLessThan( 110 );
+		const w = lensPreset( 0.25 ), d = lensPreset( LENS_DEFAULT ), f = lensPreset( 1 );
+		const hw = horizontalFov( w.fov, w.distortion, w.rim, A ), hd = horizontalFov( d.fov, d.distortion, d.rim, A ), hf = horizontalFov( f.fov, f.distortion, f.rim, A );
+		expect( hw ).toBeGreaterThan( 100 ); expect( hw ).toBeLessThan( 110 );
+		expect( hd ).toBeGreaterThan( 125 ); expect( hd ).toBeLessThan( 131 );
 		expect( hf ).toBeGreaterThan( 125 ); expect( hf ).toBeLessThan( 140 );
 
 	} );
@@ -73,9 +74,9 @@ describe( 'barrel distortion', () => {
 
 	} );
 
-	it( 'only the fisheye end pushes the corners out of the image circle', () => {
+	it( 'a wide lens keeps the corners in the image circle, the fisheye end pushes them out', () => {
 
-		const d = lensPreset( LENS_DEFAULT ), f = lensPreset( 1 );
+		const d = lensPreset( 0.25 ), f = lensPreset( 1 );
 		expect( warp( d.distortion, d.rim, A, 1, 1 ).x ).toBeLessThan( 1.02 );
 		expect( warp( f.distortion, f.rim, A, 1, 1 ).x ).toBeGreaterThan( 1.05 );
 		// The middle of the left and right edges stays inside at both ends.

@@ -13,7 +13,7 @@
 // sprinting, kicks when fired, and is drawn back then lowered when cover
 // is in its way (markerClearance.js).
 // Sighting (right mouse) brings it up under the eye, canted, and narrows
-// the field of view: the way to place a ball at range.
+// the field of view by aimZoom (1 by default: no zoom).
 // Settings: `stabilization` 0..1 filters the fast terms, `intensity`
 // scales all of them. Event bus: listens to paintballPassed, footstep
 // (land), shotFired, playerEliminated for the local player.
@@ -50,7 +50,16 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // (markerModel.js READY_ZERO): readyPitch and readyYaw only turn it from
 // there. They once turned it 23 degrees left and 7 down, and the marker
 // did not point at the target until sighted.
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimFov: 48, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
+// Mount: where the camera rides. chestDrop (m) lowers it from the eye to the
+// chest, chestForward (m) puts it in front of the chest, both scaled with the
+// eye's height (crouched, prone). torso 0..1 is how much the view follows the
+// chest rather than the head: the chest turns after the head (torsoRate, 1/s)
+// and never more than torsoMax (rad) behind it. torsoPitch is the share of
+// the head's pitch it comes to (1: all of it, later; less: a chest that stays upright).
+// The aim always goes where the head looks: only the picture lags.
+// aimZoom: how much sighting narrows the view. 1, the default: not at all, as a
+// body camera has a fixed lens (the user's choice, 2026-12-06; it was 1.5).
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.6, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
@@ -66,7 +75,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	const tuck = createTuck( { world, id: playerId, length: markerLength, stock: stockLength } );
 	const e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 	const marker = { rest: 0, pull: 0, lower: 0, swayX: 0, swayY: 0, recoil: 0, sight: 0, load: 0, ready: 0, readyAt: null, readyCant: 0, readyPitch: 0, readyYaw: 0 };
-	let sight = 0, ready = 0, load = 0, proneUp = 0;
+	let sight = 0, ready = 0, load = 0, proneUp = 0, torsoYaw = null, torsoPitch = 0;
 
 	const kick = ( pitch, yaw, roll, down = 0 ) => { rotVel.x += pitch; rotVel.y += yaw; rotVel.z += roll; dipVel -= down; };
 	const offs = [
@@ -141,6 +150,17 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// (state.pos, 0.3 to 0.5 m); leanShift is only the head going a little past it.
 		const rx = Math.cos( aimYaw ), rz = - Math.sin( aimYaw );
 		base.set( state.pos.x + rx * state.lean * S.leanShift, state.pos.y + state.eyeHeight, state.pos.z + rz * state.lean * S.leanShift );
+		// The chest: it turns after the head, and the camera on it with it.
+		if ( torsoYaw === null ) { torsoYaw = aimYaw; torsoPitch = aimPitch; }
+		let lag = Math.atan2( Math.sin( aimYaw - torsoYaw ), Math.cos( aimYaw - torsoYaw ) );
+		lag *= Math.exp( - dt * S.torsoRate * ( 1 + 2 * sight ) );
+		lag = Math.max( - S.torsoMax, Math.min( S.torsoMax, lag ) );
+		torsoYaw = aimYaw - lag;
+		torsoPitch += ( aimPitch * S.torsoPitch - torsoPitch ) * Math.min( 1, dt * S.torsoRate );
+		const tw = S.torso * ( 1 - sight ), mount = Math.min( 1, Math.abs( state.eyeHeight ) / 1.68 );
+		const viewYaw = aimYaw - lag * tw, viewPitch = aimPitch + ( torsoPitch - aimPitch ) * tw;
+		// Applied after the head's motion (below), which is measured from the eye.
+		const mountX = - Math.sin( viewYaw ) * S.chestForward * mount, mountY = - S.chestDrop * mount, mountZ = - Math.cos( viewYaw ) * S.chestForward * mount;
 		// Over a barrier the simulation only lifts the feet. The body's own
 		// arc is the truth there, so the camera rides the posed head.
 		vaulting += ( ( state.mode === 'vault' && bodyEye ? 1 : 0 ) - vaulting ) * Math.min( 1, dt * 12 );
@@ -194,19 +214,19 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 
 		}
 
-		const pitch = aimPitch + look + aim.out.swayY * weld
+		const pitch = viewPitch + look + aim.out.swayY * weld
 			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast * shake + rot.x * 0.02
 				+ runK * ( RUN_CAM.pitch * Math.cos( stride * 2 + 0.6 ) + jolt.x ) );
-		const yaw = aimYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast * shake + rot.y * 0.02
+		const yaw = viewYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast * shake + rot.y * 0.02
 			+ runK * ( RUN_CAM.yaw * Math.sin( stride ) + jolt.y ) );
 		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast * shake + rot.z * 0.02
 			+ runK * ( RUN_CAM.roll * Math.sin( stride ) + jolt.z ) );
 
 		// The bob is the body's own: not filtered by the stabilization.
-		camera.position.copy( base ).addScaledVector( body, k ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 - runShare * RUN_CAM.bob * Math.cos( stride * 2 ) ), z: 0 } );
+		camera.position.copy( base ).addScaledVector( body, k ).add( { x: mountX, y: mountY, z: mountZ } ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 - runShare * RUN_CAM.bob * Math.cos( stride * 2 ) ), z: 0 } );
 		keepOut( camera.position );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
-		const fov = S.fov + ( S.aimFov - S.fov ) * sight * sight * ( 3 - 2 * sight );
+		const fov = S.fov / ( 1 + ( Math.max( 1, S.aimZoom ) - 1 ) * sight * sight * ( 3 - 2 * sight ) );
 		if ( Math.abs( camera.fov - fov ) > 1e-3 ) { camera.fov = fov; camera.updateProjectionMatrix(); }
 		camera.updateMatrixWorld();
 

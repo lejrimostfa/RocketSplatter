@@ -1,4 +1,4 @@
-// The bodycam view over a vault: down to the planted hand, back up to land.
+// The bodycam view: over a vault, looking down, behind the chest on a fast turn, and no zoom on the sight.
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { createBodycam } from '../../src/game/bodycam.js';
@@ -104,6 +104,43 @@ describe( 'bodycam looking down', () => {
 		const eye = new THREE.Vector3( 0, 1.6, - 0.22 );
 		for ( let i = 0; i < 60; i ++ ) cam.update( 1 / 60, state, 0, - 1.25, eye );
 		expect( camera.position.distanceTo( eye ) ).toBeLessThan( 0.01 );
+
+	} );
+
+} );
+
+describe( 'bodycam behind the chest', () => {
+
+	const still = { pos: { x: 0, y: 0, z: 0 }, eyeHeight: 1.68, lean: 0, speed: 0, posture: 'stand', mode: 'ground', exertion: 0, stride: 0, accel: { x: 0, z: 0 } };
+	const yawOf = ( camera ) => new THREE.Euler().setFromQuaternion( camera.quaternion, 'YXZ' ).y;
+
+	it( 'turns after a fast turn of the head, at most torsoMax behind, and comes to the aim', () => {
+
+		const { camera, cam } = rig();
+		cam.update( 1 / 60, still, 0, 0, null );
+		cam.update( 1 / 60, still, - 1.5, - 0.5, null ); // a flick of 86 degrees right and 29 down
+		expect( yawOf( camera ) ).toBeCloseTo( - 1.5 + cam.settings.torsoMax, 6 );
+		expect( pitchOf( camera ) ).toBeGreaterThan( - 0.5 );
+		for ( let i = 0; i < 60; i ++ ) cam.update( 1 / 60, still, - 1.5, - 0.5, null );
+		expect( yawOf( camera ) ).toBeCloseTo( - 1.5, 2 );
+		expect( pitchOf( camera ) ).toBeCloseTo( - 0.5, 2 );
+		// Without it the view is on the aim at once.
+		const b = rig();
+		b.cam.settings.torso = 0;
+		b.cam.update( 1 / 60, still, 0, 0, null ); b.cam.update( 1 / 60, still, - 1.5, - 0.5, null );
+		expect( yawOf( b.camera ) ).toBeCloseTo( - 1.5, 6 );
+
+	} );
+
+	it( 'keeps the field of view on the sight, unless aimZoom asks for a zoom', () => {
+
+		const { camera, cam } = rig();
+		for ( let i = 0; i < 60; i ++ ) { cam.markerState( 1 / 60, still, 0, 0, true ); cam.update( 1 / 60, still, 0, 0, null ); }
+		expect( cam.sight ).toBeGreaterThan( 0.99 );
+		expect( camera.fov ).toBeCloseTo( cam.settings.fov, 6 );
+		cam.settings.aimZoom = 1.5;
+		cam.update( 1 / 60, still, 0, 0, null );
+		expect( camera.fov ).toBeCloseTo( cam.settings.fov / 1.5, 6 );
 
 	} );
 

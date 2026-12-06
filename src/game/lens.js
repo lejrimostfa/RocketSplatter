@@ -14,14 +14,15 @@
 
 import { vec2, vec3, float, dot, max, abs, clamp, smoothstep, select, sin, cos, sqrt, screenCoordinate, interleavedGradientNoise } from 'three/tsl';
 
-export const LENS_DEFAULT = 0.25;
+export const LENS_DEFAULT = 0.85; // chosen by the user on 2026-12-06 over 0.25 and 0.6
 // The closest and farthest distance the focus settles on, metres.
 export const FOCUS_RANGE = [ 1.2, 40 ];
 
 const lerp = ( a, b, t ) => a + ( b - a ) * t;
 
-// lens 0: almost rectilinear. 0.25: the default, about 105 degrees across
-// at 16:9. 1: about 130 degrees across, dark corners, smeared edges.
+// lens 0: almost rectilinear. 0.25: about 105 degrees across at 16:9.
+// 0.85, the default: about 128 degrees, the corners just out of the image
+// circle. 1: about 133 degrees across, dark corners, smeared edges.
 export function lensPreset( lens ) {
 
 	const s = Math.min( 1, Math.max( 0, lens ) );
