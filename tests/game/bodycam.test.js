@@ -1,4 +1,4 @@
-// The bodycam view: over a vault, looking down, behind the chest on a fast turn, and no zoom on the sight.
+// The bodycam view: over a vault, looking down, behind the chest on a fast turn, and the zoom on the sight.
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { createBodycam } from '../../src/game/bodycam.js';
@@ -132,15 +132,16 @@ describe( 'bodycam behind the chest', () => {
 
 	} );
 
-	it( 'keeps the field of view on the sight, unless aimZoom asks for a zoom', () => {
+	it( 'narrows the field of view by aimZoom on the sight, and keeps it with aimZoom 1', () => {
 
 		const { camera, cam } = rig();
 		for ( let i = 0; i < 60; i ++ ) { cam.markerState( 1 / 60, still, 0, 0, true ); cam.update( 1 / 60, still, 0, 0, null ); }
 		expect( cam.sight ).toBeGreaterThan( 0.99 );
-		expect( camera.fov ).toBeCloseTo( cam.settings.fov, 6 );
-		cam.settings.aimZoom = 1.5;
+		expect( camera.fov ).toBeCloseTo( cam.settings.fov / cam.settings.aimZoom, 2 );
+		expect( cam.settings.aimZoom ).toBe( 1.5 );
+		cam.settings.aimZoom = 1;
 		cam.update( 1 / 60, still, 0, 0, null );
-		expect( camera.fov ).toBeCloseTo( cam.settings.fov / 1.5, 6 );
+		expect( camera.fov ).toBeCloseTo( cam.settings.fov, 6 );
 
 	} );
 

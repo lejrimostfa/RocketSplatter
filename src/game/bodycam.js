@@ -13,7 +13,7 @@
 // sprinting, kicks when fired, and is drawn back then lowered when cover
 // is in its way (markerClearance.js).
 // Sighting (right mouse) brings it up under the eye, canted, and narrows
-// the field of view by aimZoom (1 by default: no zoom).
+// the field of view by aimZoom.
 // Settings: `stabilization` 0..1 filters the fast terms, `intensity`
 // scales all of them. Event bus: listens to paintballPassed, footstep
 // (land), shotFired, playerEliminated for the local player.
@@ -57,9 +57,11 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // and never more than torsoMax (rad) behind it. torsoPitch is the share of
 // the head's pitch it comes to (1: all of it, later; less: a chest that stays upright).
 // The aim always goes where the head looks: only the picture lags.
-// aimZoom: how much sighting narrows the view. 1, the default: not at all, as a
-// body camera has a fixed lens (the user's choice, 2026-12-06; it was 1.5).
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.6, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
+// aimZoom: how much sighting narrows the view. 1.5 by default; 1 is none, as a body camera's
+// fixed lens (tried on 2026-12-06, the zoom came back on 2026-12-07 at the user's request).
+// torsoMax 0.21 rad (12 degrees): at 0.6 the view caught up 34 degrees at 200 degrees a second
+// once the mouse stopped, and a turn felt too fast (the user, 2026-12-07).
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1.5, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.21, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
