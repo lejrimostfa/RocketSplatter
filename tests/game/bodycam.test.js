@@ -86,8 +86,41 @@ describe( 'bodycam at a run', () => {
 		expect( sprint.roll * 180 / Math.PI ).toBeLessThan( 9 );
 		expect( sprint.bob ).toBeGreaterThan( 0.05 );
 		expect( sprint.bob ).toBeLessThan( 0.08 );
-		expect( walk.roll * 180 / Math.PI ).toBeLessThan( 1 );
+		// A walk swings the head too (the user found the view too steady, 2026-12-08), less than a sprint.
+		expect( walk.roll * 180 / Math.PI ).toBeLessThan( 3 );
 		expect( walk.bob ).toBeLessThan( 0.01 );
+
+	} );
+
+} );
+
+describe( 'bodycam standing still', () => {
+
+	// Yaw over 60 s standing still, in degrees: its standard deviation (long, so the noise averages out).
+	function still( settings, posture = 'stand' ) {
+
+		const camera = new THREE.PerspectiveCamera( 72, 4 / 3, 0.03, 500 );
+		const cam = createBodycam( { camera, bus: { on: () => () => {} }, playerId: 'you', world: { colliders: [] }, settings } );
+		const e = new THREE.Euler( 0, 0, 0, 'YXZ' ), ys = [];
+		for ( let i = 0; i < 3600; i ++ ) {
+
+			cam.update( 1 / 60, { pos: { x: 0, y: 0, z: 0 }, eyeHeight: 1.68, lean: 0, speed: 0, posture, mode: 'ground', exertion: 0, stride: 0, accel: { x: 0, z: 0 } }, 0, 0, null );
+			ys.push( e.setFromQuaternion( camera.quaternion, 'YXZ' ).y * 180 / Math.PI );
+
+		}
+
+		const m = ys.reduce( ( a, b ) => a + b ) / ys.length;
+		return Math.sqrt( ys.reduce( ( a, b ) => a + ( b - m ) ** 2, 0 ) / ys.length );
+
+	}
+
+	it( 'drifts a little as the body keeps its balance, less crouched, and not at all with handheld 0', () => {
+
+		const stand = still( {} ), crouch = still( {}, 'crouch' );
+		expect( stand ).toBeGreaterThan( 0.2 );
+		expect( stand ).toBeLessThan( 1 );
+		expect( crouch ).toBeLessThan( stand );
+		expect( still( { handheld: 0 } ) ).toBeLessThan( 0.01 );
 
 	} );
 

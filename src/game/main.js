@@ -603,6 +603,7 @@ export async function play( mode, prepared ) {
 	const fCam = gui.addFolder( 'Camera' );
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
+	fCam.add( bodycam.settings, 'handheld', 0, 2, 0.01 ).name( 'balance sway and tremor' );
 	fCam.add( post.settings, 'lens', 0, 1, 0.01 ).name( 'lens (wide to fisheye)' ).onChange( ( v ) => { bodycam.settings.fov = post.setLens( v ).fov; } );
 	fCam.add( bodycam.settings, 'fov', 55, 110, 1 ).listen();
 	fCam.add( bodycam.settings, 'aimZoom', 1, 1.8, 0.01 ).name( 'zoom when sighting (1: none)' );

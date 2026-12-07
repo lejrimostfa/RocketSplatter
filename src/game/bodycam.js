@@ -7,6 +7,8 @@
 //           lowered marker bounces with the steps
 //   inertia the head pitches into braking and rolls into side pushes
 //   breath  slow pitch, faster and deeper with exertion
+//   balance a standing body never stands still: the head drifts slowly as it
+//           keeps its balance, and a fine tremor rides on top (HANDHELD)
 //   knocks  springs kicked by landings, near misses and hits; they ring
 //           and settle, so stopping behind cover lets the view come to rest
 // The marker has its own lag: it trails the view when turning, drops when
@@ -38,6 +40,29 @@ const smooth = ( a, b, x ) => { const u = Math.min( 1, Math.max( 0, ( x - a ) / 
 // head is lowest at the footfall (state.stride at a multiple of PI).
 // Amplitudes: m for the bob, rad for the angles, rad/s for the jolt kicks.
 const RUN_CAM = { bob: 0.028, pitch: 0.022, roll: 0.045, yaw: 0.02, jitter: 1.6, joltPitch: 0.8, joltRoll: 0.45, joltYaw: 0.3, marker: 0.06 };
+// Balance and tremor, from a camera worn on a head (the user, 2026-12-08:
+// the view was as steady as a tripod). Standard deviations in rad, and in m
+// for the head's sway across and along. `tau`: how slowly each one wanders.
+// Crouched the body is steadier, prone it rests on the elbows; exertion
+// makes both larger. The `handheld` setting scales them (0: off).
+const HANDHELD = { tau: 1.1, pitch: 0.007, yaw: 0.009, roll: 0.006, across: 0.006, along: 0.004, tremorTau: 0.07, tremor: 0.0012, crouch: 0.6, prone: 0.25 };
+// Band-limited noise: per axis an Ornstein-Uhlenbeck process of unit variance, smoothed once.
+function createWander( tau ) {
+
+	const raw = new THREE.Vector3(), out = new THREE.Vector3();
+	return {
+		out,
+		step( dt ) {
+
+			const a = Math.exp( - dt / tau ), s = Math.sqrt( 1 - a * a ) * 3.464; // 3.464: a uniform in -0.5..0.5 has std 1/3.464
+			raw.set( a * raw.x + s * ( Math.random() - 0.5 ), a * raw.y + s * ( Math.random() - 0.5 ), a * raw.z + s * ( Math.random() - 0.5 ) );
+			out.lerp( raw, Math.min( 1, dt / ( 0.25 * tau ) ) );
+			return out;
+
+		},
+	};
+
+}
 const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 'stand' ? smooth( 3.8, 6.4, state.speed ) : 0;
 
 // The ready hold (markerModel.js place): where the bore sits from the eye
@@ -64,7 +89,7 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // readyAt and readyCant: the marker at the ready sits 6 cm lower, 8 cm further out and less
 // canted (29 degrees, was 40) than before 2026-12-08, so the hopper leaves the middle of the
 // view and the gloves still show, as in helmet-camera footage (the user, 2026-12-08).
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1.5, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.21, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.21, - 0.46 ], readyCant: - 0.5, readyPitch: 0, readyYaw: 0 };
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1.5, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.21, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.21, - 0.46 ], readyCant: - 0.5, readyPitch: 0, readyYaw: 0, handheld: 1 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
@@ -75,6 +100,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 	// Footfall jolts: a stiff spring (about 8 Hz) in radians, kicked by each sprint step.
 	const jolt = new THREE.Vector3(), joltVel = new THREE.Vector3();
 	const jitter = new THREE.Vector3(), jitterTo = new THREE.Vector3();
+	const balance = createWander( HANDHELD.tau ), tremor = createWander( HANDHELD.tremorTau );
 	const body = new THREE.Vector3(), eye = new THREE.Vector3(), base = new THREE.Vector3();
 	const aim = createAimModel();
 	const tuck = createTuck( { world, id: playerId, length: markerLength, stock: stockLength } );
@@ -204,7 +230,12 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		dipVel += ( - dip * 300 - dipVel * 16 ) * dt; dip += dipVel * dt;
 
 		breath += dt * ( 0.24 + 0.75 * state.exertion ) * Math.PI * 2;
-		const stride = state.stride, gait = grounded ? run : 0;
+		// A walk already swings the head: most of the gait comes by 2.4 m/s, the rest with speed.
+		const stride = state.stride, gait = grounded ? smooth( 0.3, 2.4, state.speed ) * ( 0.7 + 0.3 * run ) : 0;
+		// Balance: full standing still, less crouched or prone, more out of breath, and
+		// much less on the sight (the cheek on the stock). The tremor is a fast term.
+		const H = HANDHELD, held = S.handheld * k * ( 1 - 0.6 * sight ) * ( state.posture === 'prone' ? H.prone : state.posture === 'crouch' ? H.crouch : 1 );
+		const bal = balance.step( dt ), trem = tremor.step( dt ), sway = held * ( 1 + state.exertion ), shiver = held * fast * ( 1 + 2 * state.exertion ) * H.tremor;
 		const ax = THREE.MathUtils.clamp( state.accel?.x ?? 0, - 8, 8 ), az = THREE.MathUtils.clamp( state.accel?.z ?? 0, - 8, 8 );
 		// On the sight the cheek rides the marker: the view takes a share of its sway.
 		const weld = 0.3 * sight;
@@ -219,16 +250,19 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 
 		}
 
-		const pitch = viewPitch + look + aim.out.swayY * weld
+		const pitch = viewPitch + look + aim.out.swayY * weld + sway * H.pitch * bal.x + shiver * trem.x
 			+ k * ( Math.cos( stride * 2 ) * 0.006 * gait * fast + az * - 0.0035 + Math.sin( breath ) * 0.0035 * ( 0.35 + state.exertion ) + jitter.x * 0.014 * unstable * fast * shake + rot.x * 0.02
 				+ runK * ( RUN_CAM.pitch * Math.cos( stride * 2 + 0.6 ) + jolt.x ) );
-		const yaw = viewYaw + aim.out.swayX * weld + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast * shake + rot.y * 0.02
+		const yaw = viewYaw + aim.out.swayX * weld + sway * H.yaw * bal.y + shiver * trem.y + k * ( Math.sin( stride ) * 0.005 * gait * fast + jitter.y * 0.012 * unstable * fast * shake + rot.y * 0.02
 			+ runK * ( RUN_CAM.yaw * Math.sin( stride ) + jolt.y ) );
-		const roll = - state.lean * 0.13 + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast * shake + rot.z * 0.02
+		const roll = - state.lean * 0.13 + sway * H.roll * bal.z + shiver * trem.z + k * ( Math.sin( stride ) * 0.011 * gait * fast + ax * - 0.004 + jitter.z * 0.016 * unstable * fast * shake + rot.z * 0.02
 			+ runK * ( RUN_CAM.roll * Math.sin( stride ) + jolt.z ) );
 
 		// The bob is the body's own: not filtered by the stabilization.
 		camera.position.copy( base ).addScaledVector( body, k ).add( { x: mountX, y: mountY, z: mountZ } ).add( { x: 0, y: k * ( dip * 0.03 + Math.sin( breath ) * 0.0015 - runShare * RUN_CAM.bob * Math.cos( stride * 2 ) ), z: 0 } );
+		// The head sways across and along with the balance.
+		camera.position.x += sway * ( rx * H.across * bal.z - Math.sin( viewYaw ) * H.along * bal.x );
+		camera.position.z += sway * ( rz * H.across * bal.z - Math.cos( viewYaw ) * H.along * bal.x );
 		keepOut( camera.position );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
 		const fov = S.fov / ( 1 + ( Math.max( 1, S.aimZoom ) - 1 ) * sight * sight * ( 3 - 2 * sight ) );
