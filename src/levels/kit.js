@@ -97,6 +97,9 @@ export function shelfRun( o, bayZ, full ) {
 export const OPENING = { top: 2.1 };
 /** A duct: the top of its floor, the room inside, its width, and the top of the hole it needs in a wall. */
 export const DUCT = { floor: 2.2, room: 0.55, width: 1.1, hole: 2.86 };
+// Two faces of the duct in one plane flicker as the depth test picks one or the other. So the sides stop TUCK
+// under the top's upper face, the top overhangs the sides by TUCK, and a landing's rail stands TUCK out of its floor.
+const TUCK = 0.004;
 
 /**
  * An air duct along X at z, from x0 to x1: floor pieces with a hole at each
@@ -118,8 +121,8 @@ export function duct( id, z, x0, x1, grilles = [], gap = 0.9, ledge = 0 ) {
 
 	} );
 	out.push( { id: `${ id }f${ grilles.length }`, kind: 'ductFloor', x: ( start + x1 ) / 2, z, w: x1 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
-	for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }${ n }`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: z + s * ( hw + 0.03 ), w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 } );
-	out.push( { id: `${ id }top`, kind: 'ductTop', x: ( x0 + x1 ) / 2, z, w: x1 - x0, d: DUCT.width + 0.12, at: DUCT.floor + DUCT.room } );
+	for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }${ n }`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: z + s * ( hw + 0.03 ), w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 - TUCK } );
+	out.push( { id: `${ id }top`, kind: 'ductTop', x: ( x0 + x1 ) / 2, z, w: x1 - x0 + 2 * TUCK, d: DUCT.width + 0.12 + 2 * TUCK, at: DUCT.floor + DUCT.room } );
 	return out;
 
 }
@@ -134,7 +137,7 @@ export function landing( id, x0, x1, z0, z1, ladderX, side = 1, rail = null ) {
 	return [
 		// A guard along the edge opposite the ladder: a body that lies down while still moving slides a little.
 		{ id: `${ id }back`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: far - side * 0.03, w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 },
-		...( rail ? [ { id: `${ id }rail`, kind: 'ductSide', x: rail[ 0 ], z: ( rail[ 1 ] + rail[ 2 ] ) / 2, w: 0.06, d: rail[ 2 ] - rail[ 1 ], at: DUCT.floor - 0.1, h: DUCT.room + 0.16 } ] : [] ),
+		...( rail ? [ { id: `${ id }rail`, kind: 'ductSide', x: rail[ 0 ], z: ( rail[ 1 ] + rail[ 2 ] ) / 2, w: 0.06 + 2 * TUCK, d: rail[ 2 ] - rail[ 1 ] + 2 * TUCK, at: DUCT.floor - 0.1 - TUCK, h: DUCT.room + 0.16 + TUCK } ] : [] ),
 		{ id: `${ id }floor`, kind: 'ductFloor', x: ( x0 + x1 ) / 2, z: ( z0 + z1 ) / 2, w: x1 - x0, d: z1 - z0, at: DUCT.floor - 0.1 },
 		{ id: `${ id }ladder`, kind: 'ladder', x: ladderX, z: edge + side * 0.035, w: 0.5, d: 0.06, h: DUCT.floor + 0.9 },
 	];

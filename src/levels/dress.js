@@ -23,7 +23,7 @@ import { PRODUCTS_DEFAULTS as GOODS } from './products.js';
 import { OUT } from './productsView.js';
 import { rackParts } from './rack.js';
 
-const POST_PROUD = 0.003; // m, a rack's post out of the faces of its boards, top and base
+const POST_PROUD = 0.003; // m, a rack's post out of the faces of its boards, top, base and underside
 const C = { rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
 
 export function createDress( { scene, colliders, skip = null } ) {
@@ -48,10 +48,11 @@ export function createDress( { scene, colliders, skip = null } ) {
 			const deep = OUT + GOODS.proud + 0.015;
 			for ( const [ x0, y0, z0, x1, y1, z1 ] of rackParts( c, GOODS ) ) {
 
-				// A post stands POST_PROUD out of the rack's sides. The boards, the top and the base end on its
-				// outer faces, and two faces in one plane flicker as the depth test picks one or the other.
+				// A post stands POST_PROUD out of the rack's sides, top and underside. The boards, the top and the base end
+				// on its faces, a raised rack's underside is level with the next rack's board, and two faces in one plane
+				// flicker as the depth test picks one or the other.
 				const board = y1 - y0 < 0.1 && x1 - x0 > w - 0.01 && y1 < h - 1e-6, post = x1 - x0 < 0.1, more = board ? 2 * deep : post ? 2 * POST_PROUD : 0;
-				bar( c, ( x0 + x1 ) / 2, ( y0 + y1 ) / 2, ( z0 + z1 ) / 2, x1 - x0 + more, y1 - y0, z1 - z0 + ( post ? 2 * POST_PROUD : 0 ), post ? C.post : y1 - y0 > 0.1 ? C.plinth : C.board );
+				bar( c, ( x0 + x1 ) / 2, ( y0 + y1 ) / 2, ( z0 + z1 ) / 2, x1 - x0 + more, y1 - y0 + ( post ? 2 * POST_PROUD : 0 ), z1 - z0 + ( post ? 2 * POST_PROUD : 0 ), post ? C.post : y1 - y0 > 0.1 ? C.plinth : C.board );
 				if ( board ) for ( const s of [ - 1, 1 ] ) bar( c, s * ( hx + deep + 0.003 ), y0 + 0.005, 0, 0.006, 0.04, d, C.price );
 
 			}
