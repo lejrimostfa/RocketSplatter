@@ -7,6 +7,7 @@
 // list: sim/capture.js list(), read each frame for the progress.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { TEAM_COLOR } from './templePoints.js';
 
 const BEAM = { height: 3.2, radius: 0.07 }; // m, under the corridor's vault
@@ -26,7 +27,8 @@ function letterTexture( letter ) {
 
 export function createCaptureView( { scene, bus, points, radius = 2.5 } ) {
 
-	const flat = ( o ) => new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2, ...o } );
+	// Everything here writes colour only: the normal and motion under it stay (render/colourOnly.js).
+	const flat = ( o ) => colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2, ...o } ) );
 	const ringGeo = new THREE.RingGeometry( radius - 0.16, radius, 72 ).rotateX( - Math.PI / 2 );
 	const discGeo = new THREE.CircleGeometry( radius - 0.2, 56 ).rotateX( - Math.PI / 2 );
 	const beamGeo = new THREE.CylinderGeometry( BEAM.radius, BEAM.radius, BEAM.height, 10, 1, true );
@@ -39,11 +41,11 @@ export function createCaptureView( { scene, bus, points, radius = 2.5 } ) {
 		const ground = new THREE.Mesh( discGeo, flat( { opacity: 0.1 } ) );
 		const fill = new THREE.Mesh( discGeo, flat( { opacity: 0.4 } ) );
 		fill.position.y = 0.01; fill.visible = false;
-		const beam = new THREE.Mesh( beamGeo, new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 } ) );
+		const beam = new THREE.Mesh( beamGeo, colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 } ) ) );
 		beam.position.y = BEAM.height / 2;
 		const map = letterTexture( p.id );
 		maps.push( map );
-		const letter = new THREE.Sprite( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false } ) );
+		const letter = new THREE.Sprite( colourOnly( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false } ) ) );
 		letter.position.y = LETTER; letter.scale.setScalar( 0.8 );
 		for ( const m of [ ring, ground, fill ] ) m.renderOrder = 1;
 		group.add( ring, ground, fill, beam, letter );

@@ -6,6 +6,7 @@
 // Bus: listens to groundEffectStarted and groundEffectEnded. Emits nothing.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { attribute, uv, positionWorld, cameraPosition, uniform, float, vec2, vec3, mix, smoothstep, step, sin, length, max, mx_noise_float } from 'three/tsl';
 
 const MAX = 48, COLUMNS = 8, KIND = { frost: 0, magma: 1, bounce: 2, gravity: 3 }, LIFT = 0.02;
@@ -44,7 +45,8 @@ export function createElementGround( { scene, bus, glow = 0.4, columnHeight = 8 
 	const whirl = vec3( 0.55, 0.28, 1.3 ).mul( float( 0.4 ).add( pull.mul( 0.9 ) ) );
 	const isIce = float( 1 ).sub( step( 0.5, kind ) ), isGrav = step( 2.5, kind ), isPad = step( 1.5, kind ).sub( isGrav ), isMagma = float( 1 ).sub( isIce ).sub( isPad ).sub( isGrav );
 
-	const mat = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
+	// Patch and column write colour only: the floor keeps its normal and motion (render/colourOnly.js).
+	const mat = colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) );
 	mat.colorNode = ice.mul( isIce ).add( magma.mul( isMagma ) ).add( pad.mul( isPad ) ).add( whirl.mul( isGrav ) ).mul( gain );
 	mat.opacityNode = iceA.mul( isIce ).add( isMagma.mul( 0.92 ) ).add( isPad.mul( float( 0.5 ).add( rings.mul( 0.25 ) ) ) ).add( isGrav.mul( float( 0.45 ).add( pull.mul( 0.3 ) ) ) ).mul( edge ).mul( life );
 
@@ -57,7 +59,7 @@ export function createElementGround( { scene, bus, glow = 0.4, columnHeight = 8 
 	// The column over a gravity patch: a faint violet tube with bands that rise, fading with height.
 	const tube = new THREE.CylinderGeometry( 1, 1, 1, 28, 1, true );
 	tube.translate( 0, 0.5, 0 );
-	const tubeMat = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } );
+	const tubeMat = colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ) );
 	const bands = sin( uv().y.mul( 26 ).sub( now.mul( 5 ) ) ).mul( 0.5 ).add( 0.5 );
 	tubeMat.colorNode = vec3( 0.5, 0.25, 1.2 ).mul( gain );
 	tubeMat.opacityNode = float( 1 ).sub( uv().y ).pow( 1.5 ).mul( float( 0.05 ).add( bands.mul( 0.1 ) ) );

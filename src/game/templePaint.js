@@ -18,6 +18,7 @@
 // Event bus: none. marks.js reads groundLayer and the paintables.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { abs, attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, materialColor, max, positionView, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uv, vec2, vec4 } from 'three/tsl';
 import { cloneMatter } from 'infinitex/demo/temple/roomkit.js';
 import { Paintable } from '../paint/paintable.js';
@@ -219,7 +220,8 @@ export function createTemplePaint( { painter, colliders } ) {
 		// Unlit: the hall's sun does not reach the glass and the twin has no baked light, so a lit film was
 		// black. The pigment is shown at the light the tank gives it from behind (GLASS_LIGHT), and its
 		// volume is shaded here (glassPaint): it read as flat cut-out colour.
-		const m = new THREE.MeshBasicNodeMaterial( { color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } );
+		// Colour only: the film keeps the normal and motion of what is behind the glass (render/colourOnly.js).
+		const m = colourOnly( new THREE.MeshBasicNodeMaterial( { color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ) );
 		// The base is the pigment itself: where the coverage is partial (the spatter's dots) a black base made dark dots.
 		const at = uv().div( vec2( u1, v1 ) );
 		m.colorNode = texture( layer.color.texture, at ).rgb;

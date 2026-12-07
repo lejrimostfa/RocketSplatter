@@ -14,6 +14,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { uv, vec2, vec3, float, fract, abs, min, max, mix, length, smoothstep, fwidth, dFdx, dFdy, positionWorld, positionLocal } from 'three/tsl';
 import { createMaterial } from 'infinitex';
 import { atlasSize } from '../geo/atlasBox.js';
@@ -169,7 +170,8 @@ function createNets() {
 
 	const { halfX: X, halfZ: Z } = FIELD, H = 3.4;
 	const group = new THREE.Group();
-	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, transparent: true, depthWrite: false } );
+	// Colour only: the open cells keep the normal and motion of the field behind (render/colourOnly.js).
+	const mat = colourOnly( new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.9, transparent: true, depthWrite: false } ) );
 	const cell = 0.045, THREAD = 0.07, COVER = 0.26; // half width of a thread in cells, and the share of a cell the threads cover
 	const g = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ).div( cell );
 	const a = g.x.add( g.y ), b = g.x.sub( g.y );

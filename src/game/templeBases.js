@@ -11,6 +11,7 @@
 // roundReset (hides it). main.js calls update( dt ) once a frame.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 
 const COLOR = { home: 0x3fbf5f, away: 0xd8403a };
 const ZONE = { radius: 2.4, ring: 0.18 }; // m
@@ -25,7 +26,8 @@ export function createTempleBases( { scene, bus, spawns, groundHeight } ) {
 	// A soft disc and a sharper ring, flat on the floor, drawn over it without writing depth.
 	const disc = new THREE.CircleGeometry( ZONE.radius, 48 ).rotateX( - Math.PI / 2 );
 	const ring = new THREE.RingGeometry( ZONE.radius - ZONE.ring, ZONE.radius, 64 ).rotateX( - Math.PI / 2 );
-	const flat = ( color, opacity ) => new THREE.MeshBasicNodeMaterial( { color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
+	// Disc, ring and beam write colour only (render/colourOnly.js).
+	const flat = ( color, opacity ) => colourOnly( new THREE.MeshBasicNodeMaterial( { color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) );
 	for ( const [ team, list ] of Object.entries( spawns ) ) for ( const s of list ) {
 
 		const y = groundHeight( s.x, s.z ) + 0.01;
@@ -44,7 +46,7 @@ export function createTempleBases( { scene, bus, spawns, groundHeight } ) {
 	const away = spawns.away, at = new THREE.Vector3();
 	for ( const s of away ) at.x += s.x / away.length, at.z += s.z / away.length;
 	at.y = groundHeight( at.x, at.z );
-	const beamMaterial = new THREE.MeshBasicNodeMaterial( { color: COLOR.away, transparent: true, opacity: 0, depthTest: false, depthWrite: false } );
+	const beamMaterial = colourOnly( new THREE.MeshBasicNodeMaterial( { color: COLOR.away, transparent: true, opacity: 0, depthTest: false, depthWrite: false } ) );
 	const beam = new THREE.Mesh( new THREE.CylinderGeometry( BEAM.radius, BEAM.radius, BEAM.height, 16, 1, true ), beamMaterial );
 	beam.position.set( at.x, at.y + BEAM.height / 2, at.z );
 	beam.renderOrder = 10;

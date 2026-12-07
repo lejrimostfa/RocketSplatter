@@ -10,6 +10,7 @@
 // the mark and the HUD listen to it.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 
 // Moods of ai/warden.js.
 const SUSPICIOUS = new Set( [ 'suspicious', 'check', 'search' ] );
@@ -57,7 +58,7 @@ export function createAwarenessMark( { bus, adultId, parent, height = 2.15 } ) {
 	const sprites = {};
 	for ( const [ level, text, color ] of [ [ 'suspicious', '?', '#ffd23a' ], [ 'seen', '!', '#ff3b2f' ] ] ) {
 
-		const s = new THREE.Sprite( new THREE.SpriteNodeMaterial( { map: markTexture( text, color ), transparent: true, depthTest: false, depthWrite: false } ) );
+		const s = new THREE.Sprite( colourOnly( new THREE.SpriteNodeMaterial( { map: markTexture( text, color ), transparent: true, depthTest: false, depthWrite: false } ) ) ) // colour only (render/colourOnly.js);
 		s.scale.setScalar( 0.5 );
 		s.position.y = height;
 		s.renderOrder = 999;

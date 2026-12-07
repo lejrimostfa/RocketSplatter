@@ -3,33 +3,21 @@
 // The dot never gets smaller than `minPx` pixels on screen. Under that the
 // temporal anti-aliasing would lose it. So it keeps its size and loses
 // strength instead (`coverage`), and it fades with the distance.
-// Under a dot or a wisp, the normal and velocity targets of the scene pass
-// keep what was there: their blending takes nothing from the dot (zero for
-// the source, one for what is there). Writing any normal of its own, the
-// whole quad stamped that normal over the ground and the occlusion drew
-// dark boxes (zero gave NaN, black). That MRT node only applies in a pass
-// that has an MRT (AirMaterial): three.js r187 would use it alone in a
-// plain render target and build an empty WGSL output struct.
+// Under a dot or a wisp the normal and motion of the scene pass stay what
+// was there: the material writes colour only (render/colourOnly.js).
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { float, vec4, fract, sin, varying, positionLocal, cameraProjectionMatrix, cameraViewMatrix, cameraPosition, screenSize, mrt, max, clamp, smoothstep, length } from 'three/tsl';
+import { colourOnly } from '../render/colourOnly.js';
+import { float, vec4, fract, sin, varying, positionLocal, cameraProjectionMatrix, cameraViewMatrix, cameraPosition, screenSize, max, clamp, smoothstep, length } from 'three/tsl';
 
-/** A basic material whose MRT node is used only by a pass that has an MRT. */
-// A target blended this way keeps its content: the dot leaves no trace in it.
-const KEEP = new THREE.BlendMode( THREE.CustomBlending );
-KEEP.blendSrc = KEEP.blendSrcAlpha = THREE.ZeroFactor;
-KEEP.blendDst = KEEP.blendDstAlpha = THREE.OneFactor;
-/** An MRT that changes only the colour: merged into the scene pass's own. */
-export const colourOnly = () => mrt( {} ).setBlendMode( 'normal', KEEP ).setBlendMode( 'velocity', KEEP );
-
+/** A basic material that writes colour only. */
 export class AirMaterial extends THREE.MeshBasicNodeMaterial {
 
-	setup( builder ) {
+	constructor( parameters ) {
 
-		const own = this.mrtNode;
-		if ( builder.renderer.getMRT() === null ) this.mrtNode = null;
-		try { return super.setup( builder ); } finally { this.mrtNode = own; }
+		super( parameters );
+		colourOnly( this );
 
 	}
 
@@ -58,7 +46,6 @@ export function spriteMaterial( { centre, diameter, alpha, minPx = 1.6, fade = [
 
 	const material = new AirMaterial( { transparent: true, depthWrite: false, depthTest: true, blending } );
 	material.vertexNode = vec4( clip.xy.add( offset ), clip.z, clip.w );
-	material.mrtNode = colourOnly();
 	return { material, uv: varying( corner ), alpha: strength };
 
 }

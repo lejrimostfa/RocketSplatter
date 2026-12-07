@@ -10,6 +10,7 @@
 // createReservoirView( { scene, bus, spots, first } ) -> { update( t ), glowOn( object ), dispose() }
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { ballColor } from '../sim/elements.js';
 
 const HEIGHT = 0.95; // m above the floor
@@ -35,10 +36,9 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 	ringGeo.rotateX( - Math.PI / 2 );
 	const halo = ( scale, opacity ) => {
 
-		// alphaTest: the clear corners of the quad are not drawn. Drawn, they wrote the sprite's
-		// normal into the scene pass over the whole square (the pass's MRT, whatever the blending),
-		// the temple's occlusion read it and a dark square stood around each reservoir.
-		const s = new THREE.Sprite( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, alphaTest: 0.02 } ) );
+		// Colour only: its clear corners wrote the sprite's normal over the floor, and the
+		// temple's occlusion drew a dark square around each reservoir (render/colourOnly.js).
+		const s = new THREE.Sprite( colourOnly( new THREE.SpriteNodeMaterial( { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity } ) ) );
 		s.scale.setScalar( scale );
 		return s;
 
@@ -51,7 +51,7 @@ export function createReservoirView( { scene, bus, spots, first = [] } ) {
 		tank.position.y = HEIGHT; tank.rotation.z = Math.PI / 2;
 		const glow = halo( 1.5, 0.75 );
 		glow.position.y = HEIGHT;
-		const ring = new THREE.Mesh( ringGeo, new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 } ) );
+		const ring = new THREE.Mesh( ringGeo, colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 } ) ) );
 		ring.position.y = 0.03;
 		group.add( tank, glow, ring );
 		group.visible = false;

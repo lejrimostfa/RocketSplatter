@@ -20,6 +20,7 @@ import { pass, mrt, output, normalView, velocity, uniform, mix, vec2, vec4, int,
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { ao as gtao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { blendByMaterial } from './colourOnly.js';
 
 export const SCENE_PASS_DEFAULTS = {
 	ao: true, aa: true, blur: true,
@@ -43,7 +44,8 @@ export function createScenePass( { scene, camera, options = {} } ) {
 	const targets = { output };
 	if ( O.ao ) targets.normal = normalView;
 	if ( O.aa || O.blur ) targets.velocity = velocity;
-	scenePass.setMRT( mrt( targets ) );
+	// A transparent material may keep the normal and motion under it (render/colourOnly.js).
+	scenePass.setMRT( blendByMaterial( mrt( targets ) ) );
 
 	const depthTex = scenePass.getTextureNode( 'depth' );
 	// The sky draws no motion into the velocity target: its pixels kept the

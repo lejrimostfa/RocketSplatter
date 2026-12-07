@@ -22,6 +22,7 @@ import { GRADE_DEFAULTS } from 'infinitex/src/camera/grade.js';
 import { opaqueShadows } from 'infinitex/src/camera/shadows.js';
 import { HAIR_LAYER } from 'infinitex/src/core/hair3d.js';
 import { OUTSIDE_LAYER } from '../render/layers.js';
+import { blendByMaterial } from '../render/colourOnly.js';
 
 export function createTemplePost( { renderer, scene, camera, base } ) {
 
@@ -29,6 +30,9 @@ export function createTemplePost( { renderer, scene, camera, base } ) {
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	// Built with the default grade: its bloom pass exists (strength above 0), each room sets the values.
 	const ix = createPost( renderer, scene, camera, { lit: true, taa: ! new URLSearchParams( location.search ).has( 'notaa' ), grade: {} } );
+	// A transparent material may keep the normal and motion under it (render/colourOnly.js): a halo's
+	// clear corners stamped their normal on the floor and the occlusion drew a dark square.
+	blendByMaterial( ix.scenePass.getMRT() );
 	// The infinitex scene pass draws every layer but the hair's. The game hides the player's own head
 	// from the eye on OUTSIDE_LAYER (render/layers.js): without this, sighting (G) put the eye inside
 	// the mask, black over the screen. The pass follows the camera's OUTSIDE bit (a spectator sees it).

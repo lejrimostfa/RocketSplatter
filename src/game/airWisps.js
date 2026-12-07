@@ -7,7 +7,7 @@
 // Event bus: none. airLife.js calls update() each frame.
 
 import * as THREE from 'three/webgpu';
-import { AirMaterial, colourOnly } from './airSprite.js';
+import { AirMaterial } from './airSprite.js';
 import { float, vec2, vec3, vec4, attribute, varying, positionLocal, cameraProjectionMatrix, cameraViewMatrix, cameraPosition, cross, normalize, length, max, smoothstep, sin, dot } from 'three/tsl';
 
 export const WISPS = {
@@ -37,8 +37,7 @@ export function createWisps( { wind, sunDir, pool, params = {} } ) {
 
 	const material = new AirMaterial( { transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide } );
 	material.vertexNode = cameraProjectionMatrix.mul( cameraViewMatrix.mul( vec4( world, 1 ) ) );
-	// Colour only: the normal and velocity under the card stay the ground's (airSprite.js).
-	material.mrtNode = colourOnly();
+	// Colour only: the normal and velocity under the card stay the ground's (AirMaterial).
 
 	const dist = length( toCam );
 	const range = float( 1 ).sub( smoothstep( P.fade[ 0 ], P.fade[ 1 ], dist ) ).mul( smoothstep( P.near[ 0 ], P.near[ 1 ], dist ) );

@@ -5,6 +5,7 @@
 // Bus: listens to paintballImpact and steamRaised. Emits nothing.
 
 import * as THREE from 'three/webgpu';
+import { colourOnly } from '../render/colourOnly.js';
 import { attribute } from 'three/tsl';
 import { ELEMENTS } from '../sim/elements.js';
 
@@ -25,7 +26,7 @@ export function createElementBursts( { scene, bus, rng = Math.random } ) {
 	const tint = new THREE.InstancedBufferAttribute( new Float32Array( MAX * 4 ), 4 );
 	tint.setUsage( THREE.DynamicDrawUsage );
 	geo.setAttribute( 'aTint', tint );
-	const mat = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } );
+	const mat = colourOnly( new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ) ); // (render/colourOnly.js)
 	mat.colorNode = attribute( 'aTint', 'vec4' ).rgb;
 	mat.opacityNode = attribute( 'aTint', 'vec4' ).a;
 	const mesh = new THREE.InstancedMesh( geo, mat, MAX );
