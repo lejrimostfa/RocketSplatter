@@ -61,7 +61,10 @@ const sprintShare = ( state ) => state.mode === 'ground' && state.posture === 's
 // fixed lens (tried on 2026-12-06, the zoom came back on 2026-12-07 at the user's request).
 // torsoMax 0.21 rad (12 degrees): at 0.6 the view caught up 34 degrees at 200 degrees a second
 // once the mouse stopped, and a turn felt too fast (the user, 2026-12-07).
-export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1.5, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.21, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.15, - 0.38 ], readyCant: - 0.7, readyPitch: 0, readyYaw: 0 };
+// readyAt and readyCant: the marker at the ready sits 6 cm lower, 8 cm further out and less
+// canted (29 degrees, was 40) than before 2026-12-08, so the hopper leaves the middle of the
+// view and the gloves still show, as in helmet-camera footage (the user, 2026-12-08).
+export const BODYCAM_DEFAULTS = { stabilization: 0.35, intensity: 1, fov: 72, aimZoom: 1.5, chestDrop: 0, chestForward: 0, torso: 1, torsoRate: 6, torsoMax: 0.21, torsoPitch: 1, leanShift: 0.06, ready: 1, readyAt: [ 0.06, - 0.21, - 0.46 ], readyCant: - 0.5, readyPitch: 0, readyYaw: 0 };
 
 export function createBodycam( { camera, bus, playerId, world, markerLength = 0.5, stockLength = 0.35, settings = {} } ) {
 
