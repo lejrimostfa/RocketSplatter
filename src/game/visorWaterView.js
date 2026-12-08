@@ -141,13 +141,14 @@ export function visorWaterNode( { col, sceneTex, uvd, v, c, q, u, view, glare } 
 	const fogged = thick.mul( float( 1 ).sub( cleared.mul( 0.9 ) ) ).mul( inDrop.oneMinus() ).mul( u.visor );
 	// Frosted: four taps on a cross that turns over a few pixels, so the blur has a grain, not ghosts.
 	// The turn is smooth: turned at random per pixel, the reads scatter and cost twice as much.
-	const off = fogged.mul( 0.013 ), turn = valueNoise( q.mul( 160 ) ).mul( 12.566 );
+	const off = fogged.mul( 0.013 ), turn = valueNoise( q.mul( 30 ) ).mul( 12.566 );
 	const a = vec2( cos( turn ), sin( turn ) ).mul( off ), b = vec2( a.y.negate(), a.x ).mul( 0.6 );
-	const on = ( d ) => sceneTex.sample( uvd.add( vec2( d.x, d.y.mul( u.aspect ) ) ) ).rgb;
+	// Each read is held under a bright sky's level: fog spreads a highlight, it does not sparkle with it.
+	const on = ( d ) => min( sceneTex.sample( uvd.add( vec2( d.x, d.y.mul( u.aspect ) ) ) ).rgb, vec3( 1 ) );
 	const blur = on( a ).add( on( a.negate() ) ).add( on( b ) ).add( on( b.negate() ) ).mul( 0.25 );
 	// Fine condensation: the fog is made of droplets too small to see one by one, that catch the light.
 	const grain = smoothstep( 0.7, 1.0, speck ).mul( 0.06 );
-	let out = mix( col, mix( blur, vec3( lumOf( blur ) ).mul( 0.7 ).add( 0.1 ), 0.55 ).add( grain.mul( lumOf( blur ).add( 0.05 ) ) ), fogged );
+	let out = mix( col, mix( blur, vec3( lumOf( blur ) ).mul( 0.7 ).add( 0.1 ), 0.55 ).add( grain.mul( min( lumOf( blur ), 1 ).add( 0.05 ) ) ), fogged );
 	// The wet trail: the glass is clear there, with a faint sheen at the trail's edges.
 	out = out.add( vec3( lumOf( blur ).mul( 0.12 ) ).mul( smoothstep( 0.05, 0.4, cleared ).mul( smoothstep( 0.95, 0.5, cleared ) ) ).mul( thick ).mul( u.visor ) );
 	if ( ! view ) return { col: out, blur, fogged };
