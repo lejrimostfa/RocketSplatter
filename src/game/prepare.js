@@ -132,7 +132,7 @@ export async function prepare( { query = new URLSearchParams( location.search ),
 
 	// The mask, the visor and the lens are the same in every mode.
 	const visor = createVisor( { bus, painter, renderer, camera, playerId: LOCAL_ID } );
-	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer } );
+	const post = createPost( { renderer, scene, camera, visorLayer: visor.layer, visorWater: visor.view } );
 	// The mask's frame in 3D (maskFrame.js). Made here so that its shader compiles behind the title.
 	const mask = createMaskFrame( { scene, camera, post } );
 
