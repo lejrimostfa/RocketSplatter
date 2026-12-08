@@ -17,7 +17,11 @@
 //   - every joint is fitted to the logical bone it stands for (fitSkin),
 //     and each hand is rolled so its palm faces the way the game's does;
 //   - the surface is indexed for nearest-point queries, which is how a hit
-//     on the posed body finds its place on the modelled one.
+//     on the posed body finds its place on the modelled one;
+//   - options.handCurls (angles in rad, 0 open): the hand at each of those
+//     curls too, as morph targets handL_<angle> and handR_<angle>, relative
+//     to the curled hand. A game that opens or closes the hands sets their
+//     influences (ORBITERR player/body.js). Without it nothing changes.
 // One skin is shared by every player: the geometry is read-only.
 // Event bus: none.
 
@@ -32,7 +36,7 @@ import { softenShoulders } from './skinShoulders.js';
 const HEAD_JOINTS = [ 'Head', 'head_end', 'headfront' ];
 
 /** @returns {Promise<object>} the skin, for createMannequin( { skin } ) and for the material in players.js */
-export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }characters/paintballer.glb` ) {
+export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }characters/paintballer.glb`, { handCurls = null } = {} ) {
 
 	const gltf = await new GLTFLoader().loadAsync( url );
 	let src = null;
@@ -49,6 +53,7 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 	softenShoulders( raw );
 	// The hand is modelled open and the rig has no finger: its fingers are curled here, once (skinHands.js).
 	const hand = handFrame( raw, 'Left' );
+	const open = handCurls?.length && hand ? { ...raw, positions: Float32Array.from( raw.positions ), normals: Float32Array.from( raw.normals ) } : null;
 	if ( hand ) curlHand( raw, hand );
 	const half = mirrorHalf( { ...raw, keep: 'Left' } );
 	// The other palm is the mirror of this one.
@@ -63,6 +68,7 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 	geometry.setAttribute( 'skinIndex', new THREE.Uint16BufferAttribute( half.skinIndex, 4 ) );
 	geometry.setAttribute( 'skinWeight', new THREE.BufferAttribute( half.skinWeight, 4 ) );
 	geometry.setIndex( new THREE.BufferAttribute( half.index, 1 ) );
+	if ( open ) curlTargets( geometry, open, hand, handCurls, half, fit.scale );
 	geometry.computeTangents();
 	geometry.computeBoundingBox(); geometry.computeBoundingSphere();
 
@@ -80,7 +86,52 @@ export async function loadPaintballer( url = `${ import.meta.env.BASE_URL }chara
 		headlessHandlessIndex: withoutBone( half.index, half.skinIndex, half.skinWeight, [ ...head, ...hands ] ),
 		atlasMetres: [ 2 * metres, metres ],
 		bvh: new MeshBVH( geometry ),
+		handCurls: open ? handCurls.slice() : null,
 		textures: { map: mat.map, normalMap: mat.normalMap, roughnessMap: mat.roughnessMap, metalnessMap: mat.metalnessMap },
 	};
+
+}
+
+// The hands at other curls (options.handCurls), as morph targets relative to
+// the drawn hand: two per angle, handL_<angle> then handR_<angle>. Each is
+// the open hand curled to that angle, halved and mirrored like the body, then
+// put in the game's frame (fitSkin: x and z turned, scaled). The fit itself
+// does not move: it depends on the joints and the soles only.
+function curlTargets( geometry, open, hand, curls, half, scale ) {
+
+	const pos = [], nrm = [], drawn = geometry.attributes.position.array;
+	for ( const angle of curls ) {
+
+		const m = { ...open, positions: Float32Array.from( open.positions ), normals: Float32Array.from( open.normals ) };
+		curlHand( m, hand, { angle } );
+		const h = mirrorHalf( { ...m, keep: 'Left' } );
+		if ( h.positions.length !== half.positions.length ) throw new Error( 'handCurls: the halves differ' );
+		for ( const side of [ 'L', 'R' ] ) {
+
+			const dp = new Float32Array( h.positions.length ), dn = new Float32Array( h.positions.length );
+			for ( let v = 0; v < h.positions.length / 3; v ++ ) {
+
+				if ( ( drawn[ v * 3 ] < 0 ) !== ( side === 'L' ) ) continue; // the game's left is -x
+				for ( let c = 0; c < 3; c ++ ) {
+
+					const f = c === 1 ? 1 : - 1, i = v * 3 + c;
+					dp[ i ] = f * ( h.positions[ i ] - half.positions[ i ] ) * scale;
+					dn[ i ] = f * ( h.normals[ i ] - half.normals[ i ] );
+
+				}
+
+			}
+
+			const a = new THREE.BufferAttribute( dp, 3 ), b = new THREE.BufferAttribute( dn, 3 );
+			a.name = b.name = `hand${ side }_${ angle }`;
+			pos.push( a ); nrm.push( b );
+
+		}
+
+	}
+
+	geometry.morphAttributes.position = pos;
+	geometry.morphAttributes.normal = nrm;
+	geometry.morphTargetsRelative = true;
 
 }

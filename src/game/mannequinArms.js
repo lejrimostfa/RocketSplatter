@@ -123,7 +123,8 @@ export function createArmSolver( { P, Q, t, tmp, hold, M, ho, hideHead, vec, cha
 	}
 
 	// A body with no marker (opts.unarmed: levels/staff.js): each arm hangs from its shoulder, the palm to
-	// the thigh, and swings with the walk, one against the other.
+	// the thigh, and swings with the walk, one against the other. ctx.reach (mannequin.js pose, opts.reach)
+	// takes a hand from there toward a wrist target and a hand rotation, by its weight.
 	function hang( ctx ) {
 
 		for ( const k of [ 'L', 'R' ] ) {
@@ -132,6 +133,8 @@ export function createArmSolver( { P, Q, t, tmp, hold, M, ho, hideHead, vec, cha
 			t.v2.set( s * 0.06, - 1, - 0.06 - swing ).normalize();
 			tmp.w.copy( P[ 'upperArm' + k ] ).addScaledVector( t.v2, ( ARM_LENS[ 0 ] + ARM_LENS[ 1 ] ) * 0.97 );
 			aimQuaternion( ARMS[ k ].d, ARMS[ k ].palm, t.v2, t.v.set( - s, 0, 0 ), Q[ 'hand' + k ] );
+			const r = ctx.reach?.[ k ];
+			if ( r && r.w > 0 ) { tmp.w.lerp( r.at, r.w ); Q[ 'hand' + k ].slerp( r.q, r.w ); }
 			arm( k, tmp.w );
 
 		}

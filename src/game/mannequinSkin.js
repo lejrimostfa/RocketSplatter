@@ -30,6 +30,9 @@ export function skinGeometry( skin, hideHead ) {
 
 		geometry = new THREE.BufferGeometry();
 		for ( const [ k, a ] of Object.entries( skin.geometry.attributes ) ) geometry.setAttribute( k, a );
+		// Morph targets too (paintballer.js handCurls), shared like the attributes.
+		Object.assign( geometry.morphAttributes, skin.geometry.morphAttributes );
+		geometry.morphTargetsRelative = skin.geometry.morphTargetsRelative;
 		geometry.setIndex( new THREE.BufferAttribute( index, 1 ) );
 		geometry.boundingBox = skin.geometry.boundingBox; geometry.boundingSphere = skin.geometry.boundingSphere;
 

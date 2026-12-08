@@ -175,6 +175,11 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 	 * reload: { reach, at, tilt } while a pod is loaded (reloadAnim.js) }.
 	 * vaultArc = false keeps the eye on the mover's vault arc.
 	 * unarmed: no marker in the hands: the arms hang, and the marker is no hit shape.
+	 * reach: { L, R } for unarmed arms, each { w, at, q } or null: the wrist goes toward `at` and
+	 *   the hand turns toward `q` by w (0..1), both in the body frame (the feet, turned by bodyYaw).
+	 *   A game whose hands act (ORBITERR player/body.js) uses it. mannequinArms.js hang.
+	 * edit( spec, O ): a last change to the blended pose spec before the fit (O: its offsets),
+	 *   for a posture the poser has no family for (ORBITERR: seated). Called once a frame.
 	 */
 	function pose( st, dt = 0, opts = {} ) {
 
@@ -232,6 +237,7 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 			ax: st.accel?.x ?? 0, az: st.accel?.z ?? 0, carry: Math.max( carry, mem.dead ), contact, reload: alive ? opts.reload : null,
 			vaultT: v?.t ?? 0, plantPoint: v?.handPoint ? toBody( v.handPoint, bodyYaw, st, tmp.plant ) : null,
 			vaultEye: mode === 'vault' && opts.vaultArc !== false ? vaultEye( st, params ) : 0,
+			reach: opts.reach ?? null,
 		};
 		spec = poser.update( st, dt, ctx );
 		wC = clamp( spec[ O.misc + 2 ], 0, 1 );
@@ -242,6 +248,8 @@ export function createMannequin( { hideHead = false, markerModel = createMarkerM
 			spec[ o ] += f.x; spec[ o + 1 ] += f.y; spec[ o + 2 ] += f.z; spec[ O[ 'footRot' + s ] + 1 ] += f.yaw;
 
 		}
+
+		opts.edit?.( spec, O );
 
 		let eyeAt = st.eyeHeight ?? p.eye.stand;
 		if ( ! outside || first || Math.abs( eyeAt - mem.eye.x ) > 1.2 ) { mem.eye.x = eyeAt; mem.eye.v = 0; }
