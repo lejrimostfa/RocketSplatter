@@ -179,3 +179,30 @@ describe( 'bodycam behind the chest', () => {
 	} );
 
 } );
+
+describe( 'bodycam under a raised block', () => {
+
+	// A truck's box, 1 m off the ground (src/levels/supermarket/site.js), 8 m long along x.
+	const truck = { id: 'truck', type: 'box', center: { x: 0, y: 2.2, z: 0 }, half: { x: 4, y: 1.2, z: 1.25 }, yaw: 0, surface: 'plastic', walkable: true };
+	function at( x, z, posture, eyeHeight ) {
+
+		const camera = new THREE.PerspectiveCamera( 72, 4 / 3, 0.03, 500 );
+		const cam = createBodycam( { camera, bus: { on: () => () => {} }, playerId: 'you', world: { colliders: [ truck ] }, settings: { intensity: 0 } } );
+		cam.update( 1 / 60, { pos: { x, y: 0, z }, eyeHeight, lean: 0, speed: 0, posture, mode: 'ground', exertion: 0, stride: 0, accel: { x: 0, z: 0 } }, 0, 0, null );
+		return camera.position;
+
+	}
+
+	it( 'stays with a crouched body under it, under its floor, and keeps a standing one off its flank', () => {
+
+		const under = at( 1.5, 0.3, 'crouch', 1.05 );
+		expect( under.x ).toBeCloseTo( 1.5, 6 );
+		expect( under.z ).toBeCloseTo( 0.3, 6 );
+		expect( under.y ).toBeLessThan( 1 );
+		const beside = at( 1.5, 1.3, 'stand', 1.68 );
+		expect( beside.z ).toBeGreaterThan( 1.25 + 0.15 );
+		expect( beside.y ).toBeCloseTo( 1.68, 6 );
+
+	} );
+
+} );

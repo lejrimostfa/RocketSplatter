@@ -263,7 +263,7 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 		// The head sways across and along with the balance.
 		camera.position.x += sway * ( rx * H.across * bal.z - Math.sin( viewYaw ) * H.along * bal.x );
 		camera.position.z += sway * ( rz * H.across * bal.z - Math.cos( viewYaw ) * H.along * bal.x );
-		keepOut( camera.position );
+		keepOut( camera.position, state.pos.y, state.pos.y + state.eyeHeight );
 		camera.quaternion.setFromEuler( e.set( pitch, yaw, roll ) );
 		const fov = S.fov / ( 1 + ( Math.max( 1, S.aimZoom ) - 1 ) * sight * sight * ( 3 - 2 * sight ) );
 		if ( Math.abs( camera.fov - fov ) > 1e-3 ) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -273,9 +273,16 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 
 	// The lens never enters cover: a head pressed on a bunker stops at its
 	// skin. Cover is the simulation's own shapes, padded by the lens.
-	function keepOut( p ) {
+	// A block raised over the ground (a truck's box, 1 m up) is a roof a
+	// crouched or prone body passes under: the lens stays under its floor,
+	// with the head, instead of being pushed out to its side. Pushed out, the
+	// view stood at the truck's flank while the body crawled on alone.
+	// Only a body whose eye is at most `fits` over that floor goes under it: a
+	// standing body beside the truck is held off its flank as before.
+	// feet, eye: the body's feet and eye heights.
+	function keepOut( p, feet = - Infinity, eye = Infinity ) {
 
-		const pad = 0.16, under = 0.05;
+		const pad = 0.16, under = 0.05, overhead = 0.5, below = 0.04, fits = 0.12;
 		for ( const c of world.colliders ) {
 
 			// A hedge or a ladder is no skin to stop at. Neither is a layer the
@@ -295,6 +302,8 @@ export function createBodycam( { camera, bus, playerId, world, markerLength = 0.
 				let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
 				const hx = c.half.x + pad, hz = c.half.z + pad;
 				if ( Math.abs( lx ) >= hx || Math.abs( lz ) >= hz ) continue;
+				const floor = c.center.y - c.half.y;
+				if ( floor - feet > overhead && eye - floor < fits ) { p.y = Math.min( p.y, floor - below ); continue; }
 				if ( hx - Math.abs( lx ) < hz - Math.abs( lz ) ) lx = Math.sign( lx || 1 ) * hx; else lz = Math.sign( lz || 1 ) * hz;
 				p.x = c.center.x + lx * cs + lz * sn; p.z = c.center.z - lx * sn + lz * cs;
 
