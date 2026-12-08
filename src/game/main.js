@@ -582,6 +582,7 @@ export async function play( mode, prepared ) {
 		ear.copy( camera.position );
 		audio.setListener( camera.position, fwd.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion ), tmp.set( 0, 1, 0 ).applyQuaternion( camera.quaternion ) );
 		audio.setExertion( you.mover.state.exertion );
+		post.setExertion?.( you.mover.state.exertion );
 
 		post.render( dt );
 		frames ++; fpsT += dt;
@@ -604,6 +605,7 @@ export async function play( mode, prepared ) {
 	fCam.add( bodycam.settings, 'stabilization', 0, 1, 0.01 );
 	fCam.add( bodycam.settings, 'intensity', 0, 1.5, 0.01 ).name( 'motion intensity' );
 	fCam.add( bodycam.settings, 'handheld', 0, 2, 0.01 ).name( 'balance sway and tremor' );
+	fCam.add( post.settings, 'strain', 0, 2, 0.01 ).name( 'exhaustion blur and dark edges' );
 	fCam.add( post.settings, 'lens', 0, 1, 0.01 ).name( 'lens (wide to fisheye)' ).onChange( ( v ) => { bodycam.settings.fov = post.setLens( v ).fov; } );
 	fCam.add( bodycam.settings, 'fov', 55, 110, 1 ).listen();
 	fCam.add( bodycam.settings, 'aimZoom', 1, 1.8, 0.01 ).name( 'zoom when sighting (1: none)' );

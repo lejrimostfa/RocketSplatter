@@ -16,12 +16,17 @@
 //             moving air; paint that hides what is behind it and bleeds
 //             its colour into the glare; the mask's frame at the edges
 //             (flat here, or the 3D one of maskFrame.js in the scene)
+//   strain    out of breath the eye fails before the camera: a blur that
+//             grows toward the edges, and the edges darken and lose colour
+//             (tunnel vision). From exertion 0.35, full at 1, slow to come
+//             and slower to go (STRAIN). `strain` scales it, 0 is off.
 //   sensor    (sensor.js) sharpening and colour at a lower resolution
 //             after the lens; a little luminance noise, more in the dark;
 //             then highlights that clip, lifted blacks, washed colour
 // Not done: motion blur, compression blocks, a LUT, rain on the visor.
 // Event bus: none. main.js sets sunUV, sunVis and fog every frame, in scene
-// coordinates, and calls focusAt() with the distance the view points at.
+// coordinates, and calls focusAt() with the distance the view points at,
+// and setExertion() with the local player's exertion.
 
 import * as THREE from 'three/webgpu';
 import { createScenePass } from '../render/scenePass.js';
@@ -37,8 +42,13 @@ import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
 export const POST_DEFAULTS = {
 	lens: LENS_DEFAULT, distortion: lensPreset( LENS_DEFAULT ).distortion, fringe: 1, vignette: 0.32, grain: 0.5,
 	dof: 1, veil: 1, sharpen: 1, chroma: 1, sensor: 1, saturation: SENSOR.saturation,
-	visor: true, flatFrame: true, flare: true, shafts: 1, autoExposure: true, exposureKey: 0.13,
+	visor: true, flatFrame: true, flare: true, shafts: 1, autoExposure: true, exposureKey: 0.13, strain: 1,
 };
+// Exhaustion (the user, 2026-12-08: a long run should blur the view and darken its edges).
+// from, full: exertion where it starts and where it is whole. rise, fall: per second.
+// blur, edgeBlur: disc radius in frame heights, all over and added at the edge. dark, grey: at the edge.
+// The blur stays under the depth of field's limit (DOF.max): the lens gather has 12 taps, and a wider disc splits into copies.
+const STRAIN = { from: 0.35, full: 1, rise: 0.25, fall: 0.12, blur: 0.0012, edgeBlur: 0.0055, dark: 0.97, grey: 0.5 };
 // Disc radius per dioptre out of focus, and its limit, in frame heights.
 const DOF = { perDioptre: 0.0032, max: 0.0065 };
 
@@ -51,7 +61,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		visor: uniform( 1 ), flatFrame: uniform( 1 ), fog: uniform( 0 ), sunUV: uniform( new THREE.Vector2( 0.5, - 1 ) ), sunVis: uniform( 0 ), flare: uniform( 1 ),
 		aspect: uniform( 1.6 ), time: uniform( 0 ), shafts: uniform( 1 ), sunAhead: uniform( 0 ), wet: uniform( 1 ), dirt: uniform( 0.55 ),
 		// Lens and sensor. sunScreen is sunUV seen through the distortion.
-		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
+		rim: uniform( 0.9 ), edgeBlur: uniform( 0 ), strain: uniform( 0 ), strainBlur: uniform( new THREE.Vector2() ), smear: uniform( 0 ), dof: uniform( 0 ), dofMax: uniform( 0 ), focus: uniform( 12 ),
 		px: uniform( 1 / 900 ), pxUV: uniform( new THREE.Vector2( 1 / 1600, 1 / 900 ) ), near: uniform( camera.near ), far: uniform( camera.far ),
 		sunScreen: uniform( new THREE.Vector2( 0.5, - 1 ) ), veil: uniform( 0 ), veilAt: uniform( new THREE.Vector2( 0.5, 0.2 ) ), sharpen: uniform( 0 ), chroma: uniform( 0 ), sensor: uniform( 1 ), saturation: uniform( SENSOR.saturation ),
 	};
@@ -117,6 +127,11 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	const frame = clamp( brow.add( sides ).add( nose ).add( chin ), 0, 1 ).mul( u.visor ).mul( u.flatFrame );
 	col = mix( col, vec3( 0.012, 0.012, 0.014 ), frame );
 
+	// Strain: the edges darken and lose colour, inward as it grows.
+	// Measured on the screen, not the scene: 1 at the middle of each edge, 2 in the corners.
+	const tunnel = smoothstep( float( 1.0 ).sub( u.strain.mul( 0.85 ) ), 1.45, dot( c, c ).mul( 4 ).add( valueNoise( q.mul( 1.7 ).add( u.time.mul( 0.15 ) ) ).mul( 0.2 ) ) ).mul( u.strain );
+	col = mix( col, vec3( lumOf( col ) ), tunnel.mul( STRAIN.grey ) ).mul( float( 1 ).sub( tunnel.mul( STRAIN.dark ) ) );
+
 	// Lens falloff, exposure, then sensor noise scaled by the signal.
 	col = col.mul( float( 1 ).sub( u.vignette.mul( r2 ).mul( 1.6 ) ).max( 0 ) ).mul( u.exposure );
 	// Veil: a haze over the whole glass, denser toward where the light is.
@@ -148,6 +163,7 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 
 	meterMat.fragmentNode = vec4( sum.div( 64 ), over.div( 24 ) );
 	const meter = new THREE.QuadMesh( meterMat );
+	let strain = 0, exertion = 0;
 	let frameNo = 0, reading = false, measured = 0.18, exposure = 1, focusWant = 12, tooBright = 0;
 	const brightAt = new THREE.Vector2( 0.5, 0.2 );
 	const size = new THREE.Vector2(), spot = { x: 0, y: 0 };
@@ -170,6 +186,9 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		u.veilAt.value.x += ( spot.x - u.veilAt.value.x ) * ease; u.veilAt.value.y += ( spot.y - u.veilAt.value.y ) * ease;
 		u.sharpen.value = 0.55 * S.sharpen; u.chroma.value = 0.6 * Math.min( 1.6, S.chroma ); u.sensor.value = S.sensor;
 		u.near.value = camera.near; u.far.value = camera.far;
+		const sw = S.strain * THREE.MathUtils.smoothstep( exertion, STRAIN.from, STRAIN.full );
+		strain += Math.max( - STRAIN.fall * dt, Math.min( STRAIN.rise * dt, sw - strain ) );
+		u.strain.value = strain; u.strainBlur.value.set( STRAIN.blur * strain, STRAIN.edgeBlur * strain );
 		renderer.getDrawingBufferSize( size );
 		u.px.value = 1 / Math.max( 2, size.y ); u.pxUV.value.set( 1 / Math.max( 2, size.x ), 1 / Math.max( 2, size.y ) );
 		// The focus is pulled in dioptres: fast across the far range, slower up close.
@@ -211,6 +230,9 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 		// The lens in one number. Returns the preset, for the field of view.
 		setLens( lens ) { S.lens = lens; const L = lensPreset( lens ); S.distortion = L.distortion; return L; },
 		// Distance in metres the view points at. The lens settles on it.
+		// The local player's exertion, 0..1 (sim state). Drives the strain.
+		setExertion( e ) { exertion = e; },
+		get strain() { return strain; },
 		focusAt( d ) { focusWant = Math.min( FOCUS_RANGE[ 1 ], Math.max( FOCUS_RANGE[ 0 ], d ) ); },
 		get exposure() { return exposure; }, get measured() { return measured; }, get focus() { return u.focus.value; },
 	};

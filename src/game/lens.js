@@ -122,7 +122,9 @@ export function lensColour( { sceneTex, depthTex, toViewZ, uv, u } ) {
 	const coc = ( d ) => clamp( u.dof.mul( abs( d.reciprocal().sub( u.focus.reciprocal() ) ) ), 0, u.dofMax );
 	// Softness of the glass: none in the middle, growing toward the corner.
 	const corner = u.aspect.mul( u.aspect ).add( 1 ).mul( 0.25 );
-	const edge = u.edgeBlur.mul( smoothstep( 0.2, 1.0, r2.div( corner ) ).pow( 1.5 ) );
+	const edge = u.edgeBlur.mul( smoothstep( 0.2, 1.0, r2.div( corner ) ).pow( 1.5 ) )
+		// An exhausted eye (post.js strain): a blur all over, more toward the edge. Absent: none.
+		.add( u.strainBlur ? u.strainBlur.x.add( u.strainBlur.y.mul( smoothstep( 0.05, 1.0, r2.div( corner ) ) ) ) : 0 );
 	const dC = depthAt( uvd );
 	const rC = coc( dC ).add( edge );
 	const floor = u.px.mul( 0.56 ); // a disc is never smaller than a pixel
