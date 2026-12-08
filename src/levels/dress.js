@@ -11,6 +11,7 @@
 //   pallet   a wooden pallet under the load, two straps round it
 //   car      bumpers and mirrors (its windows and lights are painted on
 //            the block itself: blocks.js, look 'car')
+//   ductVent a vent in a duct's floor: its frame and flat bars (kit.js grilleParts), the parts a ball meets
 // All the straight parts are one instanced box and all the wheels one
 // instanced cylinder: two draw calls for a level, two shaders.
 // pose( colliderId, { px, py, angle } ) turns every part of one block about the line along z through
@@ -18,13 +19,13 @@
 // Event bus: none. blocks.js calls it with the level's colliders.
 
 import * as THREE from 'three/webgpu';
-import { BLOCKS } from './kit.js';
+import { BLOCKS, grilleParts } from './kit.js';
 import { PRODUCTS_DEFAULTS as GOODS } from './products.js';
 import { OUT } from './productsView.js';
 import { rackParts } from './rack.js';
 
 const POST_PROUD = 0.003; // m, a rack's post out of the faces of its boards, top, base and underside
-const C = { rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
+const C = { vent: 0x5b6165, rail: 0xb9a548, rung: 0x8f8038, board: 0xb4b8bc, price: 0xf2f0e8, belt: 0x16171a, screen: 0x0d1014, post: 0x70757c, rim: 0xf4f5f6, plinth: 0x2a2d31, wood: 0xa8824f, strap: 0x1b1b1b, bumper: 0x1c1d20, tyre: 0x121212, hub: 0x9a9da3 };
 
 export function createDress( { scene, colliders, skip = null } ) {
 
@@ -42,6 +43,7 @@ export function createDress( { scene, colliders, skip = null } ) {
 			for ( let y = 0.28; y < h - 0.1; y += 0.28 ) bar( c, 0, y, 0, w - 0.08, 0.03, 0.03, C.rung );
 
 		} else if ( c.block === 'wheel' ) wheels.push( c );
+		else if ( k.grille ) for ( const [ x0, y0, z0, x1, y1, z1 ] of grilleParts( c ) ) bar( c, ( x0 + x1 ) / 2, ( y0 + y1 ) / 2, ( z0 + z1 ) / 2, x1 - x0, y1 - y0, z1 - z0, C.vent );
 		else if ( k.goods ) {
 
 			// The rack's own parts, as a ball meets them. A board (thin, not a post) runs out under the goods' fronts.

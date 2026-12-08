@@ -17,6 +17,7 @@ export const AUDIO_EVENTS = [
 	'civilianScreamed', // a civilian cries out (levels/life.js)
 	'shelfToppled', 'shelfLanded', // a run of shelves goes over, then strikes the floor (levels/toppleWire.js)
 	'goodsFell', // packs of a shelf struck the floor (levels/runtime/supermarket.js)
+	'glassBroken', // a pane of a skylight broke (levels/skylights.js)
 ];
 
 const v3 = ( v, d ) => ( v && Number.isFinite( v.x ) && Number.isFinite( v.y ) && Number.isFinite( v.z ) ? { x: v.x, y: v.y, z: v.z } : d );

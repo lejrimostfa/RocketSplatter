@@ -5,6 +5,7 @@ import * as weapon from './voicesWeapon.js';
 import * as impact from './voicesImpact.js';
 import * as splash from './voicesSplash.js';
 import * as move from './voicesMove.js';
+import * as glass from './voicesGlass.js';
 
 export const RECIPES = {
 	marker: weapon.marker,
@@ -40,4 +41,5 @@ export const RECIPES = {
 	creak: move.creak,
 	crash: move.crash,
 	scream: move.scream,
+	shatter: glass.shatter,
 };

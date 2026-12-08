@@ -2,8 +2,9 @@
 // blocks (levels/blocks.js) and the goods on its shelves, which a ball
 // knocks off and a crawling body pushes out of a crawl bay
 // (levels/products.js, productsView.js). Under its roof the light comes
-// from the skylights (glazed, with a metal bar every 2 m) and from ceiling lights: a strip over each aisle, and
-// one even fill for the lot (real lights per strip would cost too much).
+// from the skylights (a pane of glass every 2 m, between metal bars, levels/skylights.js) and from ceiling lights:
+// a strip over each aisle, and one even fill for the lot (real lights per strip would cost too much).
+// A pane breaks under a ball or a body that lands on it: shards, a sound (glassBroken), a hole to drop through.
 // Its site is
 // levels/supermarket/site.js; its staff and shoppers come through
 // levels/life.js. Hooks: see levels/registry.js.
@@ -13,13 +14,15 @@
 // A run of shelves can be pushed over, and falls like a domino on the next (levels/toppleWire.js): the staff
 // stand it up and put its goods back.
 // Bus: listens to paintballImpact (a ball broke on a shelf, or on a pack on
-// the floor) and emits propBroken { colliderId, point, kind: 'products', count }
+// the floor; levels/skylights.js: on a pane) and footstep (skylights.js: a landing on a pane), and emits
+// glassBroken (skylights.js), propBroken { colliderId, point, kind: 'products', count }
 // and goodsFell { point, count, speed } (packs struck the floor: audio/mixMove.js).
 
 import * as THREE from 'three/webgpu';
 import { float, vec3, abs, fract, max, mix, step, smoothstep } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { AISLES, BUILDING, CEILING } from '../supermarket/site.js';
+import { createSkylights } from '../skylights.js';
 import { createBlocks } from '../blocks.js';
 import { loadModels, createBlockModels } from '../models.js';
 import { createProducts, packRGB, shoveBy } from '../products.js';
@@ -38,27 +41,11 @@ const CLATTER = { every: 0.07 };
 // The ceiling lights: what the strips look like, and the fill they stand for.
 const LAMPS = { color: 0xfff3e0, glow: 2.2, fill: 0.55, width: 0.25, length: 18 };
 
-// The skylights' glazing: a pane in each gap of the roof and a metal bar across it every `every` metres.
-// The pane casts no shadow, so the sun comes in as before. Neither has a collider: a ball still flies out.
-const GLAZING = { every: 2, bar: 0.06, glass: 0xbfd6e0, opacity: 0.22, frame: 0x8a8e92 };
-
-function addSkylights( scene ) {
-
-	const width = 2 * AISLES.skyHalf, length = 2 * BUILDING.halfZ - 0.4, count = Math.floor( length / GLAZING.every ) + 1;
-	const pane = new THREE.Mesh( new THREE.BoxGeometry( width, 0.02, length ), new THREE.MeshStandardNodeMaterial( { color: GLAZING.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: GLAZING.opacity, depthWrite: false } ) );
-	const bars = new THREE.InstancedMesh( new THREE.BoxGeometry( width, GLAZING.bar, GLAZING.bar ), new THREE.MeshStandardNodeMaterial( { color: GLAZING.frame, roughness: 0.4, metalness: 0.7 } ), AISLES.sky.length * count );
-	const at = new THREE.Matrix4();
-	AISLES.sky.forEach( ( x, i ) => { for ( let k = 0; k < count; k ++ ) bars.setMatrixAt( i * count + k, at.makeTranslation( x, CEILING + 0.13, - length / 2 + k * GLAZING.every ) ); } );
-	bars.castShadow = true; bars.name = 'skylightBars';
-	scene.add( bars );
-	for ( const x of AISLES.sky ) { const m = pane.clone(); m.position.set( x, CEILING + 0.17, 0 ); m.name = 'skylightGlass'; scene.add( m ); }
-
-}
 
 export function createRuntime() {
 
 	const rng = mulberry32( 61 );
-	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null, floor = null, world = null, shapes = null, quiet = 0, dress = null, blocks = null, topple = null;
+	let products = null, view = null, marks = null, seed = 1, bodies = [], bus = null, floor = null, world = null, shapes = null, quiet = 0, dress = null, blocks = null, topple = null, sky = null;
 	const walkers = []; // the staff and the shoppers, with where each stood a frame ago: they kick the goods too
 	const hex = ( k ) => packRGB( k ).reduce( ( n, v ) => n * 256 + Math.round( Math.min( 1, v ) * 255 ), 0 );
 
@@ -94,7 +81,7 @@ export function createRuntime() {
 			const lamp = new THREE.MeshStandardNodeMaterial( { color: 0x202020, emissive: LAMPS.color, emissiveIntensity: LAMPS.glow } );
 			const strip = new THREE.BoxGeometry( LAMPS.width, 0.06, LAMPS.length );
 			for ( const x of AISLES.lit ) for ( const z of [ - 10, 10 ] ) { const m = new THREE.Mesh( strip, lamp ); m.position.set( x, CEILING - 0.05, z ); m.name = 'lamp'; scene.add( m ); }
-			addSkylights( scene );
+			sky = createSkylights( { scene, colliders, rng: mulberry32( 29 ) } );
 			const fill = new THREE.AmbientLight( LAMPS.color, LAMPS.fill );
 			fill.name = 'ceilingFill';
 			scene.add( fill );
@@ -108,6 +95,7 @@ export function createRuntime() {
 			marks = m; bodies = players; bus = b; world = w;
 			floor = createGoodsFloor( { products } );
 			topple = createToppleWire( { bus, colliders: blocks, products, dress, bodies: players, rng } );
+			sky.wire( { bus, world } );
 			bus.on( 'paintballImpact', ( e ) => {
 
 				if ( e.outcome !== 'break' ) return;
@@ -131,7 +119,7 @@ export function createRuntime() {
 
 		},
 
-		newRound() { topple.reset(); products.reset(); view.update( true ); },
+		newRound() { topple.reset(); products.reset(); view.update( true ); sky.reset(); },
 
 		// Behind the curtain: draw one frame with nothing culled, so every shader of the level is compiled and every
 		// texture is on the GPU before play. Without it each block froze the picture the first time it came into view.
@@ -148,8 +136,9 @@ export function createRuntime() {
 
 		update( dt, live ) {
 
-			// Shelves pushed over, falling, lying, and the staff at work on them.
+			// Shelves pushed over, falling, lying, and the staff at work on them. Glass that falls.
 			topple.update( dt, live );
+			sky.update( dt );
 
 			// A prone body pushes the goods of a full crawl bay out of its way: at its chest and half a metre ahead.
 			for ( const p of bodies ) {

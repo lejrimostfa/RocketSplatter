@@ -5,7 +5,8 @@
 // bot does not see through one. Only a cast with a radius (a ball, sim/ballistics.js) asks the
 // collider's `flightCast`, which createRackCast() makes.
 // rackParts() gives the same solid parts to levels/dress.js, which draws them: what stops a ball is
-// what is seen. No three.js. Event bus: none.
+// what is seen. createPartsCast() is the same cast over any list of parts (a vent's grille, kit.js).
+// No three.js. Event bus: none.
 
 export const RACK = { post: 0.05, top: 0.04 };
 
@@ -49,6 +50,40 @@ function slab( x0, y0, z0, x1, y1, z1, r ) {
 
 	if ( axis < 0 || tMin < 0 || tMin > 1 || tMin >= HIT.t ) return;
 	HIT.t = tMin; HIT.axis = axis; HIT.sign = sign;
+
+}
+
+// Segment a + d t in world space into the frame of collider c (x across, y up from its underside, z along).
+function toFrame( c, a, d, cs, sn ) {
+
+	const px = a.x - c.center.x, pz = a.z - c.center.z;
+	O[ 0 ] = px * cs - pz * sn; O[ 1 ] = a.y - ( c.center.y - c.half.y ); O[ 2 ] = px * sn + pz * cs;
+	V[ 0 ] = d.x * cs - d.z * sn; V[ 1 ] = d.y; V[ 2 ] = d.x * sn + d.z * cs;
+	HIT.t = Infinity;
+
+}
+
+// The nearest hit kept in HIT, as t, with its outward normal in world space written in n.
+function hitOut( n, cs, sn ) {
+
+	if ( HIT.t === Infinity ) return Infinity;
+	const lx = HIT.axis === 0 ? HIT.sign : 0, lz = HIT.axis === 2 ? HIT.sign : 0;
+	n.x = lx * cs + lz * sn; n.y = HIT.axis === 1 ? HIT.sign : 0; n.z = - lx * sn + lz * cs;
+	return HIT.t;
+
+}
+
+/** The cast of what flies against the solid `parts` of collider c (boxes in its frame, as rackParts gives them). */
+export function createPartsCast( c, parts ) {
+
+	const cs = Math.cos( c.yaw || 0 ), sn = Math.sin( c.yaw || 0 );
+	return function flightCast( a, d, r, n ) {
+
+		toFrame( c, a, d, cs, sn );
+		for ( const b of parts ) slab( b[ 0 ], b[ 1 ], b[ 2 ], b[ 3 ], b[ 4 ], b[ 5 ], r );
+		return hitOut( n, cs, sn );
+
+	};
 
 }
 
