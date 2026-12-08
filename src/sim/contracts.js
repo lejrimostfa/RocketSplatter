@@ -115,7 +115,7 @@
  * @property {number} yaw
  * @property {number} pitch
  * @property {'stand'|'crouch'|'prone'} posture
- * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'|'ladder'} mode
+ * @property {'ground'|'air'|'slide'|'kneeSlide'|'vault'|'ladder'|'float'} mode   float: weightless (mover.float, moveFloat.js)
  * @property {number} lean       smoothed -1..1
  * @property {{x:number,z:number}} leanOff  world offset of the body from where its lean began: what the sidestep really moved
  * @property {number} bodyYaw    where the hips face: the yaw unless the input gives its own

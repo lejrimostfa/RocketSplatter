@@ -1,5 +1,5 @@
 // Pose intents of the mannequin. Each family (stand, crouch, prone, slide,
-// knee slide, vault, air) writes a flat spec: pelvis place and angles, spine
+// knee slide, vault, air, float) writes a flat spec: pelvis place and angles, spine
 // angles, foot targets and knee poles, arm poles and a few weights. Family
 // weights follow the mover state over about 0.2 s and the specs are blended
 // linearly. A change between standing and lying goes through the crouch.
@@ -20,12 +20,13 @@ const KEYS = [ 'pelvis', 'pelvisRot', 'belly', 'chest', 'chestShift', 'head', 'f
  */
 export const O = Object.fromEntries( KEYS.map( ( k, i ) => [ k, i * 3 ] ) );
 export const SPEC_SIZE = KEYS.length * 3;
-export const FAMILIES = [ 'stand', 'crouch', 'prone', 'slide', 'knee', 'vault', 'air' ];
+export const FAMILIES = [ 'stand', 'crouch', 'prone', 'slide', 'knee', 'vault', 'air', 'float' ];
 // How long a family takes to come in (damp time, s; it settles in about three
 // times that). Getting down flat or up from it takes longer than a crouch.
 // A slide, a vault or a jump starts at once: those follow the mover as they
 // always did (BLEND_TAU), because the eye drops with them and the body must keep up.
-const BLEND_TIME = { stand: 0.075, crouch: 0.075, prone: 0.1 }, BLEND_TAU = 0.07;
+// Weightless, the limbs let go slowly.
+const BLEND_TIME = { stand: 0.075, crouch: 0.075, prone: 0.1, float: 0.25 }, BLEND_TAU = 0.07;
 // The walk of the trunk, seen from outside (x.outside). The hips swing over
 // the standing foot, the hip of the leg in the air drops, the leading hip
 // goes forward and the shoulders turn back against it, so the marker stays
@@ -39,7 +40,7 @@ export const TRUNK = { sway: 0.024, drop: 0.05, yaw: 0.07, yawRun: 0.1, counter:
 // sees them. A trunk pitched 0.95 rad put the eye 45 cm ahead of the
 // pelvis and ahead of the knees: off balance, and no body in view.
 export const CROUCH = { back: 0.2, hip: 0.2, spine: 0.15 };
-const _q = new Quaternion(), _v = new Vector3();
+const _q = new Quaternion(), _v = new Vector3(), _h = new Vector3();
 
 const put = ( s, k, x, y, z ) => { s[ O[ k ] ] = x; s[ O[ k ] + 1 ] = y; s[ O[ k ] + 2 ] = z; };
 const sideKey = ( k, side ) => k + ( side < 0 ? 'L' : 'R' );
@@ -49,6 +50,7 @@ export function familyOf( st, alive ) {
 
 	if ( st.mode === 'vault' ) return 'vault';
 	if ( st.mode === 'air' ) return 'air';
+	if ( st.mode === 'float' ) return st.posture === 'prone' ? 'prone' : 'float';
 	if ( alive && st.mode === 'slide' ) return 'slide';
 	if ( alive && st.mode === 'kneeSlide' ) return 'knee';
 	if ( ! alive ) return 'stand';
@@ -162,6 +164,36 @@ function air( s, x ) {
 
 	gait( s, { ...x, amp: 0, speed: 0, run: 0 }, 0 );
 	for ( const side of [ - 1, 1 ] ) put( s, sideKey( 'foot', side ), side * 0.12, 0.3 + ( side < 0 ? 0.08 : 0 ), - 0.08 );
+	s[ O.extra + 2 ] = 1;
+
+}
+
+/**
+ * Weightless (the mover's float mode): the relaxed body of a sleeper in orbit. Hips and knees bend a
+ * little, the feet hang ahead of the hips with the toes down, the trunk rounds. Each limb drifts slowly
+ * on its own beat. x.curl (0..1, eased by the poser) draws the knees up to the chest. The feet ride the
+ * pelvis (feetFollow 1): nothing is planted.
+ */
+function float( s, x ) {
+
+	common( s, x );
+	const c = x.curl ?? 0, t = x.time ?? 0, seed = x.seed ?? 0;
+	const drift = ( f, ph ) => Math.sin( t * f + seed + ph );
+	put( s, 'pelvis', 0, 0.99, 0 );
+	put( s, 'pelvisRot', - 0.08 - 0.5 * c + 0.03 * drift( 0.5, 1 ), 0.04 * drift( 0.37, 2 ), 0.03 * drift( 0.29, 3 ) );
+	put( s, 'belly', - 0.06 - 0.25 * c, 0, 0 );
+	s[ O.chest ] = - 0.05 - 0.2 * c + 0.02 * drift( 0.41, 4 );
+	for ( const side of [ - 1, 1 ] ) {
+
+		const h = hipAt( s, side, _h ), ph = side < 0 ? 0 : 2.1;
+		put( s, sideKey( 'foot', side ), side * ( 0.13 + 0.03 * drift( 0.33, ph ) ), h.y - lerp( 0.84, 0.32, c ) + 0.04 * drift( 0.45, ph + 1 ), h.z - lerp( 0.2, 0.45, c ) + 0.05 * drift( 0.38, ph + 2 ) );
+		put( s, sideKey( 'pole', side ), side * 0.15, 0.3, - 1 );
+		put( s, sideKey( 'footRot', side ), - 0.45 + 0.1 * drift( 0.31, ph + 3 ), 0, 0 );
+
+	}
+
+	s[ O.misc ] = x.carry;
+	s[ O.extra ] = - 0.4 * ( 1 - x.carry );
 	s[ O.extra + 2 ] = 1;
 
 }
@@ -294,7 +326,7 @@ export function vaultEye( st, p ) {
 
 }
 
-const BUILD = { stand: ( s, x ) => gait( s, x, 0 ), crouch: ( s, x ) => gait( s, x, 1 ), prone, slide, knee, vault, air };
+const BUILD = { stand: ( s, x ) => gait( s, x, 0 ), crouch: ( s, x ) => gait( s, x, 1 ), prone, slide, knee, vault, air, float };
 
 /** Per mannequin blend state: family weights, one spec per family, the blended spec. */
 export function createPoser( params ) {
@@ -302,7 +334,7 @@ export function createPoser( params ) {
 	const w = Object.fromEntries( FAMILIES.map( ( f ) => [ f, 0 ] ) );
 	const specs = Object.fromEntries( FAMILIES.map( ( f ) => [ f, new Float32Array( SPEC_SIZE ) ] ) );
 	const out = new Float32Array( SPEC_SIZE );
-	const blend = { dead: 0, travel: 0, first: true }, vel = Object.fromEntries( FAMILIES.map( ( f ) => [ f, { x: 0, v: 0 } ] ) );
+	const blend = { dead: 0, travel: 0, first: true, curl: 0 }, vel = Object.fromEntries( FAMILIES.map( ( f ) => [ f, { x: 0, v: 0 } ] ) );
 	return {
 		weights: w, blend, out,
 		/** x: per frame context built by mannequin.js. Returns the blended spec. */
@@ -326,9 +358,11 @@ export function createPoser( params ) {
 			}
 
 			blend.first = false;
+			// Weightless and crouched, the body curls up (the float family).
+			blend.curl += ( ( st.mode === 'float' && st.posture === 'crouch' ? 1 : 0 ) - blend.curl ) * follow( 0.12, dt );
 
 			out.fill( 0 );
-			x.p = params;
+			x.p = params; x.curl = blend.curl;
 			for ( const f of FAMILIES ) {
 
 				if ( w[ f ] < 1e-3 ) continue;

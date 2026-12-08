@@ -147,6 +147,18 @@ export const MOVEMENT_DEFAULTS = {
 	softSink: 0.06,
 	contactInterval: 0.05,
 
+	// Weightless (moveFloat.js, mover.float( true )): off until a game turns it on.
+	floatReach: 0.6, // m from the body to a surface a hand or a foot can push on
+	floatPush: 2.5, // m/s^2 along the wish while a surface is within reach
+	floatPushMax: 1.4, // m/s a push-off reaches along the wish
+	floatAir: 0.05, // m/s^2 in open air: almost nothing
+	floatAirMax: 0.3, // m/s that open air control reaches
+	floatDrag: 0.02, // 1/s, the cabin air: momentum is kept
+	floatBounce: 0.3, // share of the normal speed given back by a hit (a padded hull)
+	floatGlide: 0.6, // share of the other speed kept by a hard hit
+	floatHard: 0.6, // m/s of normal speed that makes a hit hard (full glide loss)
+	floatHitMin: 0.25, // m/s of normal speed that emits floatHit
+
 	// Gait.
 	stepBase: 0.35,
 	stepPerSpeed: 0.19, // step length = stepBase + stepPerSpeed * speed

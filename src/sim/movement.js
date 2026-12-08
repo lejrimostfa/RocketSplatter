@@ -1,14 +1,15 @@
 // Player mover: ground locomotion with momentum, postures, air, slides,
-// vaults, jumps, ladders and hiding places. createMover() returns
-// { id, state, params, step, teleport }. step() substeps at params.substep
+// vaults, jumps, ladders, hiding places and weightlessness. createMover() returns
+// { id, state, params, step, teleport, float, ... }. step() substeps at params.substep
 // and mutates `state` in place. All events go out on the bus given at
 // creation: footstep, slideStarted, slideMoved, slideEnded, vaultStarted,
 // vaultEnded, playerContact, postureChanged, postureBlocked, jumpStarted,
-// playerJumped, ladderGrabbed, ladderLeft, hiddenChanged, rustle. Walkable
+// playerJumped, ladderGrabbed, ladderLeft, hiddenChanged, rustle, floatHit. Walkable
 // colliders are layers: the feet stand on the support (state.support), the
 // vault key climbs onto a top (moveClimb.js), else vaults, else jumps
 // (moveJump.js). A sprint into a barrier vaults by itself. A ladder is
-// climbed (moveLadder.js), a passable collider hides (moveHide.js).
+// climbed (moveLadder.js), a passable collider hides (moveHide.js). float( true )
+// turns gravity off: the float mode (moveFloat.js), off by default.
 // No three.js and no DOM: the renderer reads `state`, the rest listens.
 
 import { surfaceOf } from '../core/surfaces.js';
@@ -23,6 +24,7 @@ import { gaitTarget, steer, slopeMul, updateExertion, advanceStride, decayImpuls
 import { tryJump, airStep } from './moveJump.js';
 import { tryLadder, grabFromTop, updateLadder } from './moveLadder.js';
 import { updateHide } from './moveHide.js';
+import { floatStep, floatEye, setFloat } from './moveFloat.js';
 
 const ease = ( rate, h ) => 1 - Math.exp( - rate * h );
 
@@ -39,9 +41,10 @@ export function createMover( { id, bus, world, params, start } ) {
 		contact: { colliderId: null, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 0 }, pressure: 0 },
 		stepImpulse: 0,
 		accel: { x: 0, y: 0, z: 0 },
+		float: { near: Infinity, pushing: false, hit: 0 }, // read in the float mode (moveFloat.js)
 	};
 	const mem = { runTime: 0, recover: 0, airPeak: 0, lastFall: 0, contactTimer: 0, foot: 'R', segFrom: null, segLen: 0, vault: null, sprinting: false, front: 0, back: 0,
-		clock: 0, jumpAt: 0, ladderAt: 0, ladder: null, drag: 1, rustleAt: 0 };
+		clock: 0, jumpAt: 0, ladderAt: 0, ladder: null, drag: 1, rustleAt: 0, float: false };
 	const ctx = {
 		id, world, p, state, mem,
 		// Inverted, the step runs in the mirrored world: what it says of heights is turned back.
@@ -141,7 +144,7 @@ export function createMover( { id, bus, world, params, start } ) {
 	}
 
 	// A slide sets its own eye, a prone one's while it is flat under a low block (moveSlide.js). A vault and a ladder stand.
-	const eyeTarget = () => ( state.mode === 'slide' || state.mode === 'kneeSlide' ? p.eye[ state.slide.flat ? 'prone' : state.mode ] : state.mode === 'vault' ? p.eye.stand : p.eye[ state.posture ] );
+	const eyeTarget = () => ( state.mode === 'float' ? floatEye( ctx ) : state.mode === 'slide' || state.mode === 'kneeSlide' ? p.eye[ state.slide.flat ? 'prone' : state.mode ] : state.mode === 'vault' ? p.eye.stand : p.eye[ state.posture ] );
 
 	function substep( h, input, first ) {
 
@@ -174,6 +177,7 @@ export function createMover( { id, bus, world, params, start } ) {
 
 		} else if ( s.mode === 'slide' || s.mode === 'kneeSlide' ) updateSlide( ctx, input, h, wishDir( input ) );
 		else if ( s.mode === 'air' ) airStep( ctx, h );
+		else if ( s.mode === 'float' ) floatStep( ctx, input, h );
 		else if ( s.mode === 'ladder' ) updateLadder( ctx, input, h );
 		else groundStep( input, h );
 
@@ -184,7 +188,7 @@ export function createMover( { id, bus, world, params, start } ) {
 		updateExertion( s, p, h, mem.sprinting );
 		decayImpulse( s, p, h );
 
-		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault' || s.mode === 'ladder';
+		const calm = mem.sprinting || s.mode === 'slide' || s.mode === 'kneeSlide' || s.mode === 'vault' || s.mode === 'ladder' || s.mode === 'float';
 		const leanTo = calm ? 0 : Math.max( - 1, Math.min( 1, input.lean || 0 ) );
 		s.lean += ( leanTo - s.lean ) * ease( p.leanRate, h );
 		// Crouched, the body may rise to fire over low cover (input.eyeLift, game/riseToFire.js), not into a layer above.
@@ -247,6 +251,8 @@ export function createMover( { id, bus, world, params, start } ) {
 			return true;
 
 		},
+		/** Weightless or not (moveFloat.js). kick: a velocity added as it starts. False during a vault or inverted: ask again. */
+		float: ( on, kick ) => setFloat( ctx, !! on, kick ),
 		/** Puts the body down flat where it is (a shelf came down over it: levels/toppleWire.js). It rises when there is room and it wants to. */
 		lieDown() {
 
@@ -261,6 +267,7 @@ export function createMover( { id, bus, world, params, start } ) {
 
 			if ( state.mode === 'vault' || state.mode === 'ladder' ) return false;
 			state.vel.x += v.x || 0; state.vel.z += v.z || 0;
+			if ( state.mode === 'float' ) { state.vel.y += v.y || 0; return true; } // weightless, it only drifts
 			if ( ! ( v.y > 0 ) ) return true;
 			state.vel.y = Math.max( 0, state.vel.y ) + v.y;
 			if ( state.inverted ) state.vel.y = - state.vel.y; // real coordinates here: up is away from the floor, toward the ceiling it stands on
@@ -292,6 +299,7 @@ export function createMover( { id, bus, world, params, start } ) {
 			state.ladder = null; state.jumped = false; mem.ladder = null;
 			state.surface = g.surface;
 			clearContact( state );
+			if ( mem.float ) { state.mode = 'float'; state.grounded = false; state.support = null; } // still weightless
 
 		},
 	};

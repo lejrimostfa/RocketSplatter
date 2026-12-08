@@ -18,11 +18,13 @@ const FAT_CAP = { a: null, b: null, r: 0 };
 
 /**
  * @param {{ groundAt: (x:number,z:number)=>import('./contracts.js').GroundSample,
- *   colliders?: import('./contracts.js').Collider[], groundStep?: number }} opts
+ *   colliders?: import('./contracts.js').Collider[], groundStep?: number, ceilingAt?: (x:number,z:number)=>number }} opts
  *   groundStep: march step against the heightfield, metres.
+ *   ceilingAt( x, z ): optional, the height of the ceiling over a point. Only a weightless
+ *   body reads it (moveFloat.js). Without it the sky is open.
  * @returns {import('./contracts.js').World}
  */
-export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
+export function createWorld( { groundAt, colliders = [], groundStep = 0.5, ceilingAt = null } ) {
 
 	/** @type {Map<string, import('./contracts.js').HitCapsule[]>} */
 	const players = new Map();
@@ -216,6 +218,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5 } ) {
 	}
 
 	const world = { colliders, groundAt, segmentCast, setPlayerShape };
+	if ( ceilingAt ) world.ceilingAt = ceilingAt;
 	world.supportAt = ( x, z, y = Infinity ) => supportAt( world, x, z, y );
 	return world;
 

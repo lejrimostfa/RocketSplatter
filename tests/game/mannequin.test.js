@@ -307,6 +307,22 @@ describe( 'mannequin pose', () => {
 
 	} );
 
+	it( 'floats weightless: the eye on the mover, the feet off the floor and ahead, a curl draws the knees up', () => {
+
+		const m = createMannequin( { hideHead: true } ), e = V(); // its own body: the shared one keeps its planted feet
+		const f = state( { mode: 'float' } ), c = state( { mode: 'float', posture: 'crouch', eyeHeight: 1.08 } ), fwd = V( - Math.sin( f.yaw ), 0, - Math.cos( f.yaw ) );
+		for ( let i = 0; i < 90; i ++ ) m.pose( f, 1 / 60, { aimYaw: f.yaw } );
+		expect( Math.abs( m.eyeWorld( e ).y - f.pos.y - f.eyeHeight ) ).toBeLessThan( 0.03 );
+		const feet = Math.min( world( m, 'footL' ).y, world( m, 'footR' ).y ) - f.pos.y;
+		expect( feet ).toBeGreaterThan( 0.05 );
+		expect( world( m, 'footL' ).sub( world( m, 'thighL' ) ).dot( fwd ) ).toBeGreaterThan( 0.03 );
+		for ( const k of [ 'L', 'R' ] ) expect( world( m, 'thigh' + k ).distanceTo( world( m, 'shin' + k ) ) ).toBeCloseTo( LEN.thigh, 3 );
+		for ( let i = 0; i < 90; i ++ ) m.pose( c, 1 / 60, { aimYaw: c.yaw } );
+		expect( world( m, 'footL' ).y - world( m, 'thighL' ).y ).toBeGreaterThan( - 0.45 );
+		expect( Math.abs( m.eyeWorld( e ).y - c.pos.y - c.eyeHeight ) ).toBeLessThan( 0.03 );
+
+	} );
+
 	it( 'crouches balanced: the eye between the feet, the knees ahead of it, to 72 degrees down', () => {
 
 		const s = POSES.crouch, fwd = V( - Math.sin( s.yaw ), 0, - Math.cos( s.yaw ) );
