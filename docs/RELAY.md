@@ -1,6 +1,6 @@
 # RocketSplatter: relay document
 
-State on 2026-12-05, night, after the fixes of the user's play. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
+State on 2026-12-08, after the camera, shelf and flicker work of 2026-12-06 to 2026-12-08. Read this first when you pick the project up. It sums up what is built, what is not verified, what is left, and the traps. Details live in `README.md`, `docs/levels-plan.md` and `docs/elements-plan.md`.
 
 ## The project
 
@@ -75,6 +75,31 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
   - Only the guard sends to the cell. The manager and the clerk (`jails: false` in the crew) shout, shove the shooter off at 4.5 m/s and call the guard, who searches from where he stands (`staff.js` call, HUD lines).
   - Shoppers are solid: a body is put out of one at once. Only a shopper who walks makes room; one who stands or crouches is in the way, one who runs barges through and shoves a body at 3 m/s (`bump.js`, `crowd.js` spread). In the real game 3 runners of 5 put in the way shoved the player; the bots still crossed the shop (150 to 250 m in 90 s).
 
+- 2026-12-06, asked by the user (commits `8b622e2` to `b06b434`):
+  - A ball on a staff member scores nothing (`hitPoints` 0). He is still stopped 3 s and the others still come.
+  - Five rivals, six fighters on the level, six more spawns. The cell has three ways out, and a body leaves by one with nobody within 6 m (`spawnPick.js` freeExit).
+  - Staff forget: a shooter unseen and silent for 20 s is forgotten (`forgetAfter`). A wait at the duct lasts 20 s at most.
+  - Staff wait at the mouth of a crawl bay where they saw a shooter lie down (`zones.hides`, prone).
+  - A run pushed over no longer knocks the next one down. It rests on it, 65 degrees from upright, and the aisle under it is crawled (0.54 to 0.92 m of room). Aisles are 2 m on a 2.9 m pitch, eight runs a row. The nav grid has a step per axis (`navGrid.js` step `{ x, z }`).
+
+### Camera and look (2026-12-06 to 2026-12-08)
+- Lens 0.85 by default (128 degrees across), chosen by the user from captures. Its cost is not measurable: `tools/perf/lensCost.mjs` gives 6.2 ms at 0.25 and 6.3 at 0.85 in the supermarket, 1600x900.
+- The view lags the head on a fast turn, 12 degrees at most (`torsoMax` 0.21). 34 degrees (0.6) felt too fast to the user.
+- The sight zooms x1.5 (`aimZoom`). It was off for one day, the user asked for it back.
+- The marker at the ready sits lower and less canted (`readyAt` [0.06, -0.21, -0.46], `readyCant` -0.5).
+- The view keeps its balance like a head: a slow sway and a fine tremor (`HANDHELD` in `bodycam.js`), slider "balance sway and tremor".
+- Transparent things write colour only (`render/colourOnly.js`): no dark square round the reservoirs, the capture points or the nets.
+- No flicker where two faces share a plane. `tools/checks/coplanar.mjs` scans a level and lists them. Fixed in the supermarket: rack posts 3 mm proud of the boards (`dress.js` POST_PROUD), the duct's top and the landing rails 4 mm off (`kit.js` TUCK). 22 pairs left, all unseen (faces down on the floor, same-colour instances).
+- Mannequin hooks for another game (`0805dff`): finger curl morphs, arm reach, a pose edit hook. All off by default.
+
+## In progress (uncommitted in the main folder, 2026-12-08)
+
+Another session is working on these. They are not committed. Do not commit them for it.
+- Exhaustion: out of breath, the aim gets a pulse and more breath and tremor (`aimModel.js`), and the view blurs and darkens at the edges (`post.js` STRAIN, `lens.js`, slider "exhaustion blur and dark edges").
+- Smaller far balls: the drawn floor goes from 6 px to 3 px (`ballSize.js`), as the user found far balls too big.
+- The lens stays under a raised block (a truck's box) when the body crawls under it (`bodycam.js` keepOut).
+- A weightless mode, off unless a game turns it on (`sim/moveFloat.js`, `mover.float( true )`, `world.ceilingAt`). It seems meant for another game, like the mannequin hooks.
+
 ### Elements mode (`docs/elements-plan.md`)
 - Frost, magma, bounce and gravity balls. A body is out at 20 % painted.
 - Balls come from reservoirs. A fallen body drops his.
@@ -97,7 +122,9 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - The ledge past a grille: crossed by a bot and by a scripted body, not by a hand on the keys.
 - The open racks: the bots and the staff do not see through them, the player does. To judge at the play test.
 - The staff's run (3.8 m/s for 6 s, seven chases in ten) and the new training stands: numbers from scripts, not from a hand on the keys.
-- Shelves pushed over: the numbers are a first guess (a run at 4.5 m/s or a lean of 1.4 s, a lift of 2.5 s, a pack back every 0.3 s, a bot pushing six times in ten). A whole row down is about 1600 packs on the floor: the frame time with that many was not measured in a visible window.
+- Shelves pushed over: the numbers are a first guess (a run at 4.5 m/s or a lean of 1.4 s, a lift of 2.5 s, a pack back every 0.3 s, a bot pushing six times in ten). The resting run (2026-12-06) was checked in one scripted match only.
+- The camera changes of 2026-12-06 to 2026-12-08 (lag, zoom, ready pose, balance sway): tests and captures only. The user plays and reports.
+- The flicker fixes of the duct and landing rails: proven by the scan, not seen, the greys are too close. A whole row down is about 1600 packs on the floor: the frame time with that many was not measured in a visible window.
 - The fixes of the user's play (bumps, calm, doorways, spawns, the crash, restocking): checked by tests and by scripted matches of 150 to 200 s, not by a hand on the keys. The crash and the groan were never heard. Three shoppers in 200 s still paced in a small room.
 - The outdoor models were looked at in four captures, not walked round. The yellow car's bonnet may read dark from a low angle.
 - Bot difficulty, witness reach in SPLAT! (22 m call, 12 s pause), goal share and cop route.
@@ -145,8 +172,9 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
 ## How to work on it
 
-- Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (953 tests on 2026-12-05). Timing tests fail when the machine is loaded and pass alone (`hopperSim` did on 2026-12-05, with a load of 18).
+- Dev: `npm run dev`. Tests: `npx vitest run --testTimeout 30000` (1040 tests on 2026-12-08). Timing tests fail when the machine is loaded and pass alone (`hopperSim` did on 2026-12-05, with a load of 18).
 - Do not chain a commit after `vitest | tail`: the pipe hides a failure. Read the result first.
+- Faces in one plane: `node tools/checks/coplanar.mjs "http://localhost:5324/?supermarket"`. Lens cost: `node tools/perf/lensCost.mjs URL CHROME 1600 900`.
 - Proof shots: `node tools/captures/supermarket.mjs <scene>` with the dev server on 5324. Scenes: `idle`, `staffHit`, `guardHands`, `goods`, `ductWatch`, `crowdPaint`, `rack`, `staffRun`, `yard`, and `training` for the course's new stands. Each prints what it measured and the pipelines built in play.
 - Outdoor models: `Blender -b --factory-startup --python assets/generated/supermarket_yard/build/build.py`, then copy `export/*.glb` to `public/props`. Three.js draws one side of a face: `build.py` winds each face away from its piece's middle, Blender's own recalculation fails on pieces that overlap.
 - To find an oddity the user describes, play a real match by script and measure it (who walks far in a small box, who comes back how near to whom): a pure test of the crowd alone did not show the queue in the doorway, the real game did.
@@ -172,4 +200,4 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 
 ## TLDR
 
-All seven modes run. The supermarket's leftovers and its outdoor decor are done and tested, and the training course has 17 stands. The big gap is still play by a human: most of it was checked by script, and no sound was ever heard. Next is the user's play test, then the second living level.
+All seven modes run. The supermarket's leftovers and its outdoor decor are done and tested, and the training course has 18 stands. Since 2026-12-06 the work is the camera's feel (lens, lag, zoom, sway) and flicker. Exhaustion and smaller far balls are in progress, uncommitted. The big gap is still play by a human: most of it was checked by script, and no sound was ever heard. Next is the user's play test, then the second living level.
