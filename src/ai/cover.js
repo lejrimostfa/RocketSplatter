@@ -90,8 +90,9 @@ export function spotBlocks( world, spot, threatPoint, eyeHeight, ignorePlayerId 
  * Best cover spot, or null.
  *   mode 'nearest'  closest good spot
  *   mode 'advance'  a good spot at least params.advanceMinGain nearer the threat
+ *   mode 'retreat'  a good spot at least params.fleeMinGain farther from the threat (botEvade.js)
  * @param {{ world:any, selfPos:any, threat:any, threatPoint?:any, params:any,
- *   ignorePlayerId?:string, mode?:'nearest'|'advance', excludeId?:string }} o
+ *   ignorePlayerId?:string, mode?:'nearest'|'advance'|'retreat', excludeId?:string }} o
  */
 export function chooseCover( o ) {
 
@@ -108,6 +109,7 @@ export function chooseCover( o ) {
 		if ( dEnemy < 3 ) continue;
 		const gain = selfToThreat - dEnemy;
 		if ( mode === 'advance' && gain < params.advanceMinGain ) continue;
+		if ( mode === 'retreat' && - gain < params.fleeMinGain ) continue;
 		const blocks = spotBlocks( world, s, threatPoint, params.crouchEyeHeight, o.ignorePlayerId );
 		let score = dSelf;
 		if ( ! blocks ) score += 100;

@@ -62,6 +62,7 @@ import { paintFor, PAINTS } from './teams.js';
 import { createAmmo } from './ammo.js';
 import { createHopper } from './hopper.js';
 import { BOT_DEFAULTS } from '../ai/botParams.js';
+import { applyTemperament, temperamentFor } from '../ai/temperament.js';
 import { LOCAL_ID } from './prepare.js';
 import { createVaultHint } from './vaultHint.js';
 import { chooseLeanReach } from './leanReach.js';
@@ -182,7 +183,7 @@ export async function play( mode, prepared ) {
 
 	} } );
 	const aimFor = ( o ) => solveAim( { ...o, params: ballistics.params } );
-	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.side, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor } ) } ) );
+	const bots = players.filter( ( p ) => ! p.local ).map( ( p, i ) => ( { player: p, brain: createBot( { id: p.id, team: p.side, world, params: BOT_SKILL[ DEFAULT_SKILL ], rng: mulberry32( 40 + i ), solveAim: aimFor, temperament: temperamentFor( i ) } ) } ) );
 	run.bots?.( bots ); // a level may give the bots a goal (the elements mode: a point to take)
 	const balls = createBalls( { scene, ballistics, bus, sunDir: daylight.uniforms.sunDir, viewHeight: () => renderer.domElement.height, look: level.ballLook === 'temple' ? TEMPLE : BODYCAM } );
 
@@ -265,7 +266,9 @@ export async function play( mode, prepared ) {
 	// a simulated heap, the lid, the pod. The stand-in body has none.
 	players.forEach( ( p, i ) => { const model = p.mannequin.markerModel; if ( model?.hopperModel ) p.hopper = createHopper( { bus, playerId: p.id, model, capacity: p.ammo.state.capacity, ballColor: PAINTS, paints: level.paints, scene, floorY: () => p.mover.state.pos.y, seed: 3 + i } ); } );
 	run.bodies?.( players );
-	bus.on( 'paintballPassed', ( e ) => { if ( byId[ e.listenerId ] ) byId[ e.listenerId ].nearMisses ++; } );
+	// A bot dodges across the ball's flight (passDir) and may fall back when hit (ai/botEvade.js).
+	bus.on( 'paintballPassed', ( e ) => { const p = byId[ e.listenerId ]; if ( p ) { p.nearMisses ++; p.passDir = e.dir ?? null; } } );
+	bus.on( 'hitAdjudicated', ( e ) => { const p = byId[ e.victimId ]; if ( p ) p.hits = ( p.hits ?? 0 ) + 1; } );
 
 	let time = 0;
 	const soundLog = createSoundLog( bus, () => time ); // bus: shotFired, footstep; the bots hear them
@@ -378,7 +381,7 @@ export async function play( mode, prepared ) {
 
 			const st = p.mover.state, steady = st.mode === 'ground' && ! ( st.speed > 5.2 && st.posture === 'stand' );
 			if ( ! steady ) p.ammo.cancel();
-			else if ( ! p.local && p.alive && live && p.ammo.state.hopper === 0 ) p.ammo.startReload();
+			else if ( ! p.local && p.alive && live && ( p.ammo.state.hopper === 0 || p.wantReload ) ) p.ammo.startReload();
 			p.ammo.update( dt );
 
 		}
@@ -440,8 +443,8 @@ export async function play( mode, prepared ) {
 			const enemies = players.filter( ( o ) => o.side !== p.side ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, vel: o.mover.state.vel, eyeHeight: o.mover.state.eyeHeight, alive: o.alive && ! rules.isJailed( o.id ) } ) );
 			const allies = players.filter( ( o ) => o.side === p.side && o !== p ).map( ( o ) => ( { id: o.id, pos: o.mover.state.pos, alive: o.alive } ) );
 			// During the scripted run the rivals stand down, so the run can finish.
-			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, sounds, selfAlive: p.alive && live && ! demo && ! rules.isJailed( p.id ) } );
-			p.nearMisses = 0;
+			const out = brain.think( dt, s, { t: time, enemies, allies, nearMisses: p.nearMisses, passDir: p.passDir, hits: p.hits ?? 0, ammo: p.ammo.state, sounds, selfAlive: p.alive && live && ! demo && ! rules.isJailed( p.id ) } );
+			p.nearMisses = 0; p.hits = 0;
 			// Chased by the staff: it runs, and holds its fire.
 			const chaser = live && p.alive && ! rules.isJailed( p.id ) ? life.threatFor( p.id, s.pos ) : null;
 			if ( chaser ) { Object.assign( out, life.flee( p, chaser, [ ...SPAWNS.home, ...SPAWNS.away ] ) ); brain.state.yaw = out.input.yaw; }
@@ -450,6 +453,7 @@ export async function play( mode, prepared ) {
 			p.mover.step( dt, live ? ( run.move ? run.move( p, out.input ) : out.input ) : neutral( p ) );
 			p.wantFire = live ? out.fire : null;
 			p.wantSight = live && out.sight;
+			p.wantReload = live && !! out.reload;
 
 		}
 
@@ -645,7 +649,7 @@ export async function play( mode, prepared ) {
 	fBall.add( bp.wind, 'x', - 8, 8, 0.1 ).name( 'wind across m/s' );
 	fBall.add( bp.wind, 'z', - 8, 8, 0.1 ).name( 'wind along m/s' );
 	// The level takes effect at once: the bots read their limits every frame.
-	const setRivals = ( v ) => { settings.rivals = v; for ( const { brain } of bots ) Object.assign( brain.params, BOT_DEFAULTS, BOT_SKILL[ v ] ); };
+	const setRivals = ( v ) => { settings.rivals = v; for ( const { brain } of bots ) Object.assign( brain.params, applyTemperament( { ...BOT_DEFAULTS, ...BOT_SKILL[ v ] }, brain.temperament ) ); };
 	gui.add( settings, 'rivals', Object.keys( BOT_SKILL ) ).name( 'rivals' ).onChange( setRivals ).listen();
 	const fRules = gui.addFolder( 'Rules' );
 	fRules.add( rules.config, 'maskHitEliminates' ).name( 'mask hit eliminates' );

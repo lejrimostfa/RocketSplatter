@@ -81,6 +81,38 @@ export const BOT_DEFAULTS = Object.freeze( {
 	suppressMin: 0.9,
 	suppressMax: 1.6,
 
+	// Choices away from the average (botEvade.js, hideUnder.js). A temperament
+	// (temperament.js) sets most of them per bot.
+	ambush: 0.5, // chance, in a hold, to come out and fire at once at an enemy seen from the cover
+	dodgeChance: 0.3, // chance to dodge a ball that passes close
+	dodgeStrafe: 0.6, dodgeSlide: 0.15, dodgeProne: 0.25, // how it dodges: weights
+	dodgeMin: 0.35, dodgeMax: 0.7, // s of a strafe
+	proneDodgeMin: 1.2, proneDodgeMax: 2.2, // s flat on the ground
+	dodgeCooldown: 1.2, // s after a dodge before the next
+	fleeOutnumbered: 2, // fall back when known enemies outnumber the bot and its near allies by this many
+	fleeOnHit: 0.3, // chance to fall back when hit and still in
+	fleeAmmo: 0.15, // fall back when the hopper holds less than this share and a reload is due
+	fleeNear: 30, // m: enemies seen within this, in the last fleeRecent s, count
+	fleeRecent: 4,
+	allyNear: 15, // m: allies within this count with the bot
+	fleeMinGain: 3, // a fallback spot is at least this much farther from the threat
+	fleeTime: 7, // s at most to reach it
+	fleeHold: 2, // the hold after a fallback lasts this many times as long
+	fleeCooldown: 6, // s after a fallback before the next
+	hideUnderChance: 0.25, // chance, on a fallback, to crawl under a car or a truck near
+	hideRange: 14, // m from the bot to the car
+	hideMin: 6, hideMax: 14, // s it stays under
+	hideLeaveNear: 3.5, // m: an enemy this near sends it out
+	reloadAt: 0.3, // reload in cover, no enemy in sight, under this share of the hopper
+
+} );
+
+/**
+ * The choices above all off: the bots of before (no temperament, no fallback,
+ * no dodge, no hiding under a car, no ambush, a reload only once empty).
+ */
+export const BOT_CLASSIC = Object.freeze( {
+	ambush: 0, dodgeChance: 0, fleeOutnumbered: Infinity, fleeOnHit: 0, fleeAmmo: 0, hideUnderChance: 0, reloadAt: 0,
 } );
 
 /** @param {Partial<typeof BOT_DEFAULTS>} [over] */
