@@ -5,7 +5,8 @@
 //          or until the round resets.
 //   wipe   a glove dragged across: a pass that multiplies the coverage
 //          down in streaks, so paint is thinned and smeared, not erased.
-//   fog    grows with exertion in still air, clears with moving air.
+//   water  fog, drops and their trails (visorWater.js), drawn by visorWaterView.js.
+//          The fog follows the breath; the wipe pushes the drops off too.
 // The visor never decides a hit: the rules do (sim/rules.js). A mask hit
 // eliminates when the ruleset says so, whatever is drawn here.
 // Event bus: listens to paintballImpact and roundReset.
@@ -13,6 +14,8 @@
 import * as THREE from 'three/webgpu';
 import { uniform, uv, vec4, float, smoothstep, abs, sin, fract } from 'three/tsl';
 import { splatSpec, dotSpec } from '../paint/stamp.js';
+import { createVisorWater } from './visorWater.js';
+import { createVisorWaterView } from './visorWaterView.js';
 
 const A = 1.6; // half width of the sheet; its half height is 1
 
@@ -37,6 +40,8 @@ export function createVisor( { bus, painter, renderer, camera, playerId } ) {
 	wipeMat.fragmentNode = vec4( 1, 1, 1, float( 1 ).sub( under.mul( w.strength ).mul( streak ) ) );
 	const wipeQuad = new THREE.QuadMesh( wipeMat );
 
+	const water = createVisorWater();
+	const view = createVisorWaterView( { renderer, water } );
 	const state = { fog: 0, wiping: 0, wipeDir: 1, wipes: 0 };
 	const v = new THREE.Vector3(), d = new THREE.Vector3();
 	let seed = 1;
@@ -69,7 +74,7 @@ export function createVisor( { bus, painter, renderer, camera, playerId } ) {
 			}
 
 		} ),
-		bus.on( 'roundReset', () => { state.fog = 0; state.wiping = 0; } ),
+		bus.on( 'roundReset', () => { state.fog = 0; state.wiping = 0; water.reset(); } ),
 	];
 
 	// One pull of the glove across the visor, left to right then back.
@@ -84,14 +89,14 @@ export function createVisor( { bus, painter, renderer, camera, playerId } ) {
 
 	function update( dt, mover ) {
 
-		// Warm breath fogs a still visor. Air moving through the vents clears it.
-		const gain = mover.exertion * 0.05 - 0.012 - Math.min( 1, mover.speed / 4 ) * 0.07;
-		state.fog = THREE.MathUtils.clamp( state.fog + gain * dt, 0, 0.75 );
+		// Warm breath fogs the visor, the fog gathers into drops that run (visorWater.js).
+		water.update( dt, mover, camera.aspect );
 		if ( state.wiping > 0 ) {
 
 			state.wiping = Math.max( 0, state.wiping - dt );
 			const t = 1 - state.wiping / 0.38;
 			w.x.value = state.wipeDir > 0 ? t : 1 - t;
+			water.wipe( w.x.value, w.y.value );
 			const prev = renderer.getRenderTarget(), auto = renderer.autoClear;
 			renderer.autoClear = false;
 			renderer.setRenderTarget( layer.state );
@@ -102,8 +107,11 @@ export function createVisor( { bus, painter, renderer, camera, playerId } ) {
 
 		}
 
+		state.fog = water.state.fog;
+		view.draw();
+
 	}
 
-	return { layer, state, wipe, update, dispose: () => offs.forEach( ( o ) => o() ) };
+	return { layer, state, water, view, wipe, update, dispose: () => { offs.forEach( ( o ) => o() ); view.dispose(); } };
 
 }

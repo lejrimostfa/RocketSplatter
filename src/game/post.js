@@ -12,8 +12,8 @@
 //   flare     a glow and a streak around the sun, only while the sun is on
 //             screen and nothing stands in front of it
 //   visor     scratches, dust and smudges that light up toward the sun;
-//             fog that grows with exertion in still air and clears with
-//             moving air; paint that hides what is behind it and bleeds
+//             fog that follows the breath, drops that gather in it and
+//             run down (visorWaterView.js); paint that hides what is behind it and bleeds
 //             its colour into the glare; the mask's frame at the edges
 //             (flat here, or the 3D one of maskFrame.js in the scene)
 //   strain    out of breath the eye fails before the camera: a blur that
@@ -35,6 +35,7 @@ import { screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, d
 import { valueNoise } from 'infinitex/src/core/hash.js';
 import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
 import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
+import { visorWaterNode } from './visorWaterView.js';
 
 // lens: wide (0) to fisheye (1). distortion follows it unless set by hand.
 // dof, veil, sharpen, chroma and sensor are strengths: 0 is off, 1 is the
@@ -52,7 +53,7 @@ const STRAIN = { from: 0.35, full: 1, rise: 0.25, fall: 0.12, blur: 0.0012, edge
 // Disc radius per dioptre out of focus, and its limit, in frame heights.
 const DOF = { perDioptre: 0.0032, max: 0.0065 };
 
-export function createPost( { renderer, scene, camera, visorLayer, settings = {} } ) {
+export function createPost( { renderer, scene, camera, visorLayer, visorWater = null, settings = {} } ) {
 
 	const S = { ...POST_DEFAULTS, ...settings };
 	if ( settings.lens !== undefined && settings.distortion === undefined ) S.distortion = lensPreset( S.lens ).distortion;
@@ -89,14 +90,11 @@ export function createPost( { renderer, scene, camera, visorLayer, settings = {}
 	// Visor.
 	const v = screenUV;
 	const q = v.mul( vec2( u.aspect, 1 ) );
-	// Fog: from the bottom and the sides inward, in soft patches.
-	const edge = max( abs( c.x ).mul( 1.7 ), c.y.mul( 1.5 ).add( 0.35 ) ).add( valueNoise( q.mul( 3.1 ) ).mul( 0.35 ) );
-	const fogged = smoothstep( float( 1.25 ).sub( u.fog.mul( 1.5 ) ), float( 1.5 ).sub( u.fog.mul( 1.2 ) ), edge ).mul( u.visor );
-	const off = fogged.mul( 0.012 );
-	const blur = sceneTex.sample( uvd.add( vec2( off, 0 ) ) ).rgb.add( sceneTex.sample( uvd.sub( vec2( off, 0 ) ) ).rgb )
-		.add( sceneTex.sample( uvd.add( vec2( 0, off.mul( u.aspect ) ) ) ).rgb ).add( sceneTex.sample( uvd.sub( vec2( 0, off.mul( u.aspect ) ) ) ).rgb ).mul( 0.25 );
+	// Fog, the drops it gathers into and their trails (visorWaterView.js).
 	const lumOf = ( x ) => dot( x, vec3( 0.2126, 0.7152, 0.0722 ) );
-	col = mix( col, mix( blur, vec3( lumOf( blur ) ).mul( 0.7 ).add( 0.1 ), 0.55 ), fogged );
+	const water = visorWaterNode( { col, sceneTex, uvd, v, c, q, u, view: visorWater, glare } );
+	col = water.col;
+	const { blur } = water;
 	// Scratches (thin arcs around the light), dust specks, a wiped smudge.
 	const ang = atan( toSun.y, toSun.x );
 	const scratch = smoothstep( 0.86, 1.0, valueNoise( vec2( length( toSun ).mul( 190 ), ang.mul( 3 ) ) ) ).mul( smoothstep( 0.55, 0.7, valueNoise( q.mul( 2.3 ).add( 9.1 ) ) ) );

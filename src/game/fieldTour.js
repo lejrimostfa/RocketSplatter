@@ -34,7 +34,7 @@ try {
 	// ?post adds the mask, the visor and the lens, to look at them alone.
 	const withPost = new URLSearchParams( location.search ).has( 'post' );
 	const visor = withPost ? createVisor( { bus, painter, renderer, camera, playerId: 'you' } ) : null;
-	const post = withPost ? createPost( { renderer, scene, camera, visorLayer: visor.layer } ) : null;
+	const post = withPost ? createPost( { renderer, scene, camera, visorLayer: visor.layer, visorWater: visor.view } ) : null;
 	const fake = { exertion: 0, speed: 0 };
 	let time = 0, stepped = false;
 	const frame = ( dt ) => {
