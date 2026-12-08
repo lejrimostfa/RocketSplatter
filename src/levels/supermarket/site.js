@@ -14,7 +14,14 @@
 // A roof at 4.2 m with three skylights. Under it an air duct crosses the
 // shop over the cross aisle (docs/levels-plan.md, Routes): up a ladder in
 // the staff corridor or in a stall of the toilets, crawl, and drop through
-// a grille into an aisle.
+// a grille into an aisle. Vents in the duct's floor: lying on one, a body
+// looks and fires down into the aisle under it.
+// The roof can be walked on (ROOF_WAY): up a ladder from the yard, against the
+// back wall, onto a steel step over the coping. From the roof a hatch opens on
+// a shaft down to the duct, with a ladder; its floor is a vent, wide enough to
+// crouch on. The skylights are panes of glass, one per 2 m: a ball breaks one,
+// so does a body that lands on it from a jump, and the hole drops it into the
+// aisle under it (levels/skylights.js). A body that walks onto a pane is held.
 // Behind the shop's side walls, two ways round it (docs/levels-plan.md, Routes):
 //   west  the staff corridor, the length of the shop: three doors and a window
 //   east  the front office, the toilets and the storage in a row, a door from
@@ -37,7 +44,7 @@
 //          each: the corridor's, west, and the toilets', east.
 // Event bus: none.
 
-import { DUCT, blockCollider, car, duct, landing, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
+import { BLOCKS, DUCT, SHAFT, VENT, blockCollider, car, duct, landing, row, shelfRun, wallAlong, wallsRound } from '../kit.js';
 import { createGridNav } from '../navGrid.js';
 
 export const BOUNDS = { halfX: 24, halfZ: 38 }; // the fence
@@ -64,7 +71,31 @@ export const CEILING = 4.2;
 // A ledge 0.47 m wide runs along the north side of each grille: a body that hugs that side crawls past the hole
 // (its middle is at most 0.25 m off the duct's: the ledge starts 0.08 m off it). A body in the middle falls, and
 // so does one along the south side, where the ladders bring it up.
-const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ), ledge: - 0.47, hug: - 0.24 };
+// Vents over the 2nd, 6th and 8th aisles, and the shaft up to the roof's hatch over the 5th: each over an aisle's middle.
+const TRUNK = { z: - 1.7, x0: - 17.2, x1: 17.2, grilles: [ 0, 3, 6 ].map( ( k ) => AISLE_X + k * PITCH ), ledge: - 0.47, hug: - 0.24,
+	vents: [ 2, 5, 7 ].map( ( k ) => AISLE_X + k * PITCH ), shaft: AISLE_X + 4 * PITCH };
+// The roof's top. The ladder from the yard stands at x 8.4 against the back wall, clear of the loading door, the
+// pilasters and the air units drawn on it (assets/generated/supermarket_yard/build/build.py facade). The facade's
+// coping runs round the roof's edge, 0.14 m high and 0.19 m out from the wall: a steel step goes over it, 8 mm
+// out of the coping's outer face and 4 mm over the roof (two faces in one plane flicker: the step's underside and
+// the coping's, seen from the yard), and the ladder stands against the step.
+const TOP = CEILING + BLOCKS.roof.h, COPING = { out: 0.19, h: 0.14 };
+const STEP = { z0: - BUILDING.halfZ - COPING.out - 0.008, z1: - BUILDING.halfZ + 0.45, at: TOP + 0.004, h: COPING.h + 0.046 }, YARD_LADDER = { x: 8.4, z: STEP.z0 - 0.035 };
+// The hatch: a hole in the roof over the shaft's room, its lid lying open on the roof to the north.
+const HATCH = { x: TRUNK.shaft, z: TRUNK.z, x0: TRUNK.shaft - SHAFT.length / 2, x1: TRUNK.shaft + SHAFT.length / 2, z0: TRUNK.z - DUCT.width / 2, z1: TRUNK.z + DUCT.width / 2 };
+// The skylights' panes: one in each bay of PANE m, the length of the building, their top 2 cm under the roof's.
+const PANE = { length: 2, h: 0.03, at: TOP - 0.05 };
+/** The roof route, for the tests and the captures: the roof's top, the hatch, the vents and their bars' pitch, the ladder. */
+export const ROOF_WAY = { top: TOP, hatch: { x: HATCH.x, z: HATCH.z }, vents: TRUNK.vents, ventPitch: VENT.pitch, ladder: YARD_LADDER };
+// A slab of the roof, from x0 to x1 and z0 to z1. The one the hatch falls in is four slabs round its hole.
+const slab = ( id, x0, x1, z0, z1 ) => ( { id, kind: 'roof', x: ( x0 + x1 ) / 2, z: ( z0 + z1 ) / 2, w: x1 - x0, d: z1 - z0, at: CEILING } );
+const roofSlabs = () => ROOF.flatMap( ( [ x0, x1 ], i ) => {
+
+	const Z = BUILDING.halfZ, h = HATCH;
+	if ( h.x0 < x0 || h.x1 > x1 ) return [ slab( `roof${ i }`, x0, x1, - Z, Z ) ];
+	return [ slab( `roof${ i }`, x0, h.x0, - Z, Z ), slab( `roof${ i }e`, h.x1, x1, - Z, Z ), slab( `roof${ i }n`, h.x0, h.x1, - Z, h.z0 ), slab( `roof${ i }s`, h.x0, h.x1, h.z1, Z ) ];
+
+} );
 // Where the aisles are, for the ceiling lights: the ones under a skylight, and the others.
 export const AISLES = { sky: SKY, skyHalf: SKY_HALF, lit: [ - 17.9, ...[ - 1, 0, 2, 4, 6, 7 ].map( ( k ) => AISLE_X + k * PITCH ), 17.9 ] };
 const CELL = { x1: - 12.3, z1: - 18.3 }; // its inner east and south faces; the outer walls close the rest
@@ -95,7 +126,7 @@ export const LAYOUT = [
 	...wallAlong( 'sideE', 'z', SHOP.halfX, ...INSIDE, [ door( - 11.9 ), win( - 3.4 ), { at: TRUNK.z, width: 1.4, kind: 'vent', top: DUCT.hole }, door( 3.4 ), door( 15.3 ) ] ),
 	// The duct, and its two landings against the outer walls: the ladder of the west one stands in the corridor,
 	// the east one's in a stall of the toilets.
-	...duct( 'duct', TRUNK.z, TRUNK.x0, TRUNK.x1, TRUNK.grilles, 0.9, TRUNK.ledge ),
+	...duct( 'duct', TRUNK.z, TRUNK.x0, TRUNK.x1, TRUNK.grilles, 0.9, TRUNK.ledge, { vents: TRUNK.vents, shafts: [ TRUNK.shaft ], roof: CEILING } ),
 	...landing( 'landW', - BUILDING.halfX + 0.3, TRUNK.x0, TRUNK.z - 0.55, - 0.2, - 19, 1, [ TRUNK.x0 - 0.03, TRUNK.z + 0.61, - 0.2 ] ),
 	...landing( 'landE', TRUNK.x1, BUILDING.halfX - 0.3, TRUNK.z - 0.55, - 0.2, 19, 1, [ TRUNK.x1 + 0.03, TRUNK.z + 0.61, - 0.2 ] ),
 	// East: storage, toilets, office. A door in each wall between them, on the lane.
@@ -122,7 +153,13 @@ export const LAYOUT = [
 	// The stock room: the cell. Two walls close the corner.
 	{ id: 'cellE', kind: 'wall', x: CELL.x1 + 0.1, z: ( - BUILDING.halfZ + CELL.z1 ) / 2, w: 0.2, d: CELL.z1 + BUILDING.halfZ },
 	// The roof, on the walls, in four slabs: three skylights 1.6 m wide run the length of the shop, each over an aisle.
-	...ROOF.map( ( [ x0, x1 ], i ) => ( { id: `roof${ i }`, kind: 'roof', x: ( x0 + x1 ) / 2, z: 0, w: x1 - x0, d: 2 * BUILDING.halfZ, at: CEILING } ) ),
+	// A pane of glass in each 2 m of a skylight. The hatch's hole in the slab over the shaft, its lid open beside it.
+	...roofSlabs(),
+	...SKY.flatMap( ( x, i ) => Array.from( { length: Math.round( 2 * BUILDING.halfZ / PANE.length ) }, ( _, k ) => ( { id: `sky${ i }_${ k }`, kind: 'skylight', x, z: - BUILDING.halfZ + PANE.length * ( k + 0.5 ), w: 2 * SKY_HALF, d: PANE.length, at: PANE.at, h: PANE.h } ) ) ),
+	{ id: 'hatchLid', kind: 'plate', x: HATCH.x, z: HATCH.z0 - 0.65, w: SHAFT.length, d: 1.1, at: TOP },
+	// The way up from the yard: the ladder, and the step over the coping at its head.
+	{ id: 'roofStep', kind: 'plate', x: YARD_LADDER.x, z: ( STEP.z0 + STEP.z1 ) / 2, w: 0.7, d: STEP.z1 - STEP.z0, at: STEP.at, h: STEP.h },
+	{ id: 'roofLadder', kind: 'ladder', x: YARD_LADDER.x, z: YARD_LADDER.z, w: 0.5, d: 0.06, h: STEP.at + STEP.h + 0.9 },
 	{ id: 'cellS', kind: 'wall', x: ( - SHOP.halfX + CELL.x1 + 0.2 ) / 2, z: CELL.z1 + 0.1, w: CELL.x1 + 0.2 + SHOP.halfX, d: 0.2 },
 ];
 
@@ -155,8 +192,10 @@ export const ZONES = {
 	crowd: { count: 30, kind: 'shopper', models: [ 'shopper', 'socialite', 'oldman', 'neighbour', 'jogger', 'kid', 'postman' ] },
 	// Where the staff cannot follow, and where a body comes out of it (levels/staffWait.js): the duct and its
 	// landings, the foot of each ladder and the floor under each grille; and the crawl bays.
-	hides: [ { id: 'duct', box: { x0: - BUILDING.halfX, x1: BUILDING.halfX, z0: TRUNK.z - 0.6, z1: - 0.2, y: 1.5 },
+	hides: [ { id: 'duct', box: { x0: - BUILDING.halfX, x1: BUILDING.halfX, z0: TRUNK.z - 0.6, z1: - 0.2, y: 1.5, y1: CEILING },
 		exits: [ { x: - 19, z: 1.1 }, ...TRUNK.grilles.map( ( x ) => ( { x, z: TRUNK.z } ) ), { x: 19, z: 1.1 } ] },
+	// The roof: they wait at the foot of the yard's ladder.
+	{ id: 'roof', box: { x0: - BUILDING.halfX - 0.3, x1: BUILDING.halfX + 0.3, z0: - BUILDING.halfZ - 0.4, z1: BUILDING.halfZ + 0.3, y: CEILING }, exits: [ { x: YARD_LADDER.x, z: YARD_LADDER.z - 1.2 } ] },
 	// Each crawl bay: a body lying in it is out of the staff's reach, so whoever saw him go in waits at a mouth
 	// (the user, 2026-12-06: a shooter camped in a bay with nothing to fear).
 	...LAYOUT.filter( ( c ) => c.kind === 'shelfTop' ).map( ( t ) => ( { id: t.id, prone: true, box: { x0: t.x - t.w / 2, x1: t.x + t.w / 2, z0: t.z - t.d / 2, z1: t.z + t.d / 2, y: - 0.5 },

@@ -30,12 +30,13 @@ for ( const mk of modes ) for ( let attempt = 0; attempt < 3; attempt ++ ) {
 	const errs = []; p.on( 'pageerror', ( e ) => errs.push( String( e ).slice( 0, 300 ) ) );
 	await p.goto( `http://localhost:${ process.env.PORT ?? 5324 }/?` + url, { waitUntil: 'load' } );
 	await p.waitForFunction( () => window.game?.start, null, { timeout: 600000 } );
-	await p.evaluate( ( helpers ) => {
+	await p.evaluate( async ( helpers ) => {
 		game.start(); game.advance( 4 );
 		const cv = game.renderer.domElement;
 		for ( const el of document.body.querySelectorAll( '*' ) ) if ( el !== cv && ! el.contains( cv ) ) el.style.visibility = 'hidden';
 		window.film = { t: 0, events: [], poses: [] };
-		const AUDIO = [ 'shotFired', 'paintballPassed', 'paintballImpact', 'footstep', 'slideStarted', 'slideMoved', 'slideEnded', 'vaultStarted', 'coverTouched', 'postureChanged', 'markerEvent', 'targetHit', 'targetFell' ];
+		// Every event the game's audio listens to (a shelf that falls, glass that breaks), and the range's targets.
+		const AUDIO = [ ...( await import( '/src/audio/index.js' ) ).AUDIO_EVENTS, 'targetHit', 'targetFell' ];
 		const emit = game.bus.emit.bind( game.bus );
 		game.bus.emit = ( type, e ) => { if ( AUDIO.includes( type ) ) { try { film.events.push( { t: film.t, type, e: JSON.parse( JSON.stringify( e ?? {} ) ) } ); } catch ( x ) {} } return emit( type, e ); };
 		window.F = eval( '(' + helpers + ')' )();

@@ -90,6 +90,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5, ceili
 	 *   `point` is where it touches, `t` where its centre is then. A `passable`
 	 *   collider (a hedge) is hit unless ignorePassable is true. A collider with `flightCast`
  *   ( a, d, radius, n ) -> t answers itself a cast with a radius: a ball finds its gaps, an eye its plain box.
+	 *   A `seeThrough` collider (a pane of glass, a vent's grille) is not there for a cast with no radius: an eye.
 	 * @returns {import('./contracts.js').CastHit|null}
 	 */
 	function segmentCast( a, b, opts ) {
@@ -122,7 +123,7 @@ export function createWorld( { groundAt, colliders = [], groundStep = 0.5, ceili
 
 			r += rad;
 			if ( maxX < c.center.x - r || minX > c.center.x + r || maxZ < c.center.z - r || minZ > c.center.z + r ) continue;
-			if ( maxY < y0 - rad || minY > y1 + rad || ( seeThrough && c.passable ) ) continue;
+			if ( maxY < y0 - rad || minY > y1 + rad || ( seeThrough && c.passable ) || ( ! rad && c.seeThrough ) ) continue;
 			let shape = c;
 			if ( rad && c.type === 'box' ) {
 

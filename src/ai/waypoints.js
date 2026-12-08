@@ -75,7 +75,7 @@ export function createWaypointNav( { world, nodes, links, isWall = () => true, i
 		let best = world.groundAt( x, z ).y;
 		for ( const c of near( x, z ) ) {
 
-			if ( ! c.walkable ) continue;
+			if ( ! c.walkable || c.offNav ) continue; // a roof: walked on, never routed over (levels/kit.js offNav)
 			const t = topOf( c );
 			if ( t <= y + 1e-6 && t > best && footprint( c, x, z, Q ).dist <= 0 ) best = t;
 

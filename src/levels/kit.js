@@ -22,8 +22,14 @@
 //   ladder     a body climbs it (sim/moveLadder.js); it never blocks
 //   round      edge radius, m (geo/roundedAtlasBox.js)
 //   texel      metres per texel of its paint layer, cap its largest side in texels
+//   offNav     the bots' nav never stands on its top (ai/waypoints.js): a roof is walked on by a body that climbed
+//              there, and a march that starts from no height must not begin up there, over the whole shop
+//   seeThrough an eye sees through it (sim/world.js): a cast with no radius passes. A pane of glass, a vent
+//   grille     a vent in a duct's floor: bars a ball passes between (its collider's flightCast, grilleParts())
 // Colliders get kind 'block' and keep the kit kind as `block`.
 // Event bus: none.
+
+import { createPartsCast } from './rack.js';
 
 export const BLOCKS = {
 	wall: { h: 4.2, surface: 'concrete', color: '#d8d4ca', look: 'plain', round: 0.02, texel: 0.03, cap: 1024 },
@@ -51,7 +57,16 @@ export const BLOCKS = {
 	shelf: { h: 2.2, surface: 'plastic', color: '#c4c8cc', look: 'rack', round: 0.02, texel: 0.012, cap: 1024, goods: true, bare: true, paint: false },
 	// The part of a shelf over a crawl bay: a layer a prone body passes under (sim/moveShape.js overlapsBand).
 	shelfTop: { h: 1.66, surface: 'plastic', color: '#c4c8cc', look: 'rack', round: 0.02, texel: 0.012, cap: 512, goods: true, walkable: true, bare: true, paint: false },
-	roof: { h: 0.2, surface: 'concrete', color: '#b9b6ae', look: 'plain', round: 0.02, texel: 0.05, cap: 512, paint: false, cover: false },
+	// The roof can be walked on, by a body that came up the ladder from the yard (levels/supermarket/site.js ROOF_WAY).
+	roof: { h: 0.2, surface: 'concrete', color: '#b9b6ae', look: 'plain', round: 0.02, texel: 0.05, cap: 512, paint: false, cover: false, walkable: true, offNav: true },
+	// A pane of a skylight: it holds a body that walks onto it, breaks under a ball or a body that lands on it
+	// (levels/skylights.js, which draws it).
+	skylight: { h: 0.03, surface: 'glass', color: '#bfd6e0', look: 'glass', round: 0.002, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true, offNav: true, seeThrough: true, bare: true },
+	// A steel plate on the roof: the step over the coping at the ladder's head, the open lid of the hatch.
+	plate: { h: 0.04, surface: 'plastic', color: '#7d8287', look: 'plain', round: 0.008, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true, offNav: true },
+	// A vent in a duct's floor: a frame and flat bars along the duct (dress.js draws them). A body lies on it;
+	// a ball and an eye go through it, down into the shop.
+	ductVent: { h: 0.1, surface: 'plastic', color: '#6d7377', look: 'plain', round: 0.005, texel: 0.05, cap: 64, paint: false, cover: false, walkable: true, seeThrough: true, grille: true, bare: true },
 	till: { h: 0.9, surface: 'plastic', color: '#3d4a5c', look: 'plain', round: 0.03, texel: 0.01, cap: 256, vaultable: true, walkable: true },
 	freezer: { h: 0.9, surface: 'glass', color: '#e8ecef', look: 'glass', round: 0.04, texel: 0.008, cap: 1024, vaultable: true, walkable: true },
 	pallet: { h: 1.2, surface: 'plywood', color: '#b08a5a', look: 'plain', round: 0.02, texel: 0.01, cap: 256, vaultable: true, walkable: true },
@@ -64,12 +79,39 @@ export function blockCollider( o, y = 0 ) {
 	const k = BLOCKS[ o.kind ];
 	if ( ! k ) throw new Error( `kit: unknown block kind ${ o.kind } (${ o.id })` );
 	const h = o.h ?? k.h, lift = o.at ?? 0;
-	return {
+	const c = {
 		id: o.id, kind: 'block', block: o.kind, type: 'box',
 		center: { x: o.x, y: y + lift + h / 2, z: o.z }, half: { x: o.w / 2, y: h / 2, z: o.d / 2 }, yaw: o.yaw ?? 0,
 		size: [ o.w, h, o.d ], surface: k.surface, vaultable: !! k.vaultable, walkable: !! k.walkable, lift,
 		...( k.vaultTop ? { vaultTop: k.vaultTop } : {} ), ...( k.cover === false ? { cover: false } : {} ), ...( k.ladder ? { ladder: true } : {} ), ...( o.bay ? { bay: o.bay } : {} ), ...( o.color ? { color: o.color } : {} ),
+		...( k.offNav ? { offNav: true } : {} ), ...( k.seeThrough ? { seeThrough: true } : {} ),
 	};
+	if ( k.grille ) c.flightCast = createPartsCast( c, grilleParts( c ) );
+	return c;
+
+}
+
+/**
+ * A vent's grille: a frame round it, and flat bars along its length (x) every `pitch` across it, `bar` wide and
+ * `depth` deep at its top. A prone body's muzzle rests a few cm over the grille, anywhere across it: with bars
+ * 10 cm apart and as deep as the floor, one ball in four broke on a bar, and every ball of a body whose muzzle
+ * stood over one. At 20 cm and 3 cm deep, about one in seven, one in five for a ball that crosses them slanting.
+ * 1.2 m long: a prone muzzle sits 70 cm ahead of the eye and a ball leaves it about 17 degrees down, so a body
+ * that lies with its muzzle over a short vent sends the ball into the far end of the frame.
+ */
+export const VENT = { length: 1.2, frame: 0.04, bar: 0.012, pitch: 0.2, depth: 0.03 };
+
+/**
+ * The solid parts of vent collider c, as boxes [ x0, y0, z0, x1, y1, z1 ] in its frame: x along the duct, z across,
+ * y up from its underside. A bar runs through the middle; the others every VENT.pitch, clear of the frame.
+ */
+export function grilleParts( c ) {
+
+	const hx = c.half.x, hz = c.half.z, h = 2 * c.half.y, F = VENT.frame, b = VENT.bar / 2, parts = [];
+	parts.push( [ - hx, 0, - hz, - hx + F, h, hz ], [ hx - F, 0, - hz, hx, h, hz ], [ - hx + F, 0, - hz, hx - F, h, - hz + F ], [ - hx + F, 0, hz - F, hx - F, h, hz ] );
+	const n = Math.floor( ( hz - F - 0.03 ) / VENT.pitch + 1e-9 );
+	for ( let k = - n; k <= n; k ++ ) parts.push( [ - hx + F, h - VENT.depth, k * VENT.pitch - b, hx - F, h, k * VENT.pitch + b ] );
+	return parts;
 
 }
 
@@ -101,6 +143,9 @@ export const DUCT = { floor: 2.2, room: 0.55, width: 1.1, hole: 2.86 };
 // under the top's upper face, the top overhangs the sides by TUCK, and a landing's rail stands TUCK out of its floor.
 const TUCK = 0.004;
 
+/** A shaft from a duct up to the roof (duct() shafts): its room along the duct, and its walls. */
+export const SHAFT = { length: 1.2, wall: 0.06 };
+
 /**
  * An air duct along X at z, from x0 to x1: floor pieces with a hole at each
  * grille (a body crawling over one falls through), two sides and a top.
@@ -108,21 +153,45 @@ const TUCK = 0.004;
  * ledge: metres of floor left along one side of each hole, the +Z side, or the -Z side when negative.
  * 0: the hole takes the whole width, and nobody crawls past it. With a ledge a body that hugs that side
  * passes; one in the middle, or along the other side, still falls.
+ * vents: the x of each vent's middle, a grille in the floor (kind ductVent) that holds a body and lets a ball
+ * and an eye through, down into the shop.
+ * shafts: the x of each shaft's middle. A shaft rises from the duct to the underside of the roof at `roof`,
+ * SHAFT.length along the duct and as wide as it, with room to stand: its floor is a vent, the duct's top stops
+ * round it, and a ladder against its -Z wall runs from its floor to 0.9 m above the roof's top.
+ * The roof over it needs a hole as big as its room (levels/supermarket/site.js).
  */
-export function duct( id, z, x0, x1, grilles = [], gap = 0.9, ledge = 0 ) {
+export function duct( id, z, x0, x1, grilles = [], gap = 0.9, ledge = 0, { vents = [], shafts = [], roof = BLOCKS.wall.h } = {} ) {
 
-	const out = [], hw = DUCT.width / 2;
-	let start = x0;
-	[ ...grilles ].sort( ( a, b ) => a - b ).forEach( ( g, i ) => {
+	const out = [], hw = DUCT.width / 2, under = DUCT.floor - 0.1, S = SHAFT.length / 2 + SHAFT.wall;
+	// What cuts the floor, west to east: a hole at each grille, a vent at each vent and under each shaft.
+	const cuts = [ ...grilles.map( ( x ) => ( { x, w: gap, hole: true } ) ), ...vents.map( ( x ) => ( { x, w: VENT.length } ) ), ...shafts.map( ( x ) => ( { x, w: 2 * S } ) ) ].sort( ( a, b ) => a.x - b.x );
+	let start = x0, f = 0, g = 0, v = 0;
+	for ( const c of cuts ) {
 
-		out.push( { id: `${ id }f${ i }`, kind: 'ductFloor', x: ( start + g - gap / 2 ) / 2, z, w: g - gap / 2 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
-		if ( ledge ) out.push( { id: `${ id }l${ i }`, kind: 'ductFloor', x: g, z: z + Math.sign( ledge ) * hw - ledge / 2, w: gap, d: Math.abs( ledge ), at: DUCT.floor - 0.1 } );
-		start = g + gap / 2;
+		out.push( { id: `${ id }f${ f ++ }`, kind: 'ductFloor', x: ( start + c.x - c.w / 2 ) / 2, z, w: c.x - c.w / 2 - start, d: DUCT.width, at: under } );
+		if ( c.hole && ledge ) out.push( { id: `${ id }l${ g }`, kind: 'ductFloor', x: c.x, z: z + Math.sign( ledge ) * hw - ledge / 2, w: gap, d: Math.abs( ledge ), at: under } );
+		if ( c.hole ) g ++;
+		else out.push( { id: `${ id }v${ v ++ }`, kind: 'ductVent', x: c.x, z, w: c.w, d: DUCT.width, at: under } );
+		start = c.x + c.w / 2;
+
+	}
+
+	out.push( { id: `${ id }f${ f }`, kind: 'ductFloor', x: ( start + x1 ) / 2, z, w: x1 - start, d: DUCT.width, at: under } );
+	const sideTop = under + DUCT.room + 0.16 - TUCK;
+	for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }${ n }`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: z + s * ( hw + 0.03 ), w: x1 - x0, d: 0.06, at: under, h: sideTop - under } );
+	// The top, in pieces between the shafts.
+	const spans = [ x0 - TUCK ];
+	for ( const x of [ ...shafts ].sort( ( a, b ) => a - b ) ) spans.push( x - S, x + S );
+	spans.push( x1 + TUCK );
+	for ( let i = 0; i < spans.length; i += 2 ) out.push( { id: shafts.length ? `${ id }top${ i / 2 }` : `${ id }top`, kind: 'ductTop', x: ( spans[ i ] + spans[ i + 1 ] ) / 2, z, w: spans[ i + 1 ] - spans[ i ], d: DUCT.width + 0.12 + 2 * TUCK, at: DUCT.floor + DUCT.room } );
+	// Each shaft: its -Z and +Z walls go on up from the duct's sides; its ends stand where the top stops.
+	shafts.forEach( ( x, k ) => {
+
+		for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }sh${ k }${ n }`, kind: 'ductSide', x, z: z + s * ( hw + 0.03 ), w: 2 * S, d: 0.06, at: sideTop, h: roof - sideTop } );
+		for ( const [ n, s ] of [ [ 'w', - 1 ], [ 'e', 1 ] ] ) out.push( { id: `${ id }sh${ k }${ n }`, kind: 'ductSide', x: x + s * ( S - SHAFT.wall / 2 ), z, w: SHAFT.wall, d: DUCT.width, at: DUCT.floor + DUCT.room, h: roof - DUCT.floor - DUCT.room } );
+		out.push( { id: `${ id }sh${ k }ladder`, kind: 'ladder', x, z: z - hw + 0.035, w: 0.5, d: 0.06, at: DUCT.floor, h: roof + BLOCKS.roof.h + 0.9 - DUCT.floor } );
 
 	} );
-	out.push( { id: `${ id }f${ grilles.length }`, kind: 'ductFloor', x: ( start + x1 ) / 2, z, w: x1 - start, d: DUCT.width, at: DUCT.floor - 0.1 } );
-	for ( const [ n, s ] of [ [ 'n', - 1 ], [ 's', 1 ] ] ) out.push( { id: `${ id }${ n }`, kind: 'ductSide', x: ( x0 + x1 ) / 2, z: z + s * ( hw + 0.03 ), w: x1 - x0, d: 0.06, at: DUCT.floor - 0.1, h: DUCT.room + 0.16 - TUCK } );
-	out.push( { id: `${ id }top`, kind: 'ductTop', x: ( x0 + x1 ) / 2, z, w: x1 - x0 + 2 * TUCK, d: DUCT.width + 0.12 + 2 * TUCK, at: DUCT.floor + DUCT.room } );
 	return out;
 
 }

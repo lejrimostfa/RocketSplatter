@@ -36,6 +36,7 @@ const EVENTS = {
 	shelfToppled: { runId: 'shelfS3', byId: 'me', dir: 1, point: { x: 3, y: 1.1, z: 4 }, knockedBy: null },
 	shelfLanded: { runId: 'shelfS3', byId: 'me', point: { x: 4.5, y: 0.3, z: 4 }, under: [] },
 	goodsFell: { point: { x: 4, y: 0.1, z: - 6 }, count: 4, speed: 3.5 },
+	glassBroken: { colliderId: 'sky1_4', point: { x: - 1.85, y: 4.38, z: - 12 }, size: 1, fall: 0.95, byId: 'me' },
 };
 
 describe( 'voiceFor descriptors', () => {
@@ -406,6 +407,17 @@ describe( 'a run of shelves that goes over', () => {
 		expect( tip.layers.map( ( l ) => l.recipe ) ).toEqual( [ 'creak' ] );
 		expect( next.gain ).toBeLessThan( tip.gain ); // the row goes down as one long noise
 		expect( near.priority ).toBeGreaterThan( tip.priority );
+
+	} );
+
+	it( 'breaks glass louder than goods that fall and softer than a run that lands, its shards heard as they land', () => {
+
+		const glass = voiceFor( 'glassBroken', { point: at( - 4 ), size: 1, fall: 0.9 }, ctx() );
+		const goods = voiceFor( 'goodsFell', { point: at( - 4 ), count: 6, speed: 7 }, ctx() ), land = voiceFor( 'shelfLanded', { runId: 'r', point: at( - 4 ), under: [] }, ctx() );
+		expect( glass.layers.map( ( l ) => l.recipe ) ).toEqual( [ 'shatter' ] );
+		expect( glass.layers[ 0 ].params.fall ).toBe( 0.9 );
+		expect( glass.gain ).toBeGreaterThan( goods.gain );
+		expect( glass.gain ).toBeLessThan( land.gain );
 
 	} );
 

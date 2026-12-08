@@ -164,3 +164,12 @@ export function shelfVoice( type, p, ctx ) {
 	return finish( type, PRIORITY.closeImpact, [ layer( 'crash', 1, {} ) ], placed( ctx, p.point, 1.0, 4, 0.7, { reverb: 0.7, echo: 0.6 } ) );
 
 }
+
+// A pane of glass breaks (levels/skylights.js): a loud crack that rings in the hall, and the shards that land
+// p.fall seconds later (voicesGlass.js). Louder than a shelf's goods, below a shelf's crash.
+export function glassVoice( type, p, ctx ) {
+
+	if ( ! p.point ) return null;
+	return finish( type, PRIORITY.farImpact, [ layer( 'shatter', 1, { size: p.size ?? 1, fall: p.fall ?? 0 } ) ], placed( ctx, p.point, 0.8, 3, 0.8, { reverb: 0.6, echo: 0.4 } ) );
+
+}

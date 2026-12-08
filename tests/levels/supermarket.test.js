@@ -47,7 +47,7 @@ describe( 'supermarket', () => {
 
 		// The three pieces of a run of shelves touch each other: a run counts as one.
 		const run = ( c ) => ( c.block === 'shelf' || c.block === 'shelfTop' ? c.id.slice( 0, - 1 ) : c.id );
-		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition', 'fence', 'wheel', 'ductFloor', 'ductSide', 'ductTop', 'ladder' ].includes( c.block ) && c.yaw === 0 );
+		const free = colliders.filter( ( c ) => ! [ 'wall', 'glassFront', 'roof', 'lintel', 'sill', 'partition', 'fence', 'wheel', 'ductFloor', 'ductSide', 'ductTop', 'ductVent', 'ladder', 'skylight', 'plate' ].includes( c.block ) && c.yaw === 0 );
 		for ( const a of free ) for ( const b of free ) {
 
 			if ( run( a ) === run( b ) ) continue;
@@ -147,10 +147,11 @@ describe( 'supermarket', () => {
 
 	it( 'is roofed, with skylights, and the roof is no cover for the bots', () => {
 
+		// Four slabs, the one over the duct's shaft cut in four round the hatch.
 		const roof = colliders.filter( ( c ) => c.block === 'roof' );
-		expect( roof ).toHaveLength( 4 );
+		expect( roof ).toHaveLength( 7 );
 		for ( const c of roof ) { expect( c.cover ).toBe( false ); expect( c.center.y - c.half.y ).toBeCloseTo( 4.2, 6 ); }
-		// The sky shows straight up from a skylit aisle, not from the next one.
+		// The sky shows straight up from a skylit aisle, through its glass, not from the next one.
 		const up = ( x ) => world.segmentCast( { x, y: 1.6, z: 10 }, { x, y: 30, z: 10 } );
 		expect( up( - 6.9 ) ).toBeNull();
 		expect( up( - 10.3 )?.colliderId ).toMatch( /^roof/ );
