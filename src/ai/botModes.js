@@ -1,10 +1,14 @@
-// State machine of a bot: advance, hold, peek, suppressed, search. It reads
-// the per frame knowledge (closest visible target, most recent memory) and
-// picks cover through cover.js. No bus: bot.js drives it from think().
+// State machine of a bot: advance, hold, peek, suppressed, search, and the
+// ways out (botEvade.js, hideUnder.js): flee to cover farther back, dodge a
+// ball, hide under a car. It reads the per frame knowledge (closest visible
+// target, most recent memory) and picks cover through cover.js. A peek may be
+// an ambush: longer, the marker up on the sight, waiting at the cover's edge
+// for the enemy to show. No bus: bot.js drives it from think().
 
 import { chooseCover, spotBlocks } from './cover.js';
 import { hdist } from './geom.js';
 import { choosePeekSide } from './botTactics.js';
+import { createEscapes } from './botEscapes.js';
 
 /**
  * @param {{ P:any, world:any, id:string, state:any, memory:Map<string,any>, random:()=>number }} o
@@ -29,6 +33,7 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 		state.mode = mode;
 		state.until = until;
 		state.peekSide = 0;
+		state.ambushing = false;
 		if ( mode === 'peek' ) {
 
 			const span = P.burstMax - P.burstMin;
@@ -51,7 +56,7 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 
 	}
 
-	const holdFor = ( t ) => t + rand( P.holdMin, P.holdMax ) * ( k.known ? 0.6 : 1 );
+	const holdFor = ( t, mul = 1 ) => t + rand( P.holdMin, P.holdMax ) * ( k.known ? 0.6 : 1 ) * mul;
 
 	function afterHold( t, self ) {
 
@@ -73,7 +78,10 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 
 		}
 
-		setMode( 'peek', t + rand( P.peekMin, P.peekMax ) );
+		// An ambush: the peek lasts, the marker up, until the enemy shows or the time is out.
+		const ambush = !! known && P.ambush > 0 && random() < P.ambush;
+		setMode( 'peek', t + rand( P.peekMin, P.peekMax ) * ( ambush ? 2.5 : 1 ) );
+		state.ambushing = ambush;
 
 	}
 
@@ -132,9 +140,18 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 
 	}
 
+	const esc = createEscapes( { P, world, state, random, setMode, holdFor, pickSpot, threat } );
+
 	function update( t, self ) {
 
 		switch ( state.mode ) {
+
+			case 'flee':
+				if ( ! state.spot || hdist( self.pos, state.spot ) < P.arriveRadius || t >= state.until ) setMode( 'hold', holdFor( t, P.fleeHold ) );
+				break;
+			case 'dodge':
+				if ( t >= state.until ) esc.afterDodge( t );
+				break;
 
 			case 'suppressed':
 				if ( t >= state.until ) setMode( 'hold', t + rand( 0.3, 0.8 ) );
@@ -167,11 +184,12 @@ export function createModeMachine( { P, world, id, state, memory, random } ) {
 	function goal( self ) {
 
 		if ( state.mode === 'search' ) return k.target ? null : ( k.known ? k.known.pos : state.assumed );
+		if ( state.mode === 'dodge' || state.mode === 'hide' ) return null; // bot.js moves the body
 		if ( state.mode === 'suppressed' && state.spot && hdist( self.pos, state.spot ) > 3 ) return null;
 		return state.spot;
 
 	}
 
-	return { k, setMode, update, goal, threatPoint };
+	return { k, setMode, update, goal, threat, threatPoint, flee: esc.flee, dodge: esc.dodge, endHide: esc.endHide };
 
 }
