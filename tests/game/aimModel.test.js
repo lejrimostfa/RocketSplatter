@@ -42,7 +42,9 @@ describe( 'aim model', () => {
 
 	it( 'is worse out of breath', () => {
 
-		expect( rms( state( { exertion: 1 } ) ) ).toBeGreaterThan( rms( state() ) * 2.5 );
+		// Out of breath the bore wanders 8 times as far as at rest (it was 5 times before 2026-12-08).
+		expect( rms( state( { exertion: 1 } ) ) ).toBeGreaterThan( rms( state() ) * 6 );
+		expect( rms( state( { exertion: 0.5 } ) ) ).toBeGreaterThan( rms( state() ) * 3 );
 
 	} );
 

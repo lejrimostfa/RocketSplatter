@@ -11,6 +11,8 @@
 //             or a jump is the worst. Leaning costs a little. A body braced
 //             on cover is steadier.
 //   breath    a slow figure of eight that grows with exertion.
+//   pulse     out of breath, each heartbeat jerks the muzzle up a little,
+//             faster and harder as exertion grows.
 //   gait      every step throws the muzzle; faster steps throw it farther.
 //   tremor    small random motion of the hands.
 //   fatigue   a marker held up on the sight gets heavy after a few seconds.
@@ -25,7 +27,11 @@ export const AIM_DEFAULTS = {
 	leanCost: 0.3, // added share at full lean
 	braced: 0.55, // multiplier when pressed on cover
 	sighted: 0.5, // multiplier with the marker on the sight
-	breath: 0.0065, breathExertion: 0.026, // radians at rest, and added at full exertion
+	// Out of breath the aim must suffer (the user, 2026-12-08): breathExertion was 0.026
+	// (0.9 degree on the sight at full exertion), the tremor grew 3 times, and there was no pulse.
+	breath: 0.0065, breathExertion: 0.05, // radians at rest, and added at full exertion
+	pulse: 0.004, pulseRest: 1.2, pulseRun: 1.7, // radians at full exertion; beats a second at rest, and added at full exertion
+	tremorExertion: 4, // the tremor at full exertion is 1 + this times its rest
 	gait: 0.0075, // radians per m/s of speed
 	tremor: 0.0032,
 	fatigueAfter: 5, fatigueFull: 16, fatigueGain: 1.6, // seconds on the sight, and the extra sway at the end
@@ -41,7 +47,7 @@ export function createAimModel( { params = {}, rng = Math.random } = {} ) {
 	const lag = { x: 0, y: 0, vx: 0, vy: 0 };
 	const knock = { x: 0, y: 0, vx: 0, vy: 0 };
 	const noise = { x: 0, y: 0, tx: 0, ty: 0, t: 0 };
-	let breath = 0, fatigue = 0, held = 0, lastYaw = null, lastPitch = 0;
+	let breath = 0, beat = 0, fatigue = 0, held = 0, lastYaw = null, lastPitch = 0;
 	const out = { swayX: 0, swayY: 0, error: 0, stability: 1, fatigue: 0 };
 	const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 
@@ -97,6 +103,9 @@ export function createAimModel( { params = {}, rng = Math.random } = {} ) {
 		breath += dt * ( 0.25 + 0.7 * ex ) * Math.PI * 2;
 		const bAmp = ( P.breath + P.breathExertion * ex ) * stance * tired;
 		const bx = Math.sin( breath * 0.5 ) * 0.55 * bAmp, by = Math.sin( breath ) * bAmp;
+		// Pulse: a short jerk up at each beat, felt only once the heart pounds.
+		beat += dt * ( P.pulseRest + P.pulseRun * ex ) * Math.PI * 2;
+		const kick = Math.pow( Math.max( 0, Math.sin( beat ) ), 8 ) * P.pulse * ex * ex * stance * tired;
 
 		// Gait: the muzzle dips at each footfall and swings with the hips.
 		const grounded = s.mode === 'ground', speed = grounded ? ( s.speed ?? 0 ) : 0;
@@ -108,10 +117,10 @@ export function createAimModel( { params = {}, rng = Math.random } = {} ) {
 		if ( noise.t <= 0 ) { noise.t = 0.06 + rng() * 0.1; noise.tx = rng() - 0.5; noise.ty = rng() - 0.5; }
 		const a = Math.min( 1, dt * 11 );
 		noise.x += ( noise.tx - noise.x ) * a; noise.y += ( noise.ty - noise.y ) * a;
-		const tAmp = P.tremor * stance * tired * ( 1 + 2 * ex ) * 2;
+		const tAmp = P.tremor * stance * tired * ( 1 + P.tremorExertion * ex ) * 2;
 
-		out.swayX = lag.x + knock.x + bx + gx + noise.x * tAmp;
-		out.swayY = lag.y + knock.y + by + gy + noise.y * tAmp;
+		out.swayX = lag.x + knock.x + bx + gx + noise.x * tAmp + kick * 0.3;
+		out.swayY = lag.y + knock.y + by + gy + noise.y * tAmp + kick;
 		out.error = Math.hypot( out.swayX, out.swayY );
 		out.stability = stance;
 		out.fatigue = fatigue;
@@ -122,7 +131,7 @@ export function createAimModel( { params = {}, rng = Math.random } = {} ) {
 	function reset() {
 
 		Object.assign( lag, { x: 0, y: 0, vx: 0, vy: 0 } ); Object.assign( knock, { x: 0, y: 0, vx: 0, vy: 0 } );
-		breath = 0; fatigue = 0; held = 0; lastYaw = null;
+		breath = 0; beat = 0; fatigue = 0; held = 0; lastYaw = null;
 
 	}
 
