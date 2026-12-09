@@ -24,6 +24,8 @@ export const MESHY_BONES = {
 	RightShoulder: 'chest', RightArm: 'upperArmR', RightForeArm: 'lowerArmR', RightHand: 'handR',
 	LeftUpLeg: 'thighL', LeftLeg: 'shinL', LeftFoot: 'footL', LeftToeBase: 'footL',
 	RightUpLeg: 'thighR', RightLeg: 'shinR', RightFoot: 'footR', RightToeBase: 'footR',
+	// The end joints some Meshy rigs export (ORBITERR's pilot): they ride their limb's last bone.
+	LeftHand_End: 'handL', RightHand_End: 'handR', LeftToe_end: 'footL', RightToe_end: 'footR',
 };
 // The joint each joint points at: its limb runs from itself to that one.
 const AIMS_AT = {
