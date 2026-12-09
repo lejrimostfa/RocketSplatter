@@ -33,6 +33,7 @@ import { createScenePass } from '../render/scenePass.js';
 import { sunShafts } from '../render/sunShafts.js';
 import { screenUV, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, dot, max, abs, length, exp, clamp, fract, sin, atan, perspectiveDepthToViewZ } from 'three/tsl';
 import { valueNoise } from 'infinitex/src/core/hash.js';
+import { strainTunnel } from './strainTunnel.js';
 import { LENS_DEFAULT, FOCUS_RANGE, lensPreset, lensColour, unwarp } from './lens.js';
 import { sensorDetail, sensorCurveNode, SENSOR } from './sensor.js';
 import { visorWaterNode } from './visorWaterView.js';
@@ -127,8 +128,7 @@ export function createPost( { renderer, scene, camera, visorLayer, visorWater = 
 
 	// Strain: the edges darken and lose colour, inward as it grows.
 	// Measured on the screen, not the scene: 1 at the middle of each edge, 2 in the corners.
-	const tunnel = smoothstep( float( 1.0 ).sub( u.strain.mul( 0.85 ) ), 1.45, dot( c, c ).mul( 4 ).add( valueNoise( q.mul( 1.7 ).add( u.time.mul( 0.15 ) ) ).mul( 0.2 ) ) ).mul( u.strain );
-	col = mix( col, vec3( lumOf( col ) ), tunnel.mul( STRAIN.grey ) ).mul( float( 1 ).sub( tunnel.mul( STRAIN.dark ) ) );
+	col = strainTunnel( col, c, q, u.strain, u.time, STRAIN ); // strainTunnel.js, shared with ORBITERR
 
 	// Lens falloff, exposure, then sensor noise scaled by the signal.
 	col = col.mul( float( 1 ).sub( u.vignette.mul( r2 ).mul( 1.6 ) ).max( 0 ) ).mul( u.exposure );

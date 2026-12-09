@@ -93,6 +93,8 @@ Other pages: `/proof.html` (paint persistence proof), `/field.html`.
 - No flicker where two faces share a plane. `tools/checks/coplanar.mjs` scans a level and lists them. Fixed in the supermarket: rack posts 3 mm proud of the boards (`dress.js` POST_PROUD), the duct's top and the landing rails 4 mm off (`kit.js` TUCK). 22 pairs left, all unseen (faces down on the floor, same-colour instances).
 - Mannequin hooks for another game (`0805dff`): finger curl morphs, arm reach, a pose edit hook. All off by default.
 
+- 2026-12-09: the tunnel of exhaustion is a shared function, `src/game/strainTunnel.js`. post.js uses it as before; ORBITERR imports it for the lack of air.
+
 ## In progress (uncommitted in the main folder, 2026-12-08)
 
 Another session is working on these. They are not committed. Do not commit them for it.
