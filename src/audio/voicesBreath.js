@@ -65,6 +65,15 @@ export function createBreath( ac, dest, kit ) {
 			}
 
 		},
+		// Starts a cycle at t, dropping what was scheduled after it: a body that breathes on its own clock
+		// (ORBITERR's chest) leads, the sound follows it.
+		sync( t ) {
+
+			amp.gain.cancelScheduledValues( t );
+			amp.gain.setValueAtTime( 0, t );
+			next = t;
+
+		},
 		stop() {
 
 			src.stop();
