@@ -70,8 +70,8 @@ export function createBreath( ac, dest, kit ) {
 		sync( t ) {
 
 			amp.gain.cancelScheduledValues( t );
-			amp.gain.setValueAtTime( 0, t );
-			next = t;
+			cycle( t );
+			next = t + b.period * 1.25; // the body's next breath comes first; alone, the sound goes on by itself
 
 		},
 		stop() {
