@@ -184,3 +184,28 @@ describe( 'the village street', () => {
 	} );
 
 } );
+
+describe( 'a ladder into a low duct (ladderTo)', () => {
+
+	// A duct 0.64 m high over a room 2.5 m high; its hole is in front of the ladder, the body lies down past it.
+	const floor = boxAt( 'duct', { z: - 2, hz: 1.7, height: 2.7, hx: 0.4 } );
+	const roof = { id: 'roof', type: 'box', walkable: true, surface: 'metal', center: { x: 0, y: 3.36, z: 0 }, half: { x: 0.4, y: 0.02, z: 3 } };
+	const lad = { ...ladderAt( 'duct_lad', { x: 0, z: - 0.2 } ), ladderTo: { x: 0, y: 2.7, z: - 1, hold: 1.5, posture: 'prone', time: 0.9 } };
+
+	it( 'climbs with the head under the roof, lies down on the far side, and comes back down the same way', () => {
+
+		const t = setup( { colliders: [ floor, roof, lad ] }, { x: 0, z: 1.5 } ), s = t.mover.state;
+		t.mover.teleport( { x: 0, y: 0, z: 1.5 }, 0 );
+		let eye = 0;
+		const seen = ( until ) => ( st ) => { eye = Math.max( eye, st.pos.y + st.eyeHeight ); return until( st ); };
+		run( t.mover, 6, UP, dt, seen( ( st ) => st.mode === 'ground' && st.pos.y > 2 ) );
+		expect( [ s.mode, s.posture, s.support, s.pos.y, s.pos.z ] ).toEqual( [ 'ground', 'prone', 'duct', 2.7, - 1 ] );
+		run( t.mover, 4, input( { moveZ: - 1, prone: true } ), dt, seen( ( st ) => st.mode === 'ladder' ) );
+		expect( s.mode ).toBe( 'ladder' );
+		run( t.mover, 6, input( { moveZ: - 1 } ), dt, seen( ( st ) => st.mode === 'ground' ) );
+		expect( [ s.mode, s.posture, s.pos.y ] ).toEqual( [ 'ground', 'stand', 0 ] );
+		expect( eye ).toBeLessThan( 3.34 );
+
+	} );
+
+} );

@@ -83,6 +83,14 @@ export function ladderFrame( world, c, p ) {
  */
 export function ladderTop( world, f, p ) {
 
+	const at = f.c.ladderTo;
+	if ( at ) { // a duct: the collider says where the climb ends (moveLadder.js)
+
+		const { colliderId } = supportAt( world, at.x, at.z, at.y + p.stepUp );
+		return { y: at.y, colliderId, to: { x: at.x, y: at.y, z: at.z }, hold: at.hold, posture: at.posture, time: at.time };
+
+	}
+
 	const best = topBehind( world, f, f.nx, f.nz, p );
 	if ( ! best ) return null;
 	// Deep enough for the body first, else where the top was found.

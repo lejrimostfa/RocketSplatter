@@ -14,6 +14,12 @@
 // step onto it in p.ladderStepTime. With no top they stop p.ladderHands below
 // the head. Down, they step off onto the ground at the foot. The vault or
 // jump key, crouch or prone lets go: the air mode, pushed off the wall.
+// A ladder into a low duct has no room to stand at its head. Its collider then
+// says where the climb ends: ladderTo { x, y, z, hold, posture, time }. The
+// feet stop at height `hold` (the head is in the duct), then the body goes to
+// ( x, y, z ) in `posture` over `time` seconds. From there the edge of the hole
+// is left in that posture, prone included, and the body goes back below
+// `hold` the same way, rising to its feet as the head stays in the duct. Without ladderTo nothing changes.
 // Emits `ladderGrabbed`, `ladderLeft { top }` and a 'ladder' footstep
 // every p.ladderStep climbed, with the ladder's surface.
 
@@ -29,8 +35,9 @@ function grab( ctx, f ) {
 	s.mode = 'ladder'; s.ladder = f.c.id;
 	s.grounded = false; s.support = null; s.jumped = false;
 	s.vel.x = s.vel.y = s.vel.z = 0;
-	mem.ladder = { f, top: ladderTop( world, f, p ), climbed: 0, off: null };
-	ctx.setPosture( 'stand' );
+	mem.ladder = { f, top: ladderTop( world, f, p ), climbed: 0, off: null, on: null };
+	if ( f.c.ladderTo && s.pos.y > f.c.ladderTo.hold ) mem.ladder.on = { from: { x: s.pos.x, y: s.pos.y, z: s.pos.z }, t: 0 };
+	else ctx.setPosture( 'stand' );
 	clearContact( s );
 	ctx.emit( 'ladderGrabbed', { playerId: ctx.id, colliderId: f.c.id } );
 	return true;
@@ -75,13 +82,15 @@ export function tryLadder( ctx, input, wishOf ) {
 export function grabFromTop( ctx ) {
 
 	const { state: s, p, mem } = ctx;
-	if ( s.posture === 'prone' || mem.clock < mem.ladderAt ) return false;
+	if ( mem.clock < mem.ladderAt ) return false;
 	for ( const c of ctx.world.colliders ) {
 
+		if ( s.posture === 'prone' && ! c.ladderTo ) continue;
 		const f = near( ctx, c );
 		if ( ! f ) continue;
 		const o = ladderOffset( f, s.pos.x, s.pos.z );
-		if ( Math.abs( o.along ) > f.half || o.out < - f.thin - p.ladderBehind || o.out > f.thin + p.radius ) continue;
+		// Into a duct the hole is all the way down there is: anywhere over it counts.
+		if ( Math.abs( o.along ) > f.half || o.out < - f.thin - p.ladderBehind || o.out > f.thin + p.radius * ( c.ladderTo ? 3 : 1 ) ) continue;
 		if ( f.top < s.pos.y - p.stepUp || f.bottom > s.pos.y - 1 ) continue;
 		return grab( ctx, f );
 
@@ -135,7 +144,8 @@ function stepOff( ctx, h ) {
 	const { state: s, p, mem } = ctx;
 	const L = mem.ladder, o = L.off, to = L.top.to;
 	const x0 = s.pos.x, y0 = s.pos.y, z0 = s.pos.z;
-	o.t = Math.min( 1, o.t + h / p.ladderStepTime );
+	if ( L.top.posture ) ctx.setPosture( L.top.posture );
+	o.t = Math.min( 1, o.t + h / ( L.top.time ?? p.ladderStepTime ) );
 	s.pos.x = o.from.x + ( to.x - o.from.x ) * o.t;
 	s.pos.y = o.from.y + ( to.y - o.from.y ) * o.t;
 	s.pos.z = o.from.z + ( to.z - o.from.z ) * o.t;
@@ -147,6 +157,23 @@ function stepOff( ctx, h ) {
 
 }
 
+/** The way back from a duct onto the ladder (ladderTo): down past `hold`, the head never higher than it is there. */
+function stepOn( ctx, f, h ) {
+
+	const { state: s, p, mem } = ctx, o = mem.ladder.on, to = f.c.ladderTo, reach = f.thin + p.ladderGap;
+	o.t = Math.min( 1, o.t + h / ( to.time ?? p.ladderStepTime ) );
+	s.pos.x = o.from.x + ( f.x + f.nx * reach - o.from.x ) * o.t;
+	s.pos.y = o.from.y + ( Math.max( f.bottom, to.hold - 0.6 ) - o.from.y ) * o.t;
+	s.pos.z = o.from.z + ( f.z + f.nz * reach - o.from.z ) * o.t;
+	s.vel.x = s.vel.y = s.vel.z = 0;
+	const fits = ( q ) => s.pos.y + p.eye[ q ] <= to.hold + p.eye.stand;
+	if ( fits( 'crouch' ) ) ctx.setPosture( fits( 'stand' ) ? 'stand' : 'crouch' );
+	if ( o.t < 1 ) return;
+	mem.ladder.on = null;
+	ctx.setPosture( 'stand' );
+
+}
+
 /** One substep on the ladder. */
 export function updateLadder( ctx, input, h ) {
 
@@ -155,6 +182,7 @@ export function updateLadder( ctx, input, h ) {
 	s.bodyYaw = f.yaw;
 	clearContact( s );
 	if ( L.off ) return stepOff( ctx, h );
+	if ( L.on ) return stepOn( ctx, f, h );
 	if ( input.vault || input.crouch || input.prone ) return letGo( ctx );
 
 	const k = 1 - Math.exp( - 30 * h ), reach = f.thin + p.ladderGap;
@@ -170,12 +198,12 @@ export function updateLadder( ctx, input, h ) {
 
 	}
 
-	const y0 = s.pos.y, ceiling = L.top ? L.top.y : f.top - p.ladderHands;
+	const y0 = s.pos.y, ceiling = L.top ? L.top.hold ?? L.top.y : f.top - p.ladderHands;
 	const y = Math.min( y0 + dir * p.ladderSpeed * h, Math.max( y0, ceiling ) );
 	s.pos.y = y;
 	s.vel.x = s.vel.z = 0; s.vel.y = ( y - y0 ) / h;
 	rungs( ctx, f, Math.abs( y - y0 ) );
-	if ( dir > 0 && L.top && y >= L.top.y ) {
+	if ( dir > 0 && L.top && y >= ceiling ) {
 
 		L.off = { from: { x: s.pos.x, y, z: s.pos.z }, t: 0 };
 		return;
