@@ -208,4 +208,18 @@ describe( 'a ladder into a low duct (ladderTo)', () => {
 
 	} );
 
+	it( 'ends where the box of the same id says once a panel at its head opens', () => {
+
+		// Shut: the same ladder ends under the roof. Open: another box of its id leads into the duct.
+		const shut = { ...lad, ladderTo: undefined }, world = { colliders: [ floor, roof, shut ] };
+		const t = setup( world, { x: 0, z: 1.5 } ), s = t.mover.state, boxes = t.mover.world?.colliders ?? world.colliders;
+		t.mover.teleport( { x: 0, y: 0, z: 1.5 }, 0 );
+		run( t.mover, 6, UP, dt );
+		expect( [ s.mode, s.ladder ] ).toEqual( [ 'ladder', 'duct_lad' ] );
+		boxes[ boxes.indexOf( shut ) ] = lad;
+		run( t.mover, 6, UP, dt, ( st ) => st.mode === 'ground' );
+		expect( [ s.mode, s.posture, s.support, s.pos.z ] ).toEqual( [ 'ground', 'prone', 'duct', - 1 ] );
+
+	} );
+
 } );

@@ -20,6 +20,8 @@
 // ( x, y, z ) in `posture` over `time` seconds. From there the edge of the hole
 // is left in that posture, prone included, and the body goes back below
 // `hold` the same way, rising to its feet as the head stays in the duct. Without ladderTo nothing changes.
+// The game may swap a ladder's box for another of the same id while the body is on it (a panel opens at its head): the
+// climb then ends where the new box says.
 // Emits `ladderGrabbed`, `ladderLeft { top }` and a 'ladder' footstep
 // every p.ladderStep climbed, with the ladder's surface.
 
@@ -174,10 +176,22 @@ function stepOn( ctx, f, h ) {
 
 }
 
+/** The ladder's box as the world has it now: another box of the same id has another end. */
+function refresh( ctx ) {
+
+	const { state: s, p, mem, world } = ctx, L = mem.ladder;
+	if ( L.off || L.on ) return;
+	const c = world.colliders.find( ( b ) => b.id === s.ladder );
+	const f = c && c !== L.f.c ? ladderFrame( world, c, p ) : null;
+	if ( f ) { L.f = f; L.top = ladderTop( world, f, p ); }
+
+}
+
 /** One substep on the ladder. */
 export function updateLadder( ctx, input, h ) {
 
 	const { state: s, p, mem, world } = ctx;
+	refresh( ctx );
 	const L = mem.ladder, f = L.f;
 	s.bodyYaw = f.yaw;
 	clearContact( s );
