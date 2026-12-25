@@ -185,6 +185,7 @@ Another session is working on these. They are not committed. Do not commit them 
 - A static model (`facade`, `fence`) must never be looked up as a block's model: the fence's walls are blocks of kind `fence`. That name clash drew the lot's posts four times, 24 m off, through the shop, with no collider, and left the fence's walls undrawn, from `0115753` to the fix (`models.js` `modelOf`). The user saw it: shelves fell through posts. Look at a capture for what should not be there, not only for what should.
 - A staff body with a new clip: add it to `assets/generated/npc_export.py` (or `mayor/build/export.py`), run it in Blender, copy the GLB to `public/characters`.
 - Headless captures: use the system Chrome, `CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`. The Playwright Chromium cache is gone.
+- That headless system Chrome stops the owner's Chrome icon from opening a window. Fix to make: `docs/chrome-for-testing.md`.
 - Infinitex tests need `IX_CHROMIUM` set to the installed Chrome.
 - Compare two Infinitex versions: a git worktree of infinitex and `INFINITEX=../that-worktree`. Set `post.settings.autoExposure = false` and advance 8 s before capturing.
 - Load timing: `tools/perf/coldLoad.mjs` (a salt makes the GPU cache miss). Pipelines built in play: the count tool in `tools/perf`.
